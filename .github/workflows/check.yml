@@ -1,5 +1,5 @@
 # Same file in every copy of the app: builds it, runs the offline tests, and stops a copy from naming words it must not
-# (set them in the repository's Actions variable PRIVATE_NAMES, as a regex like 'word1|word2'; unset means no check).
+# (set them in the repository's Actions secret PRIVATE_NAMES, so logs show them as ***; as a regex like 'word1|word2'; unset means no check).
 name: check
 on:
   pull_request:
@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: No private names in this copy
         env:
-          WORDS: ${{ vars.PRIVATE_NAMES }}
+          WORDS: ${{ secrets.PRIVATE_NAMES }}
         run: |
           [ -n "$WORDS" ] || exit 0
           if git grep -n -I -i -E "$WORDS" -- .; then echo "These lines name something this copy must not."; exit 1; fi
