@@ -1,0 +1,92 @@
+# Changelog
+
+## 1.17 (4 December 2026)
+
+- **LinkedIn messages** really open no conversation now: LinkedIn's own message page opened the newest chat by itself, which marked it as read. The crew reads the list from LinkedIn's new-message page instead. **Open in LinkedIn** goes to your messages.
+- A LinkedIn check that fails or is stopped is tried again on the next run, not two hours later.
+- When an AI service is overloaded, the agent test and the run messages say so plainly, instead of "No answer in time".
+- Logs: inbox checks and the other runs each keep their 60 newest, so a round's log is still there the next day.
+- Automatic runs can't be stopped for good by one unreadable time in the settings file.
+- **Codex** can no longer read the other agents' saved sign-ins, the screen password or the browser's cookies: its sandbox hides them from every command it runs, under rules built into the program that no run can change.
+- Tighter limits on what an unattended agent may run: no shell search outside the agents' own search tools, and Gemini's shell commands stay inside the workspace.
+- Every build starts from the same pinned image and installs Python packages checked by hash.
+
+## 1.16 (4 December 2026)
+
+- After an update, every page loads the new look straight away: browsers no longer keep the old style (this is why the footer could still look off-centre after 1.15).
+
+## 1.15 (4 December 2026)
+
+- **LinkedIn messages** (Schedule and agent → Pace, off until you switch it on): the crew reads your LinkedIn message list at most every 2 hours, without opening any conversation, so nothing is marked as read. Each recruiter message appears on **Replies** with a draft answer, **Copy draft** and **Open in LinkedIn**, and you get an email. The crew never replies for you.
+- The line of the day and the version are centred at the bottom of every page.
+
+## 1.14 (4 December 2026)
+
+- The **Ask Instinct instead** button is gone from the Assistant page. Instinct is still in the menu, on replies and on prep packs.
+
+## 1.13 (4 December 2026)
+
+- **Assistant**: choose which model answers (Claude Opus, Sonnet or Haiku, or OpenAI Codex), or leave it on Automatic. Your choice is kept, and each answer says which model wrote it.
+- **Setup**: **Start setup over** under Progress begins again from Part 1. Your saved answers stay; the agent asks each question again.
+
+## 1.12 (4 December 2026)
+
+- Each agent now gets only its own API key: a job page or email that tricks one agent can't make it print another's.
+- Every change is now checked on GitHub: the app is built and its tests run before a change is merged.
+
+## 1.11 (4 December 2026)
+
+- Every one-line field and dropdown has the same height, so boxes side by side line up (Instinct, Pace, Accounts).
+
+## 1.10 (4 December 2026)
+
+- Schedule and agent → Instinct is laid out like the other sections: a short intro, where the buttons appear, a compact form, and **Open the chat** and **Turn off** buttons. Its label says what it opens.
+
+## 1.9 (4 December 2026)
+
+- Every page opens the same way: an optional back link, the title, a grey line of context, and its actions on the right.
+- The menu is grouped: Overview, Job search, Prepare, Settings.
+- Status labels always start with a capital; dates read the same everywhere (Agent activity, Resume, Study).
+- Accounts highlights only Gmail and LinkedIn; an empty checklist no longer shows on Interview prep; the application and prep pages use the standard header.
+
+## 1.8 (4 December 2026)
+
+- **Assistant** page: ask about your own search (applications, replies, CV, prep, plan). Claude Code or Codex answers from your files and can only read them: it never applies, sends or changes anything. It works while a round runs.
+- **Instinct** shortcuts (Schedule and agent → Instinct): **Chat with Instinct** in the menu, and **Ask Instinct** buttons on interview replies and prep packs that open WhatsApp or Messages with a message typed in, not sent.
+
+## 1.7 (4 December 2026)
+
+- The bottom of every page shows a short line of encouragement (a new one each day) and the version.
+- Every copy of the app now shares one version number, starting at 1.7.
+
+## 1.3.0 (3 December 2026)
+
+**Home and dashboard**
+- After setup, Home is a **Today** page: what's waiting on you, good news, and this week's numbers. The setup steps fold away and open by themselves when something needs fixing.
+- A bar on Home and the Dashboard says whether automatic rounds are on and when the next round and inbox check run.
+- An empty dashboard shows one next step. "Waiting on you" comes first, and the numbers are compact on phones.
+- Dates read *Today*, *Yesterday*, *3 Dec*. "Received" is grey, since it is only an automatic acknowledgement.
+- **Preview** for each CV (the PDF in the page) and for the photo (with a thumbnail).
+- Interview study and Resume show a job once when it was both pasted and applied to; job cards use lighter buttons.
+- Each reply links to its application.
+- **Send feedback** in the menu opens an email with the version, page and last problem filled in. A banner appears when a newer version is published (copies that set an update note in `edition.json`).
+- Check your agents: buttons no longer squeeze under long errors, and Gemini's personal-account refusal is explained.
+
+**Security**
+- Pages open in the crew's browser can no longer reach the panel, the terminals or the screen: nginx refuses requests from inside the container, the panel and terminals use socket files, and the screen always has a password.
+- The browser tool's run-code function, which could run any program, is removed and denied to every agent.
+- Settings an agent plants in its home folder (startup files, hooks, extra servers, skills) are moved aside before and after every run. Agents can't read saved sign-ins or receive the panel password.
+- With "My own Chrome", the terminals are closed while a run is going, and the helper won't open the app's own pages.
+- Unattended Gemini runs refuse shell redirection.
+- Pillow 13; npm, yarn, pip and setuptools removed from the image. Phone numbers written with dots are caught by the privacy check.
+
+**Speed**
+- The Interview study page no longer checks every assessment's quotes just to list jobs (about 8 s down to a few ms with 20 assessments).
+
+## 1.2.0 (2 December 2026)
+
+- Add any job board on the Accounts page.
+- Backup and restore in the app (sign-ins excluded).
+- Word assessment: lettered sections, contents, running header, simple diagrams. Excel tracker: headline numbers, charts, forecast dates.
+- Gemini CLI runs unattended under a strict policy file.
+- A full review: data-loss, reliability, security, honesty and usability fixes; health check, log and memory limits.

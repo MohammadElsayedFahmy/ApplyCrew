@@ -1,0 +1,11 @@
+{# The one page header every page uses: an optional back link, the title, a line of context, and actions on the right
+   (they move under the title on a phone). Put the actions inside {% call head(...) %} ... {% endcall %}. #}
+{% macro head(title, sub='', back='', back_label='') -%}
+<header class="pagehead">
+  {%- if back %}<a class="back" href="{{ back }}">← {{ back_label }}</a>{% endif %}
+  <div class="pagehead-row">
+    <div class="pagehead-text"><h1>{{ title }}</h1>{% if sub %}<p class="pagelead">{{ sub }}</p>{% endif %}</div>
+    {%- if caller %}<div class="pagehead-actions">{{ caller() }}</div>{% endif %}
+  </div>
+</header>
+{%- endmacro %}

@@ -1,0 +1,120 @@
+{% extends "shell.html" %}
+{% block title %}Assessment: {{ j.company }} · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+<style>
+  .tag{display:block;padding:6px 10px;border-radius:6px;font-size:12.5px;line-height:1.45}
+  .tag b{letter-spacing:.02em}
+  .t-core{background:#E5F4E4;color:#166534}.t-nice{background:#F9EEDA;color:#8A5A00}.t-mixed{background:#E7F1FB;color:#1E4E8C}
+  .code{background:#F3F4F6;border-radius:8px;padding:10px 12px;font:12.5px/1.5 ui-monospace,Consolas,monospace;white-space:pre;overflow-x:auto;margin:0}
+  .lead{font-weight:700;margin-right:4px}
+  .qa p{margin:0;white-space:pre-line}
+  .toc a{text-decoration:none}
+  .cmp{border-collapse:collapse;font-size:13px;min-width:480px}.cmp th{background:#1F3A5F;color:#fff;text-align:left;padding:6px 8px}
+  .cmp td{border-bottom:1px solid var(--soft);padding:6px 8px;vertical-align:top}
+</style>
+{% set title %}{{ j.role or j.company }}{% endset %}{% set lead %}{{ j.company }}{% if q and q.team %} · {{ q.team }}{% endif %} · Technical assessment with answer key{% endset %}
+{% call head(title, lead, '/study', 'Interview study') %}
+  <form method="post" action="/study/{{ j.slug }}/generate"><button class="btn" {% if q %}onclick="return confirm('Replace this assessment? A new one takes 15 to 40 minutes and uses your AI plan.')"{% endif %} {% if task.status == 'running' or not writer_ok %}disabled{% endif %}>{{ 'Write a new assessment' if q else 'Prepare the assessment' }}</button></form>
+    {% if q %}<a class="btn primary" href="/study/{{ j.slug }}/export.docx">Download as Word</a>{% endif %}
+{% endcall %}
+{% if not writer_ok %}<div class="alert warn">Sign in to an AI agent on <a href="/">Home</a> first: it does the writing here.</div>{% endif %}
+{% with name='questions:' ~ j.slug, task=task %}{% include "_task.html" %}{% endwith %}
+
+{% if q and q.sections %}
+{% if q.summary %}<div class="alert info">{{ q.summary }}</div>{% endif %}
+{% set c = q.counts or {} %}
+<div class="row" style="--gap:8px">
+  <span class="pill">{{ q.total }} questions</span><span class="pill s-ready">{{ q.core }} core</span>
+  <span class="pill">{{ q.total - q.core }} nice to have</span><span class="pill">{{ q.sources|length }} sources cited</span>
+  <span class="pill s-applied">{{ c.verified or 0 }} quotes found in your files</span>
+  {% if c.partial %}<span class="pill s-needs_you">{{ c.partial }} partly matched</span>{% endif %}
+  {% if c.not_found %}<span class="pill s-skipped">{{ c.not_found }} not found</span>{% endif %}
+  {% if c.verified_more %}<span class="pill s-applied">{{ c.verified_more }} verified, add one example</span>{% endif %}
+  {% if c.needs_you %}<span class="pill s-needs_you">{{ c.needs_you }} need your story</span>{% endif %}
+</div>
+<div class="stack" style="--gap:6px">
+  <span class="tag t-core"><b>CORE</b> · Maps to a required skill or a named responsibility. Must answer well.</span>
+  <span class="tag t-nice"><b>NICE-TO-HAVE</b> · Maps to a desirable skill or an "advantage" line. Concept level is enough.</span>
+  <span class="tag t-mixed"><b>CORE + NICE-TO-HAVE</b> · Mixes both; required parts first.</span>
+  <p class="hint">"Verified" names the documentation the AI cited; the app can't open it, so check what matters. Quotes under "Your angle" are checked word for word against your CV and profile; the claim itself is yours to confirm. These are likely-style practice questions written from the job description, not the company's real ones.</p>
+</div>
+
+<details class="q card toc" style="padding:0" open><summary>Contents</summary>
+  <div class="ans grid" style="--min:260px;--gap:10px">
+    {% for s in q.sections %}<div class="stack" style="--gap:2px"><a href="#sec-{{ s.letter }}"><strong>{{ s.letter }}. {{ s.title }}</strong></a>
+      <span class="small muted">{{ s.questions|length }} question{{ '' if s.questions|length == 1 else 's' }} · {{ s.questions|selectattr('priority','ne','nice')|list|length }} core</span></div>{% endfor %}
+    {% if q.case_study %}<a href="#case"><strong>Case study</strong></a>{% endif %}
+    {% if q.sources %}<a href="#sources"><strong>Sources</strong></a>{% endif %}
+  </div>
+</details>
+
+<nav class="row" aria-label="Filter questions" style="--gap:6px" id="filters">
+  <button class="chip on" type="button" data-f="">All · {{ q.total }}</button>
+  <button class="chip" type="button" data-f="core">Core only · {{ q.core }}</button>
+  <button class="chip" type="button" data-f="needs">Needs your story · {{ (c.needs_you or 0) + (c.not_found or 0) + (c.partial or 0) + (c.verified_more or 0) }}</button>
+  <button class="chip" type="button" id="hideAns" aria-pressed="false" style="margin-left:auto">Hide answers (quiz me)</button>
+</nav>
+
+{% for s in q.sections %}
+<section class="stack" style="--gap:10px" id="sec-{{ s.letter }}">
+  <h2>{{ s.letter }}. {{ s.title }}</h2>
+  {% for x in s.questions %}
+  <details class="q card" style="padding:0" data-core="{{ 'y' if x.priority != 'nice' }}" data-needs="{{ 'y' if x.check != 'verified' }}">
+    <summary><span><strong>{{ x.id }}.</strong> {{ x.title or x.q }}
+      <span class="pill {{ 's-ready' if x.priority != 'nice' else '' }}" style="margin-left:6px">{{ {'core':'Core','nice':'Nice to have','mixed':'Core + nice'}[x.priority] }}</span></span></summary>
+    <div class="ans stack qa" style="--gap:10px">
+      <span class="tag t-{{ x.priority }}"><b>{{ x.tag }}</b>{% if x.jd %} · JD: {{ x.jd }}{% if not x.requirement_found %} <i>(not word for word in the job description)</i>{% endif %}{% endif %} · Verified: {{ x.verified_by }}</span>
+      <div class="stack" style="--gap:6px">{% for kind, part in x.q|blocks %}{% if kind == 'code' %}<pre class="code">{{ part }}</pre>{% else %}<div class="md">{% if loop.first %}<span class="lead">Q:</span>{% endif %}{{ part|md }}</div>{% endif %}{% endfor %}</div>
+      {% if x.tests %}<p class="small muted"><span class="lead">Tests:</span>{{ x.tests|replace('**', '') }}</p>{% endif %}
+      <div class="answer stack" style="--gap:10px">
+        <div class="stack" style="--gap:6px"><span class="lead">Model answer:</span>
+          {% for kind, part in x.model_answer|blocks %}{% if kind == 'code' %}<pre class="code">{{ part }}</pre>{% else %}<div class="md body">{{ part|md }}</div>{% endif %}{% endfor %}</div>
+        {% if x.table and x.table.headers %}<div class="scroll"><table class="cmp"><thead><tr>{% for h in x.table.headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+          <tbody>{% for r in x.table.rows %}{% if r is iterable and r is not string %}<tr>{% for v in r %}<td>{{ v }}</td>{% endfor %}</tr>{% endif %}{% endfor %}</tbody></table></div>{% endif %}
+        {% if x.learn_it %}<div class="stack" style="--gap:6px;background:#F8FAFC;border-radius:10px;padding:10px 12px"><span class="lead">Learn it:</span>
+          {% for kind, part in x.learn_it|blocks %}{% if kind == 'code' %}<pre class="code">{{ part }}</pre>{% else %}<div class="md body">{{ part|md }}</div>{% endif %}{% endfor %}</div>{% endif %}
+        <div class="stack {{ 'fillin' if x.check == 'needs_you' }}" style="--gap:4px;{{ '' if x.check == 'needs_you' else 'padding:0' }}"><div class="md"><span class="lead">Your angle:</span>{{ (x.your_angle or 'FILL IN: a real example from your work')|md }}</div>
+          <span><span class="pill {{ {'verified':'s-applied','verified_more':'s-applied','partial':'s-needs_you','not_found':'s-skipped','needs_you':'s-needs_you'}[x.check] }}">{{ x.check_label }}</span>
+          {% for a in x.angle_sources %}<span class="small muted"> “{{ a.quote }}” · {{ a.found_in or a.file }} ({{ {'verified':'found','partial':'partly found','not_found':'not found'}[a.status] }})</span>{% endfor %}</span></div>
+      </div>
+      {% if x.references %}<span class="small"><strong>Docs:</strong> {% for r in x.references %}{% if r.url %}<a href="{{ r.url }}" target="_blank" rel="noopener noreferrer">{{ r.title }} ↗</a>{% else %}{{ r.title }}{% endif %}{{ ' · ' if not loop.last }}{% endfor %}</span>{% endif %}
+    </div>
+  </details>
+  {% endfor %}
+</section>
+{% endfor %}
+
+{% set cs = q.case_study %}
+{% if cs %}
+<section class="card stack qa" id="case" style="--gap:10px"><h2>Case study{% if cs.title %}: {{ cs.title }}{% endif %}</h2>
+  {% for key, title in [('brief','The brief'), ('model_solution','Model solution'), ('exercise','Take-home style exercise')] %}{% if cs[key] %}
+  <div class="stack" style="--gap:6px"><h3>{{ title }}</h3>{% for kind, part in cs[key]|blocks %}{% if kind == 'code' %}<pre class="code">{{ part }}</pre>{% else %}<div class="md body">{{ part|md }}</div>{% endif %}{% endfor %}</div>{% endif %}{% endfor %}
+  {% if cs.strong_answer %}<div class="stack" style="--gap:4px"><h3>What a strong answer shows</h3>
+    <ul style="margin:0;padding-left:20px">{% for s in (cs.strong_answer if cs.strong_answer is not string else [cs.strong_answer]) %}<li class="body">{{ s }}</li>{% endfor %}</ul></div>{% endif %}
+</section>{% endif %}
+
+{% if q.sources %}
+<section class="card stack" id="sources" style="--gap:6px"><h2>Sources</h2><span class="small muted">Official documentation cited in the model answers.</span>
+  {% for g in q.sources|groupby('section') %}<strong class="small" style="margin-top:6px">{{ g.grouper or 'General' }}</strong>
+    {% for r in g.list %}<span class="small">{% if r.url %}<a href="{{ r.url }}" target="_blank" rel="noopener noreferrer">{{ r.title }} ↗</a>{% else %}{{ r.title }}{% endif %}</span>{% endfor %}{% endfor %}
+</section>{% endif %}
+<p class="hint">Lines marked FILL IN need a real story from you. Made {{ q.generated|when }}.</p>
+<script>
+  const chips = document.querySelectorAll('#filters [data-f]');
+  chips.forEach((b) => b.onclick = () => { chips.forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
+    document.querySelectorAll('section details.q').forEach((d) => d.hidden = b.dataset.f && d.dataset[b.dataset.f] !== 'y'); });
+  const hide = document.getElementById('hideAns');
+  hide.onclick = () => { const on = hide.getAttribute('aria-pressed') !== 'true'; hide.setAttribute('aria-pressed', on); hide.classList.toggle('on', on);
+    hide.textContent = on ? 'Show answers' : 'Hide answers (quiz me)';
+    document.querySelectorAll('.reveal').forEach((r) => r.remove());
+    document.querySelectorAll('.answer').forEach((a) => { a.hidden = on; if (!on) return;
+      const r = document.createElement('button'); r.type = 'button'; r.className = 'btn reveal'; r.textContent = 'Show answer';
+      r.onclick = () => { a.hidden = false; r.remove(); }; a.before(r); }); };
+</script>
+{% elif q %}
+<section class="card stack"><p class="body">This assessment was written in an older format. Press <strong>Write a new assessment</strong> to get the full answer key.</p></section>
+{% elif task.status != 'running' %}
+<section class="card stack"><p class="body">No assessment yet. Press <strong>Prepare the assessment</strong>: your AI agent reads the job description and your profile, then writes 40 to 70 questions in lettered sections. Each has a model answer with the documentation it cites, a short lesson, and how to tie it to your own experience. This can take 15 to 40 minutes.</p></section>
+{% endif %}
+{% endblock %}

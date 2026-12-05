@@ -1,0 +1,12 @@
+{# Shows a task's state and reloads the page when it finishes. Use: {% with name=..., task=... %}{% include "_task.html" %}{% endwith %} #}
+{% if task.status == 'running' %}
+{% set took = '15 to 40 minutes' if name.startswith('questions:') else ('5 to 20 minutes' if name == 'plan' else '1 to 5 minutes') %}
+<div class="alert info working" role="status" aria-live="polite">Your AI agent is working on this{% if task.at %} (started {{ task.at[11:16] }} UTC){% endif %}. It usually takes {{ took }}; this page updates by itself. You can leave and come back.</div>
+<script>addEventListener('input', () => window.typed = true);
+(function poll(){ setTimeout(async () => { try { const s = await (await fetch('/api/task/' + encodeURIComponent({{ name|tojson }}), {cache:'no-store'})).json(); if (s.status !== 'running') { if (!window.typed) return location.reload();  // don't wipe what is being typed
+    document.querySelectorAll('.working').forEach((a) => { a.textContent = 'Ready. '; const l = document.createElement('a'); l.href = location.pathname; l.textContent = 'Show it'; a.append(l); }); return; } } catch (e) {} poll(); }, 4000); })();</script>
+{% elif task.status == 'done' and task.note %}
+<div class="alert ok small" role="status">{{ task.note }}</div>
+{% elif task.status == 'failed' %}
+<div class="alert err" role="alert">That didn't work: {{ task.msg or 'unknown error' }} <a href="/logs">See Agent activity</a>.</div>
+{% endif %}

@@ -1,0 +1,48 @@
+{% extends "shell.html" %}
+{% block title %}Interview prep · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% if not p %}
+{% set title %}Interview prep{% endset %}{% set lead %}When an employer invites you to an interview or a test, Ashford writes a prep pack here: a cheat sheet, the company, your fit, likely questions and a checklist. Interview prep is optional: to switch it on, tell your agent on <a href="/setup">Setup</a>.{% endset %}
+{{ head(title, lead) }}
+{% else %}
+{% set title %}{{ p.company }}{% endset %}{% set lead %}{{ p.role }} · {{ (p.stage ~ ' interview') if p.stage else 'Interview' }} · {{ p.deadline_text or (p.deadline|when) or 'no date yet' }}{% endset %}
+{% call head(title, lead) %}
+  {% if p.status %}<span class="pill s-{{ 'ready' if p.status == 'upcoming' else 'applied' }}">{{ p.status }}</span>{% endif %}
+  {% if rows|length > 1 %}{% for r in rows if r.slug != p.slug %}<a class="chip" href="/prep?slug={{ r.slug }}">{{ r.company }}</a>{% endfor %}{% endif %}
+  {% if instinct_link() %}<a class="btn" target="_blank" rel="noopener noreferrer"
+    href="{{ instinct_link('Help me prepare for my ' ~ (p.stage or 'next') ~ ' interview with ' ~ p.company ~ (' for the ' ~ p.role ~ ' role' if p.role else '') ~ '.') }}">Ask Instinct to help me prepare ↗</a>{% endif %}
+{% endcall %}
+{% if p.invitation %}<div class="alert info">{{ p.invitation }}</div>{% endif %}
+<div class="row" style="align-items:flex-start;--gap:18px">
+  <div class="stack" style="flex:2 1 520px;min-width:0;--gap:18px">
+    <section class="card stack" style="--gap:10px"><h2>Cheat sheet: read 10 minutes before</h2>
+      <ul class="body stack" style="margin:0;padding-left:20px;--gap:6px">{% for l in p.cheat_sheet or [] %}<li>{{ l }}</li>{% endfor %}</ul></section>
+    {% if p.brief %}<section class="card stack" style="--gap:10px"><h2>The company</h2>
+      <ul class="body stack" style="margin:0;padding-left:20px;--gap:6px">{% for l in p.brief %}<li>{{ l }}</li>{% endfor %}</ul></section>{% endif %}
+    {% if p.fit %}<section class="card stack" style="--gap:10px"><h2>You against the role</h2>
+      <div class="scroll"><table style="min-width:520px"><thead><tr><th style="padding-left:0">They want</th><th>You have</th></tr></thead><tbody>
+      {% for f in p.fit %}<tr><td style="padding-left:0;font-weight:600">{{ f.req }}</td><td class="body {{ 'fillin' if 'Gap' in (f.me or '') }}">{{ f.me }}</td></tr>{% endfor %}
+      </tbody></table></div></section>{% endif %}
+    <section class="card stack" style="--gap:10px"><h2>Likely questions, with draft answers</h2>
+      {% for q in p.likely_questions or [] %}
+      <details class="q" {% if loop.first %}open{% endif %}><summary>{{ q.q }}</summary>
+        <div class="ans stack" style="--gap:8px">{% if q.why %}<span class="small muted">Why they ask: {{ q.why }}</span>{% endif %}
+          <p class="pre {{ 'fillin' if 'FILL IN' in (q.answer or '') }}" style="padding:12px 14px;border-radius:10px;{{ '' if 'FILL IN' in (q.answer or '') else 'background:#F8FAFC' }}">{{ q.answer }}</p></div>
+      </details>{% endfor %}</section>
+  </div>
+  <aside class="stack" style="flex:1 1 300px;min-width:0">
+    {% if p.logistics %}<section class="card stack" style="--gap:12px"><h2>Checklist</h2>
+      {% for c in p.logistics or [] %}<label class="row" style="flex-wrap:nowrap;align-items:flex-start;min-height:44px;cursor:pointer">
+        <input type="checkbox" data-tick="{{ p.slug }}:{{ c }}" style="width:20px;height:20px;accent-color:var(--green);flex:none;margin-top:2px"><span>{{ c }}</span></label>{% endfor %}</section>{% endif %}
+    {% if p.questions_to_ask %}<section class="card stack" style="--gap:8px"><h2>Questions to ask them</h2>
+      <ul class="body" style="margin:0;padding-left:20px">{% for qq in p.questions_to_ask %}<li>{{ qq }}</li>{% endfor %}</ul></section>{% endif %}
+  </aside>
+</div>
+<script>
+  document.querySelectorAll('[data-tick]').forEach((c) => { const k = 'tick:' + c.dataset.tick;
+    try { c.checked = localStorage.getItem(k) === '1'; } catch (e) {}
+    c.onchange = () => { try { localStorage.setItem(k, c.checked ? '1' : ''); } catch (e) {} }; });
+</script>
+{% endif %}
+{% endblock %}

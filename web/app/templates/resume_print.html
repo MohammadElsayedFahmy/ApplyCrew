@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ r.name }} · CV</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<style>
+  @page { size: A4; margin: 16mm 16mm 14mm; }
+  body { margin: 0; font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; color: #111; font-size: 10.5pt; line-height: 1.38; background: #fff; }
+  main { max-width: 190mm; margin: 0 auto; padding: 12mm 0; }
+  h1 { font-size: 20pt; margin: 0; letter-spacing: .3px; }
+  .contact { color: #333; margin: 2px 0 6px; }
+  .headline { font-weight: 700; font-size: 11.5pt; color: #1E3A8A; }
+  h2 { font-size: 10.5pt; text-transform: uppercase; letter-spacing: .8px; color: #1E3A8A; border-bottom: 1px solid #1E3A8A; padding-bottom: 2px; margin: 12px 0 6px; }
+  .job { margin: 0 0 8px; break-inside: avoid; }
+  .job .top { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; }
+  .job .when { font-weight: 400; font-style: italic; white-space: nowrap; }
+  ul { margin: 2px 0 0; padding-left: 16px; } li { margin: 1px 0; }
+  p { margin: 0; }
+  .bar { position: sticky; top: 0; background: #F6F7F9; border-bottom: 1px solid #E2E8F0; padding: 10px; text-align: center; font-family: Arial, sans-serif; }
+  .bar button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 0; background: #1D4ED8; color: #fff; cursor: pointer; }
+  @media print { .bar { display: none; } main { padding: 0; } }
+</style>
+</head>
+<body>
+<div class="bar"><button onclick="print()">Print or save as PDF</button> Choose "Save as PDF" as the printer.</div>
+<main>
+  <h1>{{ r.name }}</h1>
+  <div class="contact">{{ r.contact }}</div>
+  <div class="headline">{{ r.headline }}</div>
+  <h2>Summary</h2><p>{{ r.summary }}</p>
+  {% if r.skills %}<h2>Skills</h2><p>{{ r.skills|join(' · ') }}</p>{% endif %}
+  <h2>Experience</h2>
+  {% for e in r.experience or [] %}
+  <div class="job"><div class="top"><span>{{ e.title }} | {{ e.company }}</span><span class="when">{% if e.location %}{{ e.location }} | {% endif %}{{ e.dates }}</span></div>
+    <ul>{% for b in e.bullets or [] %}<li>{{ b }}</li>{% endfor %}</ul></div>
+  {% endfor %}
+  {% if r.education %}<h2>Education</h2>{% for x in r.education %}<p>{{ x }}</p>{% endfor %}{% endif %}
+  {% if r.certifications %}<h2>Certifications</h2><ul>{% for x in r.certifications %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+</main>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{% extends "shell.html" %}
+{% block title %}Waiting on you · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% set title %}Waiting on you{% endset %}{% set lead %}Jobs only you can finish: a sign-up, a CAPTCHA, a personal certification, or a question the crew can't answer truthfully. Finished one? Tell your agent on <a href="/setup">Setup</a>: "I finished &lt;company&gt;", and it updates this list.{% endset %}
+{{ head(title, lead) }}
+<section class="card flush"><div class="scroll"><table class="cards" style="min-width:720px">
+  <thead><tr><th style="padding-left:20px">Date</th><th>Job</th><th>What to do</th><th>State</th></tr></thead>
+  <tbody>
+  {% for w in rows %}
+  <tr><td style="padding-left:20px;white-space:nowrap" class="body">{{ w.date|when }}</td>
+    <td>{% if w.url|safe_url %}<a href="{{ w.url|safe_url }}" target="_blank" rel="noopener noreferrer" style="font-weight:600">{{ w.job }}</a>{% else %}<strong>{{ w.job }}</strong>{% endif %}</td>
+    <td class="body">{{ w.reason }}</td>
+    <td><span class="pill {{ {'WAITING':'s-needs_you','QUEUED':'s-ready','DONE':'s-applied','SKIPPED':''}[w.state] }}">{{ w.state|lower }}</span></td></tr>
+  {% else %}<tr><td colspan="4" class="muted" style="padding:28px 20px">Nothing is waiting on you.</td></tr>{% endfor %}
+  </tbody>
+</table></div></section>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% extends "shell.html" %}
+{% block title %}Setup · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% set checks = [
+  ('Sign in to your AI agent', agent is not none, '/', 'Sign in'),
+  ('Upload your CV', cvs|length > 0, '/', 'Upload'),
+  ('Browser sign-ins', own or (accounts.gmail or accounts.linkedin), '/accounts', 'Open Accounts'),
+] %}
+{% set title %}{{ 'Setup is complete' if done else 'Set up ApplyCrew' }}{% endset %}{% set lead %}{{ 'Everything is in place. You can still talk to the agent here any time, for example to change your preferences.' if done else 'Your AI agent walks you through it below, one question at a time. Your answers are saved as you go, so you can stop and come back.' }}{% endset %}
+{% call head(title, lead) %}
+  {% if done %}<a class="btn primary" href="/dashboard">Go to the dashboard</a>{% endif %}
+{% endcall %}{% set missing = checks|rejectattr(1)|list %}
+{% if done and missing %}<div class="alert warn" role="status">Setup is done, but {{ missing|length }} thing{{ '' if missing|length == 1 else 's' }} need{{ 's' if missing|length == 1 else '' }} attention before the crew can run: {{ missing|map(attribute=0)|join(', ')|lower }}.</div>{% endif %}
+
+<div class="row" style="align-items:flex-start;--gap:18px">
+  <!-- Progress -->
+  <aside class="stack progress" style="flex:1 1 260px;max-width:320px;--gap:16px">
+    {% if not done or missing %}<section class="card stack" style="--gap:10px">
+      <h2>{{ 'Needs attention' if done else 'Before you start' }}</h2>
+      {% for label, ok, href, cta in checks %}
+      <div class="row between" style="flex-wrap:nowrap">
+        <span class="row" style="--gap:8px;flex-wrap:nowrap"><span class="pill {{ 's-applied' if ok else 's-needs_you' }}" style="min-width:22px;text-align:center">{{ '✓' if ok else '!' }}</span><span class="small">{{ label }}</span></span>
+        {% if not ok %}<a class="small" href="{{ href }}" style="font-weight:600;white-space:nowrap">{{ cta }}</a>{% endif %}
+      </div>
+      {% endfor %}
+    </section>{% endif %}
+    <section class="card stack" style="--gap:4px" aria-label="Setup progress">
+      <div class="row between"><h2>Progress</h2><span class="small muted" id="partLabel">{{ 'Done' if done else ('Part ' ~ part ~ ' of 8' if part else 'Not started') }}</span></div>
+      <ol id="parts" style="list-style:none;margin:8px 0 0;padding:0" class="stack">
+        {% for p in parts %}{% set n = loop.index %}
+        <li class="row" data-n="{{ n }}" style="flex-wrap:nowrap;--gap:10px;padding:6px 0">
+          <span class="num" style="width:26px;height:26px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:none;
+            background:{{ 'var(--green)' if done or n < part else ('var(--blue)' if n == part else '#E2E8F0') }};color:{{ '#fff' if done or n <= part else 'var(--body)' }}">{{ '✓' if done or n < part else n }}</span>
+          <span class="small" style="font-weight:{{ '700' if n == part and not done else '500' }}">{{ p }}</span>
+        </li>{% endfor %}
+      </ol>
+      {% if part or done %}<form method="post" action="/setup/reset" style="margin-top:8px"
+        onsubmit="return confirm('Start setup over from Part 1? Your saved answers stay, and the agent asks each question again.')">
+        <button class="btn" style="width:100%">Start setup over</button></form>{% endif %}
+    </section>
+  </aside>
+
+  <!-- Chat -->
+  <section class="card stack" style="flex:999 1 560px;min-width:0;--gap:12px">
+    {% if agent %}
+    <div class="row between"><h2>Setup chat · {{ agents[agent].label }}</h2>
+      <button class="btn" type="button" onclick="document.getElementById('chat').src=document.getElementById('chat').src">Restart chat</button></div>
+    <p class="small muted">Answer in the box below. Type your answer and press Enter. If it asks to run a command or edit a file for setup, allow it.</p>
+    <p class="hint">Box empty or showing an error? Press Restart chat. If it stays that way, restart ApplyCrew (docker compose restart).</p>
+    <div style="background:#2b2b2b;border-radius:14px;overflow:hidden">
+      <iframe id="chat" src="{{ chat_url }}" title="Setup chat with {{ agents[agent].label }}" style="display:block;width:100%;height:max(520px, calc(100vh - 290px));border:0"></iframe>
+    </div>
+    {% else %}
+    <h2>{{ 'Sign in again to talk to your agent' if done else 'First, sign in to an AI agent' }}</h2>
+    <p class="body">{{ 'No AI agent is signed in right now, so the crew can\'t run rounds. Sign in again and everything you set up is still here.' if done else 'The setup chat needs Claude Code, OpenAI Codex or Gemini CLI. Signing in takes a minute.' }}</p>
+    <div><a class="btn primary" href="/">Sign in on the Home page</a></div>
+    {% endif %}
+  </section>
+</div>
+
+<script>
+  // Keep the progress rail current while the chat moves through SETUP.md
+  (function poll() { setTimeout(async () => {
+    try {
+      const s = await (await fetch('/api/setup', { cache: 'no-store' })).json();
+      document.getElementById('partLabel').textContent = s.done ? 'Done' : (s.part ? 'Part ' + s.part + ' of 8' : 'Not started');
+      document.querySelectorAll('#parts li').forEach((li) => {
+        const n = +li.dataset.n, num = li.querySelector('.num'), past = s.done || n < s.part, cur = n === s.part && !s.done;
+        num.textContent = past ? '✓' : n; num.style.background = past ? 'var(--green)' : (cur ? 'var(--blue)' : '#E2E8F0');
+        num.style.color = past || cur ? '#fff' : 'var(--body)'; li.querySelector('.small').style.fontWeight = cur ? '700' : '500';
+      });
+    } catch (e) {}
+    poll(); }, 5000); })();
+</script>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "shell.html" %}
+{% block title %}Accounts · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% set title %}Accounts{% endset %}{% set lead %}The crew applies and reads your email from its own browser. Sign in to each site once here; you stay signed in after restarts. The crew never types passwords itself.{% endset %}
+{{ head(title, lead) }}
+{% if msg %}<div class="alert ok" role="status">{{ msg }}</div>{% endif %}
+{% if err %}<div class="alert err" role="alert">{{ err }}</div>{% endif %}
+{% if own %}
+<section class="card stack">
+  <div class="row between"><h2>Using your own Chrome</h2>
+    <span class="pill {{ 's-applied' if own_ready else 's-needs_you' }}">{{ 'Connected' if own_ready else 'Not connected' }}</span></div>
+  <p class="body">The crew uses the sign-ins already in your Chrome, so there's nothing to sign in to here. Make sure you're signed in to Gmail, LinkedIn and your job boards in Chrome, the way you normally are.</p>
+  {% if not own_ready %}<p class="body">Your Chrome isn't connected right now. Open <strong>Use my Chrome</strong> in the ApplyCrew folder and keep Chrome open. <a href="/settings">Steps in Settings</a>.</p>{% endif %}
+  <p class="hint">Prefer the crew's own browser? Switch in <a href="/settings">Schedule and agent</a>.</p>
+</section>
+{% else %}
+<div class="grid" style="--min:280px">
+  {% for key, s in sites.items() %}
+  {% set st = state[key] %}
+  <section class="card stack" style="--gap:10px;{{ 'border-color:#BBF7D0;background:#F7FEF9' if st }}">
+    <div class="row between"><h2>{{ s.label }}</h2>
+      <span class="pill {{ 's-applied' if st else ('' if st is none else 's-needs_you') }}">{{ 'You marked this signed in' if st == 'manual' else ('Signed in' if st else ('Not checked' if st is none else 'Not signed in')) }}</span></div>
+    <span class="small muted">{{ s.why }}</span>
+    <div class="row" style="--gap:8px">
+      <a class="btn {{ 'primary' if not st and key in ('gmail', 'linkedin') else '' }}" href="/accounts/signin/{{ key }}">{{ 'Open ' ~ s.label if st else 'Sign in to ' ~ s.label }}</a>
+      {% if s.mine %}<form method="post" action="/accounts/remove/{{ key }}" onsubmit="return confirm('Remove this job board? The crew stops searching it.')"><button class="btn">Remove</button></form>{% endif %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+<p class="hint">Gmail, LinkedIn and Indeed are checked automatically. For the others, sign in and press "I'm signed in". A site that needs a new account is something only you create; the crew won't. Rather use the sign-ins in your own Chrome? Choose "My own Chrome" in <a href="/settings">Schedule and agent</a>.</p>
+{% endif %}
+<section class="card stack">
+  <h2>Add a job board</h2>
+  <p class="small body">Any job site: the crew searches it in every round. If it needs a sign-in, you sign in once; the crew never creates accounts.</p>
+  {% if own %}{% for key, s in sites.items() if s.mine %}
+  <div class="row between"><span class="small"><strong>{{ s.label }}</strong> · {{ s.url }}</span>
+    <form method="post" action="/accounts/remove/{{ key }}"><button class="btn">Remove</button></form></div>{% endfor %}{% endif %}
+  <form method="post" action="/accounts/add" class="row" style="align-items:flex-end">
+    <label class="field" style="flex:1 1 200px">Name<input type="text" name="label" required maxlength="60" placeholder="e.g. Naukrigulf"></label>
+    <label class="field" style="flex:2 1 300px">Web address<input type="text" name="url" required maxlength="2000" inputmode="url" placeholder="https://www.naukrigulf.com"></label>
+    <button class="btn primary">Add job board</button>
+  </form>
+</section>
+{% endblock %}

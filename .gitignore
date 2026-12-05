@@ -1,0 +1,23 @@
+# Your personal data. Never publish any of this.
+/cv/
+/profile/
+/config/
+/tracker/
+/applications/
+/APPLICATIONS.md
+/.venv/
+/dashboard/applications.json
+/dashboard/paused.json
+/dashboard/replies.json
+/dashboard/index_doc.json
+.DS_Store
+__pycache__/
+/dashboard/briefing.json
+/sterling/sterling_data.json
+/ashford/preps/
+
+# API keys for the Docker app
+.env
+*.tgz
+# test-only packages (see web/README.md)
+.testlib/

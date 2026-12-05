@@ -1,0 +1,28 @@
+# Same file in every copy of the app: builds it, runs the offline tests, and stops a copy from naming words it must not
+# (set them in the repository's Actions variable PRIVATE_NAMES, as a regex like 'word1|word2'; unset means no check).
+name: check
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: No private names in this copy
+        env:
+          WORDS: ${{ vars.PRIVATE_NAMES }}
+        run: |
+          [ -n "$WORDS" ] || exit 0
+          if git grep -n -I -i -E "$WORDS" -- .; then echo "These lines name something this copy must not."; exit 1; fi
+          if git log --format='%an %ae %s %b' | grep -i -E "$WORDS"; then echo "A commit names something this copy must not."; exit 1; fi
+      - name: Build
+        run: docker build -f web/Dockerfile -t app:ci .
+      - name: Tests
+        run: |
+          python3 -m pip download -q --only-binary=:all: --python-version 3.11 --implementation py --abi none --platform any -d .testlib httpx2
+          python3 -c 'import glob, zipfile; [zipfile.ZipFile(w).extractall(".testlib/lib") for w in glob.glob(".testlib/*.whl")]'
+          docker run --rm --network none --tmpfs /tmp:exec -v "$PWD:/repo:ro" -v "$PWD/.testlib/lib:/testlib:ro" -w /repo/web \
+            -e PYTHONPATH=/testlib --entrypoint /opt/venv/bin/python app:ci -m tests.test_app

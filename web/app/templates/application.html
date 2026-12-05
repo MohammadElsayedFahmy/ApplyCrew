@@ -1,0 +1,28 @@
+{% extends "shell.html" %}
+{% block title %}{{ a.company }} · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% set title %}{{ a.title }}{% endset %}{% set lead %}{{ a.company }} · {{ a.location or 'Location not stated' }}{% endset %}
+{% call head(title, lead, '/dashboard', 'All applications') %}
+  <span class="pill s-{{ a.state }}">{{ a.state|replace('_', ' ') }}</span>
+  {% if a.url|safe_url %}<a class="btn" href="{{ a.url|safe_url }}" target="_blank" rel="noopener noreferrer">Open posting ↗</a>{% endif %}
+{% endcall %}
+<section class="card"><dl class="grid" style="margin:0;--min:160px">
+    {% for k, v in [('Sent', (a.at or a.date)|when), ('Channel', a.channel), ('CV used', a.cv), ('Salary given', a.salary_given or 'none')] %}
+    <div><dt class="small muted" style="font-weight:600;text-transform:uppercase;letter-spacing:.4px">{{ k }}</dt><dd style="margin:0;font-weight:500">{{ v }}</dd></div>{% endfor %}
+  </dl></section>
+<div class="row" style="align-items:flex-start;--gap:18px">
+  <section class="card stack" style="flex:2 1 520px;min-width:0">
+    <h2>The full record</h2>
+    <p class="small muted">The report the crew wrote when it applied: the posting, every question and exactly what it answered.</p>
+    {% if report %}<div class="md body" style="font-size:14px;padding:18px;background:#F8FAFC;border-radius:12px">{{ report|md }}</div>
+    {% else %}<p class="muted">No report file found for this application.</p>{% endif %}
+  </section>
+  <aside class="card stack" style="flex:1 1 280px;min-width:0;--gap:10px">
+    <h2>Replies</h2>
+    {% for r in reps %}<a href="/replies?sel={{ r.i }}#detail" class="stack" style="--gap:4px;text-decoration:none;color:inherit;padding-bottom:10px;border-bottom:1px solid var(--soft)">
+      <span class="pill s-{{ r.outcome }}" style="align-self:flex-start">{{ (r.outcome or '')|replace('_',' ') }}</span><span class="small">{{ r.subject }}</span><span class="small muted">{{ r.date|when }}</span></a>
+    {% else %}<p class="muted small">No reply yet.</p>{% endfor %}
+  </aside>
+</div>
+{% endblock %}

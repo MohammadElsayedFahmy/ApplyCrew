@@ -1,0 +1,71 @@
+{% extends "shell.html" %}
+{% block title %}Sign in to {{ site.label }} · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% set title %}Sign in to {{ site.label }}{% endset %}{% set lead %}This is the crew's browser. Sign in below as you normally would, and tick "stay signed in".{% if auto %} This page notices when you're signed in and takes you back.{% endif %}{% endset %}
+{% if not site.check %}{% call head(title, lead, '/accounts', 'Accounts') %}
+  <form method="post" action="/accounts/mark/{{ key }}"><button class="btn primary">I'm signed in</button></form>
+{% endcall %}{% else %}{{ head(title, lead, '/accounts', 'Accounts') }}{% endif %}<div id="status" class="alert info" role="status" aria-live="polite">{{ 'You are signed in. Use the site below.' if already else ('Waiting for you to sign in…' if auto else 'Sign in, then press "I\'m signed in".') }}</div>
+
+<section class="card flush" style="background:#111;border-color:#111">
+  <iframe id="view" src="{{ browser_url }}" allow="clipboard-read; clipboard-write; keyboard-map" title="The crew's browser" style="display:block;width:100%;height:max(520px, calc(100vh - 330px));border:0;border-radius:16px"></iframe>
+</section>
+
+<form id="typer" class="card row" style="--gap:10px" autocomplete="off">
+  <label class="field" style="flex:1 1 320px">Type into the browser
+    <span class="hint">Copy and paste work in the browser above (allow clipboard access if your browser asks). If a paste doesn't arrive, click the field, paste here and press Type. Nothing is saved.</span>
+    <input type="password" name="text" id="text" autocomplete="off" placeholder="Paste a password or code">
+  </label>
+  <label class="row" style="--gap:6px;flex-wrap:nowrap;min-height:44px;cursor:pointer"><input type="checkbox" id="enter" style="width:18px;height:18px"> Press Enter after</label>
+  <button class="btn primary">Type</button>
+  <span id="typed" class="small muted" role="status" aria-live="polite"></span>
+</form>
+
+<script>
+  const key = {{ key|tojson }}, label = {{ site.label|tojson }}, auto = {{ 'true' if auto else 'false' }};
+  // The viewer sizes the remote screen when it connects; nudge it once it's laid out so the screen fills the frame exactly.
+  const view = document.getElementById('view');
+  view.addEventListener('load', () => [1500, 4000].forEach((t) => setTimeout(() => {
+    view.style.width = 'calc(100% - 1px)'; setTimeout(() => { view.style.width = '100%'; }, 250);
+  }, t)));
+  document.getElementById('typer').onsubmit = async (e) => {
+    e.preventDefault();
+    const t = document.getElementById('text');
+    const body = new URLSearchParams({ text: t.value, enter: document.getElementById('enter').checked ? '1' : '' });
+    const r = await fetch('/browser/type', { method: 'POST', body });
+    document.getElementById('typed').textContent = (await r.json()).ok ? 'Typed.' : 'Could not type. Click a field in the browser first.';
+    t.value = '';
+  };
+  async function check() {
+    try {
+      const r = await fetch('/api/account/' + key, { cache: 'no-store' });
+      if ((await r.json()).ok) {
+        const s = document.getElementById('status'); s.className = 'alert ok'; s.textContent = 'Signed in to ' + label + '. Taking you back…';
+        setTimeout(() => { location.href = '/accounts?msg=' + encodeURIComponent('Signed in to ' + label + '.'); }, 1500);
+        return;
+      }
+    } catch (e) {}
+    setTimeout(check, 3000);
+  }
+  if (auto) check();
+  // If the crew's browser is down or restarting, say so instead of showing a blank or error frame, and reconnect when it's back.
+  let downSince = 0;
+  const st = document.getElementById('status'), normal = st.textContent, normalClass = st.className;
+  async function watch() {
+    try {
+      const b = await (await fetch('/api/browser', { cache: 'no-store' })).json(), up = b.screen && b.chrome;
+      if (!up) {
+        downSince = downSince || Date.now();
+        st.className = 'alert warn';
+        st.textContent = Date.now() - downSince > 60000
+          ? "The crew's browser isn't coming back. Restart ApplyCrew (docker compose restart), then open this page again."
+          : "The crew's browser is starting or restarting. This page reconnects by itself in a few seconds.";
+      } else if (downSince) {
+        downSince = 0; st.className = normalClass; st.textContent = normal; view.src = view.src;
+      }
+    } catch (e) {}
+    setTimeout(watch, 3000);
+  }
+  watch();
+</script>
+{% endblock %}

@@ -1,0 +1,22 @@
+# Allowlist: only public project files go into the image. Never your CV, profile, config, tracker or applications.
+*
+!CLAUDE.md
+!SETUP.md
+!RUN_ROUND.md
+!AGENT_BRIEF.md
+!ASHFORD_BRIEF.md
+!README.md
+!LICENSE
+!NOTICE
+!blank/
+!scripts/
+!templates/
+!dashboard/page_template.html
+!dashboard/world.json
+!sterling/sterling.html
+!ashford/ashford.html
+!.claude/skills/
+!web/
+!edition.json
+**/__pycache__
+web/data

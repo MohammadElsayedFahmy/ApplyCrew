@@ -1,0 +1,142 @@
+{% extends "shell.html" %}
+{% block title %}Interview study · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% set title %}Interview study{% endset %}{% set lead %}Questions to practise for a specific job, and a learning plan for the skills your target jobs keep asking for. Your AI agent writes them from the job description and your real experience.{% endset %}
+{{ head(title, lead) }}
+{% if msg %}<div class="alert err" role="alert">{{ msg }}</div>{% endif %}
+{% if not writer_ok %}<div class="alert warn">Sign in to an AI agent on <a href="/">Home</a> first: it does the writing here.</div>{% endif %}
+
+<section class="card stack">
+  <h2>Practise for a job</h2>
+  <p class="small muted">A technical assessment with an answer key: lettered sections, Core and Nice-to-have labels, model answers with the documentation the AI cites, and how to tie each one to your own experience.</p>
+  <div class="grid" style="--min:300px">
+    {% for j in jobs %}
+    {% if loop.index == 7 %}</div><details class="q"><summary>Show all {{ jobs|length }} jobs</summary><div class="ans grid" style="--min:300px">{% endif %}
+    <div class="card stack" style="padding:16px;--gap:8px">
+      <div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><strong>{{ j.company }}</strong>
+        <span class="pill {{ 's-applied' if j.ready else ('s-ready' if j.task.status == 'running' else '') }}">{{ 'Ready' if j.ready else ('Writing…' if j.task.status == 'running' else ('Pasted' if j.kind == 'pasted' else 'Applied')) }}</span></div>
+      <span class="small muted">{{ j.role }}</span>
+      {% if j.ready %}<a class="btn" href="/study/{{ j.slug }}" style="align-self:flex-start">Open assessment</a>
+      {% else %}<form method="post" action="/study/{{ j.slug }}/generate"><button class="btn" {% if j.task.status == 'running' or not writer_ok %}disabled{% endif %}>Prepare the assessment</button></form>{% endif %}
+    </div>
+    {% if loop.last and loop.index > 6 %}</div></details><div hidden>{% endif %}
+    {% else %}
+    <p class="muted">Applications the crew sent show up here. You can also paste any job description below.</p>
+    {% endfor %}
+  </div>
+  <details class="q"><summary>Paste a job description</summary>
+    <form method="post" action="/study/jd" class="ans stack" style="--gap:12px">
+      <div class="grid" style="--min:220px">
+        <label class="field">Company<input type="text" name="company" required maxlength="120"></label>
+        <label class="field">Role<input type="text" name="role" maxlength="160"></label>
+      </div>
+      <label class="field">Job description<textarea name="text" rows="8" required minlength="200" placeholder="Paste the whole posting"></textarea></label>
+      <div><button class="btn primary" {% if not writer_ok %}disabled{% endif %}>Prepare the assessment</button></div>
+    </form>
+  </details>
+</section>
+
+<section class="card stack" id="plan">
+  <div class="row between"><h2>Career learning plan</h2>
+    {% if plan %}<div class="row"><a class="btn primary" href="/study/plan/tracker.xlsx">Download tracker (Excel)</a><a class="btn" href="/study/plan/export.docx">Download as Word</a></div>{% endif %}</div>
+  <p class="small muted">Like a career coach: first a review of your resume, then a few questions about where you want to go, then a plan to get you to your next step.</p>
+  {% set answered = answers and (answers.values()|select|list|length) > 0 %}
+  <ol class="stack" style="list-style:none;margin:0;padding:0;--gap:12px">
+    <!-- 1. resume review -->
+    <li class="card stack" style="padding:16px;--gap:8px">
+      <div class="row between"><strong>1 · Review your resume</strong><span class="pill {{ 's-applied' if review else '' }}">{{ ('Done · ' ~ review.score ~ '/100') if review else 'To do' }}</span></div>
+      {% with name='review', task=review_task %}{% include "_task.html" %}{% endwith %}
+      {% if review %}<span class="small body">{{ review.summary }} <a href="/resume">Full review</a></span>
+      {% elif cvs %}<form method="post" action="/resume/review"><button class="btn primary" {% if review_task.status == 'running' or not writer_ok %}disabled{% endif %}>Review my resume</button></form>
+      {% else %}<span class="small muted">Upload your CV on the <a href="/">Home page</a> first.</span>{% endif %}
+    </li>
+    <!-- 2. coach questions -->
+    <li class="card stack" style="padding:16px;--gap:10px">
+      <div class="row between"><strong>2 · Answer your coach's questions</strong><span class="pill {{ 's-applied' if answered else '' }}">{{ 'Answered' if answered else 'To do' }}</span></div>
+      {% with name='coach', task=coach_task %}{% include "_task.html" %}{% endwith %}
+      {% if not coach %}
+        <span class="small muted">Your AI agent reads your review and asks what an expert would need to know about your next step.</span>
+        <form method="post" action="/study/coach"><button class="btn primary" {% if coach_task.status == 'running' or review_task.status == 'running' or not cvs or not writer_ok %}disabled{% endif %}>{{ 'Ask me the questions' if review else 'Review my resume, then ask me' }}</button></form>
+      {% else %}
+        {% if coach.where_you_are %}<div class="alert info small"><span><strong>Where you are:</strong> {{ coach.where_you_are }}</span></div>{% endif %}
+        <form method="post" action="/study/coach/answers" class="stack" style="--gap:14px">
+          {% for x in coach.questions or [] %}{% if x.id %}
+          <fieldset class="stack" style="border:0;margin:0;padding:0;--gap:6px">
+            <legend style="font-weight:600;margin-bottom:4px">{{ x.q }}</legend>
+            <span class="hint">{{ x.why }}</span>
+            {% if x.options %}<div class="row" style="--gap:8px;margin-top:6px">{% for o in x.options %}
+              <label class="chip" style="cursor:pointer"><input type="radio" name="o_{{ x.id }}" value="{{ o }}" {% if answers.get(x.id) == o %}checked{% endif %} style="margin-right:6px">{{ o }}</label>{% endfor %}</div>{% endif %}
+            <label class="field" style="margin-top:6px"><span class="hint">{{ 'Or in your own words' if x.options else 'Your answer' }}</span>
+              <input type="text" name="a_{{ x.id }}" maxlength="600" value="{{ answers.get(x.id, '') if answers.get(x.id) not in (x.options or []) else '' }}"></label>
+          </fieldset>{% endif %}{% endfor %}
+          <div class="row"><button class="btn primary">Save my answers</button>
+            <button class="btn" formaction="/study/coach" formmethod="post" formnovalidate onclick="return confirm('Replace these questions? Your saved answers go with them.')" {% if coach_task.status == 'running' or not writer_ok %}disabled{% endif %}>Ask different questions</button></div>
+        </form>
+      {% endif %}
+    </li>
+    <!-- 3. the plan -->
+    <li class="card stack" style="padding:16px;--gap:10px">
+      <div class="row between"><strong>3 · Your plan</strong><span class="pill {{ 's-applied' if plan else '' }}">{{ ('Made ' ~ (plan.generated|when)) if plan else 'To do' }}</span></div>
+      {% with name='plan', task=plan_task %}{% include "_task.html" %}{% endwith %}
+      <form method="post" action="/study/plan" class="row" style="align-items:flex-end;--gap:12px">
+        <label class="field" style="flex:0 1 140px">Weeks<input type="number" name="weeks" min="1" max="52" value="{{ 26 if not plan else (plan.weeks|length or 26) }}"></label>
+        <label class="field" style="flex:0 1 160px">Hours a week<input type="number" name="hours" min="1" max="40" value="10"></label>
+        <label class="field" style="flex:1 1 260px">Anything else to focus on? <span class="hint">Optional</span><input type="text" name="focus" maxlength="300" placeholder="e.g. system design interviews"></label>
+        <button class="btn {{ '' if plan or not answered else 'primary' }}" {% if plan %}onclick="return confirm('Make a new plan? It replaces this one and clears your ticked tasks.')"{% endif %} {% if plan_task.status == 'running' or not writer_ok or not cvs %}disabled{% endif %}>{{ 'Make a new plan' if plan else 'Make my plan' }}</button>
+      </form>
+      {% if not answered and not plan %}<span class="hint">Best after steps 1 and 2: the plan is built from your review and your answers.</span>{% endif %}
+    </li>
+  </ol>
+
+  {% if plan and plan.next_step %}
+  <div class="card stack" style="background:#0B1220;color:#fff;border:0;--gap:6px">
+    <span class="small" style="color:#93C5FD;font-weight:600">Your next step</span>
+    <h3 class="display" style="font-size:22px;color:#fff">{{ plan.next_step }}</h3>
+    {% if plan.why_this_step %}<span style="color:#CBD5E1">{{ plan.why_this_step }}</span>{% endif %}
+  </div>{% endif %}
+  {% if plan %}
+  <div class="alert info"><strong>Goal:</strong>&nbsp;{{ plan.goal }}</div>
+  {% if plan.gaps %}
+  <div class="scroll"><table style="min-width:620px"><thead><tr><th style="padding-left:0">Skill your target jobs ask for</th><th>Priority</th><th>Asked in</th><th>Level needed</th><th>You have</th></tr></thead><tbody>
+    {% for g in plan.gaps %}<tr><td style="padding-left:0;font-weight:600">{{ g.skill }}</td><td><span class="pill {{ 's-ready' if (g.priority or 'core').startswith('core') else '' }}">{{ 'Core' if (g.priority or 'core').startswith('core') else 'Nice to have' }}</span></td><td class="body">{{ g.seen_in }} job{{ '' if g.seen_in == 1 else 's' }}</td><td class="body">{{ g.needed }}</td><td class="body">{{ g.you_have }}</td></tr>{% endfor %}
+  </tbody></table></div>{% endif %}
+  {% set total = namespace(n=0, d=0) %}
+  {% for w in plan.weeks or [] %}{% for t in w.tasks or [] %}{% set total.n = total.n + 1 %}{% if progress.get(w.week ~ '-' ~ loop.index) %}{% set total.d = total.d + 1 %}{% endif %}{% endfor %}{% endfor %}
+  <div class="stack" style="--gap:6px"><span class="small muted" id="planCount">{{ total.d }} of {{ total.n }} tasks done</span>
+    <div style="height:8px;border-radius:999px;background:var(--soft);overflow:hidden"><div id="planBar" style="height:100%;width:{{ (total.d / (total.n or 1) * 100)|round }}%;background:var(--green)"></div></div></div>
+  {% if plan.phases %}
+  <div class="scroll"><table style="min-width:560px"><thead><tr><th style="padding-left:0">Phase</th><th>What you'll be able to do</th><th>Weeks</th><th>Hours</th></tr></thead><tbody>
+    {% for ph in plan.phases %}{% set ws = plan.weeks|selectattr('phase','equalto',ph.name)|list %}
+    <tr><td style="padding-left:0;font-weight:600">{{ ph.name }}</td><td class="body">{{ ph.outcome }}</td>
+      <td class="body">{% if ws %}{{ ws[0].week }}{% if ws|length > 1 %}–{{ ws[-1].week }}{% endif %}{% endif %}</td><td class="body">{{ '%g'|format(ws|sum(attribute='target')) }}</td></tr>{% endfor %}
+  </tbody></table></div>{% endif %}
+  {% if plan.milestones %}<div class="row" style="--gap:8px">{% for m in plan.milestones %}<span class="pill">Week {{ m.week }} · {{ m.name }}</span>{% endfor %}</div>{% endif %}
+  {% for w in plan.weeks or [] %}
+  <details class="q" {% if loop.first %}open{% endif %}><summary>Week {{ w.week }} · {{ w.focus }}{% if w.target %} <span class="small muted">· {{ w.target }} h</span>{% endif %}</summary>
+    <div class="ans stack" style="--gap:10px">
+      {% if w.phase %}<span class="small muted">{{ w.phase }}</span>{% endif %}
+      {% if w.why %}<span class="small muted">{{ w.why }}</span>{% endif %}
+      {% if w.done_when %}<span class="small body"><strong>Done when:</strong> {{ w.done_when }}</span>{% endif %}
+      {% for name, what in (w.tracks or {}).items() %}{% if what and what not in ('—', '-') %}<span class="small body"><strong>{{ name }}:</strong> {{ what }}</span>{% endif %}{% endfor %}
+      {% if w.reading and w.reading not in ('—', '-') %}<span class="small body"><strong>Reading:</strong> {{ w.reading }}</span>{% endif %}
+      {% for t in w.tasks or [] %}{% set key = w.week ~ '-' ~ loop.index %}
+      <label class="row" style="flex-wrap:nowrap;align-items:flex-start;--gap:12px;cursor:pointer">
+        <input type="checkbox" data-key="{{ key }}" {% if progress.get(key) %}checked{% endif %} style="width:20px;height:20px;flex:none;margin-top:2px;accent-color:var(--green)">
+        <span class="stack" style="--gap:2px"><strong>{{ t.title }}</strong> <span class="small body">{{ t.detail }}{% if t.hours %} · about {{ t.hours }} h{% endif %}</span>
+          {% if t.resource and t.resource.title %}<span class="small">{% if t.resource.url|safe_url %}<a href="{{ t.resource.url|safe_url }}" target="_blank" rel="noopener noreferrer">{{ t.resource.title }} ↗</a>{% else %}{{ t.resource.title }}{% endif %}</span>{% endif %}</span>
+      </label>{% endfor %}
+    </div>
+  </details>
+  {% endfor %}
+  <script>
+    document.querySelectorAll('#plan input[data-key]').forEach((c) => c.addEventListener('change', async () => {
+      await fetch('/study/plan/progress', { method: 'POST', body: new URLSearchParams({ key: c.dataset.key, done: c.checked ? '1' : '' }) });
+      const all = document.querySelectorAll('#plan input[data-key]'), d = [...all].filter((x) => x.checked).length;
+      document.getElementById('planCount').textContent = d + ' of ' + all.length + ' tasks done';
+      document.getElementById('planBar').style.width = Math.round(d / (all.length || 1) * 100) + '%';
+    }));
+  </script>
+  {% endif %}
+</section>
+{% endblock %}

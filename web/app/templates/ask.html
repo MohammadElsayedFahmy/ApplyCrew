@@ -1,0 +1,35 @@
+{% extends "shell.html" %}
+{% block title %}Assistant · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% set title %}Assistant{% endset %}{% set lead %}Ask anything about your own search: your applications, replies, CV, prep and plan. {% if ask_agent %}{{ ask_agent }} answers from your files. It only reads: it never applies, sends or changes anything.{% endif %}{% endset %}
+{% call head(title, lead) %}
+  {% if history and not busy %}<form method="post" action="/ask/clear" onsubmit="return confirm('Clear this conversation?')"><button class="btn">Clear chat</button></form>{% endif %}
+{% endcall %}{% if msg %}<div class="alert warn" role="status">{{ msg }}</div>{% endif %}
+{% if not ask_agent %}<div class="alert warn">Sign in to Claude Code or OpenAI Codex on <a href="/">Home</a> first. Gemini can't be held to reading only, so it isn't used here.</div>{% endif %}
+
+<section class="card stack chat" aria-live="polite">
+  {% for m in history %}
+  <div class="msg {{ m.role }}" {% if loop.last %}id="last"{% endif %}>
+    {% if m.role == 'you' %}<p class="pre">{{ m.text }}</p>{% else %}<div class="md">{{ m.text|md }}</div>{% endif %}
+    <span class="small muted">{{ 'You' if m.role == 'you' else (m.by or 'Assistant') }} · {{ m.at|when }}</span>
+  </div>
+  {% else %}<p class="muted">No questions yet. Try one of these:</p>{% endfor %}
+  {% if busy %}<div class="msg assistant" id="thinking"><p class="muted">Thinking… this usually takes under a minute.</p></div>{% endif %}
+</section>
+
+<form method="post" action="/ask" class="stack" style="--gap:10px" id="askForm">
+  <div class="row" style="--gap:8px">{% for s in suggestions %}<button type="button" class="chip" onclick="askSay(this.textContent)">{{ s }}</button>{% endfor %}</div>
+  <label class="field">Your question<textarea name="q" id="q" rows="3" maxlength="2000" required placeholder="For example: which companies replied this week?"></textarea></label>
+  <label class="field" style="max-width:320px">Model
+    <select name="model">{% for key, (name, ok) in models.items() %}<option value="{{ key }}" {% if model == key %}selected{% endif %}>{{ name }}{{ ' (best available)' if key == 'auto' else '' }}{{ '' if ok else ' (not signed in)' }}</option>{% endfor %}</select></label>
+  <div class="row"><button class="btn primary" {% if busy or not ask_agent %}disabled{% endif %}>Ask</button></div>
+</form>
+<script>
+  function askSay(t) { const q = document.getElementById('q'); q.value = t; q.form.requestSubmit(); }
+  {% if busy %}(function wait() { setTimeout(async () => {
+    try { const r = await (await fetch('/api/ask', { cache: 'no-store' })).json(); if (!r.busy) { location.href = '/ask#last'; location.reload(); return; } } catch (e) {}
+    wait(); }, 2500); })();{% endif %}
+  {% if history %}document.getElementById('{{ 'thinking' if busy else 'last' }}').scrollIntoView({ block: 'end' });{% endif %}
+</script>
+{% endblock %}

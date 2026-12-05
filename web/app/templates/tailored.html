@@ -1,0 +1,36 @@
+{% extends "shell.html" %}
+{% block title %}CV for {{ j.company }} · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% set title %}CV for {{ j.company }}{% endset %}{% set lead %}{{ j.role }}{% endset %}
+{% call head(title, lead, '/resume', 'Resume') %}
+  <form method="post" action="/resume/{{ j.slug }}/tailor"><button class="btn" {% if r %}onclick="return confirm('Replace this tailored CV?')"{% endif %} {% if task.status == 'running' or not writer_ok %}disabled{% endif %}>{{ 'Tailor again' if r else 'Tailor my CV' }}</button></form>
+    {% if r %}<a class="btn primary" href="/resume/{{ j.slug }}/print" target="_blank" rel="noopener">Print or save as PDF ↗</a>{% endif %}
+{% endcall %}{% if not writer_ok %}<div class="alert warn">Sign in to an AI agent on <a href="/">Home</a> first: it does the writing here.</div>{% endif %}
+{% with name='tailor:' ~ j.slug, task=task %}{% include "_task.html" %}{% endwith %}
+{% if r %}
+<div class="row" style="align-items:flex-start;--gap:18px">
+  <section class="card stack" style="flex:2 1 520px;min-width:0;--gap:14px">
+    <div class="stack" style="--gap:2px"><h2 class="display" style="font-size:24px">{{ r.name }}</h2><span class="small muted">{{ r.contact }}</span><strong style="margin-top:4px">{{ r.headline }}</strong></div>
+    <p class="body">{{ r.summary }}</p>
+    <div class="row" style="--gap:6px">{% for s in r.skills or [] %}<span class="pill">{{ s }}</span>{% endfor %}</div>
+    {% for e in r.experience or [] %}
+    <div class="stack" style="--gap:4px"><div class="row between"><strong>{{ e.title }} · {{ e.company }}</strong><span class="small muted">{{ e.dates }}{% if e.location %} · {{ e.location }}{% endif %}</span></div>
+      <ul class="body small" style="margin:0;padding-left:18px">{% for b in e.bullets or [] %}<li class="{{ 'fillin' if 'FILL IN' in b }}">{{ b }}</li>{% endfor %}</ul></div>
+    {% endfor %}
+    {% if r.education %}<div class="stack" style="--gap:4px"><strong>Education</strong>{% for x in r.education %}<span class="small body">{{ x }}</span>{% endfor %}</div>{% endif %}
+    {% if r.certifications %}<div class="stack" style="--gap:4px"><strong>Certifications</strong>{% for x in r.certifications %}<span class="small body">{{ x }}</span>{% endfor %}</div>{% endif %}
+  </section>
+  <aside class="stack" style="flex:1 1 280px;min-width:0">
+    <section class="card stack" style="--gap:8px"><h2>Match</h2>
+      <div class="display" style="font-size:40px;font-weight:700;color:{{ 'var(--green-ink)' if r.match >= 75 else 'var(--orange-ink)' }}">{{ r.match }}<span class="small muted" style="font-size:16px">/100</span></div>
+      <h3>Keywords covered</h3><div class="row" style="--gap:6px">{% for k in r.keywords_used or [] %}<span class="pill s-applied">{{ k }}</span>{% endfor %}</div>
+      <h3>Not in your experience</h3><div class="row" style="--gap:6px">{% for k in r.keywords_missing or [] %}<span class="pill s-needs_you">{{ k }}</span>{% endfor %}</div>
+      <span class="hint">Missing keywords are left out on purpose: the CV only claims what you have done.</span></section>
+    {% if r.notes %}<section class="card stack" style="--gap:6px"><h2>What changed</h2><p class="small body pre">{{ r.notes }}</p></section>{% endif %}
+  </aside>
+</div>
+{% elif task.status != 'running' %}
+<section class="card"><p class="body">No tailored CV yet. Press <strong>Tailor my CV</strong>.</p></section>
+{% endif %}
+{% endblock %}

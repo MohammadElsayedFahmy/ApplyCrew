@@ -1,0 +1,101 @@
+# Gatekeeper in front of every published port. Only requests addressed to this computer (Host) and opened by
+# pages from this computer (Origin) get through, which blocks DNS rebinding and cross-site websocket attacks on
+# the terminal and the crew's browser. __HOSTS__ and __PANEL__ are filled in by entrypoint.sh.
+worker_processes 1;
+pid /tmp/nginx.pid;
+error_log /dev/stderr warn;
+events { worker_connections 512; }
+
+http {
+  access_log off;
+  server_tokens off;
+  client_max_body_size 20m;
+  client_body_temp_path /tmp/nginx-body;
+  proxy_temp_path /tmp/nginx-proxy;
+  fastcgi_temp_path /tmp/nginx-fcgi;
+  uwsgi_temp_path /tmp/nginx-uwsgi;
+  scgi_temp_path /tmp/nginx-scgi;
+
+  map $http_host $host_ok { default 0; "~^(__HOSTS__)(:[0-9]+)?$" 1; }
+  map $http_origin $origin_ok { default 0; "" 1; "~^https?://(__HOSTS__)(:[0-9]+)?$" 1; }
+  # the crew's browser accepts only a page from its own address (or a request that names no page at all)
+  map "$http_origin|$http_host" $same_origin { default 0; "~^\|" 1; "~^https?://([^|]+)\|\1$" 1; }
+  # Pages open inside the container (the crew's browser, so any job page or a tricked agent) never get in: only your
+  # computer does. Without this they could use the panel and type into the terminal.
+  map "$remote_addr|$server_addr" $inside { default 0; "~^127\." 1; "~^([^|]+)\|\1$" 1; }
+  map $http_upgrade $conn { default upgrade; "" close; }
+  absolute_redirect off;
+
+  proxy_http_version 1.1;
+  proxy_set_header Host $http_host;
+  proxy_set_header Upgrade $http_upgrade;
+  proxy_set_header Connection $conn;
+  proxy_set_header Authorization $auth;
+  proxy_read_timeout 1d;
+  proxy_send_timeout 1d;
+  proxy_buffering off;
+
+  add_header X-Content-Type-Options nosniff always;
+  add_header Referrer-Policy same-origin always;
+  add_header Content-Security-Policy "frame-ancestors $frames" always;
+
+  # The control panel: may only be framed by itself
+  server {
+    listen 8080;
+    set $frames "'self'";
+    set $auth $http_authorization;
+    if ($inside) { return 403; }
+    if ($host_ok = 0) { return 421; }
+    if ($origin_ok = 0) { return 403; }
+    error_page 413 @too_big;
+    location @too_big { return 303 "/?msg=Files%20must%20be%20under%2015%20MB."; }
+    # restoring a backup is the one upload bigger than a CV (the panel allows up to 200 MB of zip)
+    location = /backup/restore {
+      client_max_body_size 200m;
+      error_page 413 @too_big_backup;
+      proxy_pass http://unix:/tmp/panel.sock;
+    }
+    location @too_big_backup { return 303 "/settings?note=That%20backup%20is%20over%20200%20MB.%20Remove%20large%20files%20and%20make%20a%20new%20one.#backup"; }
+    location / { proxy_pass http://unix:/tmp/panel.sock; }
+  }
+  # Terminal, sign-in box, setup chat and the crew's browser: only the panel may embed them
+  server {
+    listen 7681;
+    set $frames "__PANEL__";
+    set $auth $http_authorization;
+    if ($inside) { return 403; }
+    if ($host_ok = 0) { return 421; }
+    if ($origin_ok = 0) { return 403; }
+    if (-f /data/terminals.closed) { return 403 "Terminals are closed while a run is using your own Chrome.\n"; }
+    location / { proxy_pass http://unix:/tmp/terminal.sock; }
+  }
+  server {
+    listen 7682;
+    set $frames "__PANEL__";
+    set $auth $http_authorization;
+    if ($inside) { return 403; }
+    if ($host_ok = 0) { return 421; }
+    if ($origin_ok = 0) { return 403; }
+    if (-f /data/terminals.closed) { return 403 "Terminals are closed while a run is using your own Chrome.\n"; }
+    location / { proxy_pass http://unix:/tmp/signin.sock; }
+  }
+  server {
+    listen 7683;
+    set $frames "__PANEL__";
+    set $auth $http_authorization;
+    if ($inside) { return 403; }
+    if ($host_ok = 0) { return 421; }
+    if ($origin_ok = 0) { return 403; }
+    if (-f /data/terminals.closed) { return 403 "Terminals are closed while a run is using your own Chrome.\n"; }
+    location / { proxy_pass http://unix:/tmp/setup.sock; }
+  }
+  server {
+    listen 6080;
+    set $frames "__PANEL__";
+    set $auth __SCREEN_AUTH__;
+    if ($inside) { return 403; }
+    if ($host_ok = 0) { return 421; }
+    if ($same_origin = 0) { return 403; }
+    location / { proxy_pass http://127.0.0.1:16080; }
+  }
+}

@@ -1,0 +1,20 @@
+{% extends "shell.html" %}
+{% block title %}Agent activity · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% set title %}Agent activity{% endset %}{% set lead %}What the agent wrote during each scheduled or manual run.{% if s.running %} This page refreshes by itself while a run is going.{% endif %}{% endset %}
+{% call head(title, lead) %}
+  <a class="btn" href="/logs">Refresh</a>
+{% endcall %}{% if s.running %}<script>setTimeout(() => location.reload(), 5000);</script>{% endif %}
+<div class="row" style="align-items:flex-start;--gap:16px">
+  <nav class="card flush" style="flex:1 1 260px;min-width:0" aria-label="Runs">
+    {% for n in names %}{% set job = n[16:-4].rsplit('-', 1) %}<a class="listbtn" href="/logs?name={{ n }}#detail" {% if n == name %}aria-current="true"{% endif %}><time class="small" datetime="{{ n[:4] }}-{{ n[4:6] }}-{{ n[6:8] }}T{{ n[9:11] }}:{{ n[11:13] }}:00Z">{{ (n[:4] ~ '-' ~ n[4:6] ~ '-' ~ n[6:8] ~ 'T' ~ n[9:11] ~ ':' ~ n[11:13] ~ 'Z')|when }}</time><strong class="small">{{ {'round':'Application round','inbox':'Inbox check','task-questions':'Interview assessment','task-plan':'Learning plan','task-coach':'Coach questions','task-review':'CV review','task-tailor':'CV tailoring'}.get(job[0], job[0]|replace('task-check-','Second opinion: ')) }} · {{ agents[job[-1]].label if job[-1] in agents else job[-1] }}</strong></a>
+    {% else %}<p class="muted" style="padding:20px">No runs yet.</p>{% endfor %}
+  </nav>
+  <section class="card" id="detail" style="flex:3 1 520px;min-width:0">
+    {% if text %}<pre style="margin:0;white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.55;max-height:70vh;overflow:auto">{{ text }}</pre>
+    {% else %}<p class="muted">Pick a run.</p>{% endif %}
+  </section>
+</div>
+
+{% endblock %}

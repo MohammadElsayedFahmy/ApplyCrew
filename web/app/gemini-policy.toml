@@ -1,0 +1,73 @@
+# What Gemini CLI may do in an unattended ApplyCrew run. It is loaded with --admin-policy (the top tier), so a rule planted
+# in the agent's home folder can't outrank it. It mirrors CLAUDE_TOOLS in agents.py: a test checks every script is listed.
+# Shell commands: only the ones below (Gemini checks each command of a pipe or && chain on its own). No redirection,
+# no $( ), no backticks. Files: no edits to the programs or settings the run works under.
+
+[[rule]]
+toolName = "run_shell_command"
+decision = "deny"
+priority = 10
+denyMessage = "Only the commands ApplyCrew lists are allowed in an unattended run."
+
+[[rule]]
+toolName = "run_shell_command"
+commandPrefix = [
+  "date", "ls", "cat", "echo", "mkdir", "tail", "head",
+  "python3 -I scripts/ashford_sync.py", "python3 -I scripts/build_index.py", "python3 -I scripts/dash_changed.py",
+  "python3 -I scripts/dataset_doc.py", "python3 -I scripts/export_dashboard.py", "python3 -I scripts/extract_pdf_text.py",
+  "python3 -I scripts/inbox_seen.py", "python3 -I scripts/init_workspace.py", "python3 -I scripts/live_pages.py",
+  "python3 -I scripts/make_dashboard_page.py", "python3 -I scripts/public_check.py", "python3 -I scripts/selfcheck.py",
+  "python3 -I scripts/sterling_brief.py",
+]
+decision = "allow"
+priority = 500
+
+[[rule]]
+toolName = "run_shell_command"
+commandRegex = '.*(\$\(|`|<\()'
+decision = "deny"
+priority = 900
+denyMessage = "Command substitution is not allowed in an unattended run."
+
+[[rule]]
+toolName = ["write_file", "replace"]
+argsPattern = '"file_path":"(scripts/|\.gemini/|\.claude/|\.mcp\.json|[^"]*/scripts/|[^"]*/\.gemini/|[^"]*/\.claude/|[^"]*/\.mcp\.json)'
+decision = "deny"
+priority = 900
+denyMessage = "A run must not rewrite the programs or settings it runs under."
+
+[[rule]]
+toolName = "run_shell_command"
+commandRegex = '[^\x00]*[<>]'  # Gemini puts a NUL around each argument, so this stays inside the command
+decision = "deny"
+priority = 900
+denyMessage = "Redirection is not allowed in an unattended run."
+
+[[rule]]
+toolName = ["write_file", "replace"]
+argsPattern = '"file_path":"(/data/home/|/data/panel\.json|/tmp/nginx\.conf|~)'
+decision = "deny"
+priority = 900
+denyMessage = "A run must not change the agent's home folder or the app's own files."
+
+[[rule]]
+toolName = "mcp_playwright_browser_run_code_unsafe"
+decision = "deny"
+priority = 900
+denyMessage = "Running code through the browser bridge is not allowed."
+
+[[rule]]
+toolName = "run_shell_command"
+commandRegex = '[^\x00]*(\.credentials\.json|auth\.json|oauth_creds|/data/chrome|/proc/|kasmpasswd|nginx\.conf)'
+decision = "deny"
+priority = 900
+denyMessage = "Saved sign-ins are not for an unattended run."
+
+# Shell commands stay in the workspace: no path outside it (absolute, ~ or ..), so a glob or a folder name can't reach the
+# saved sign-ins either. Gemini's own file tools are already held to the workspace.
+[[rule]]
+toolName = "run_shell_command"
+commandRegex = '[^\x00]*([\s=]/(?!data/workspace(/|\s|"))|~|\.\.)'
+decision = "deny"
+priority = 900
+denyMessage = "Shell commands must stay inside the workspace folder."

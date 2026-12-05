@@ -1,0 +1,164 @@
+{% extends "shell.html" %}
+{% block title %}Schedule and agent · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% set title %}Schedule and agent{% endset %}{% set lead %}Which AI agents do the work, and how often. What it may do alone was decided during setup; to change it, tell your agent on <a href="/setup">Setup</a>.{% endset %}
+{{ head(title, lead) }}
+{% if saved %}<div class="alert ok" role="status">Saved.</div>{% endif %}
+{% if note %}<div class="alert {{ 'ok' if note.startswith('Restored') else 'warn' }}" role="status">{{ note }}</div>{% endif %}
+{% if not setup_done %}<div class="alert warn">Automatic rounds start only after setup is complete.</div>{% endif %}
+<form method="post" action="/settings" class="stack" style="--gap:18px">
+  <section class="card stack">
+    <h2>Agent for rounds and inbox checks</h2>
+    <div class="grid" style="--min:230px">
+      {% for key, a in agents.items() %}
+      <label class="card row" style="padding:14px;cursor:pointer;flex-wrap:nowrap">
+        <input type="radio" name="agent" value="{{ key }}" {% if (s.agent or 'claude') == key %}checked{% endif %} style="width:18px;height:18px">
+        <span><strong>{{ a.label }}</strong><br><span class="hint">{% if status[key] and (s.checks or {}).get(key, {}).get('ok') == false %}Signed in, but <a href="#agents">failed its test</a>{% else %}{{ 'Signed in' if status[key] else 'Not signed in yet' }}{% endif %}</span></span>
+      </label>{% endfor %}
+    </div>
+    <label class="field">Agent for writing tasks: interview questions, learning plan, CV review and tailoring
+      <select name="writing">
+        <option value="">Same as rounds</option>
+        {% for key, a in agents.items() %}<option value="{{ key }}" {% if s.writing == key %}selected{% endif %}>{{ a.label }}{{ '' if status[key] else ' (not signed in)' }}{{ ' (failed its test)' if s.checks and s.checks.get(key) and not s.checks[key].ok else '' }}</option>{% endfor %}
+      </select></label>
+    <label class="field">Second opinion: another agent checks and improves each writing task
+      <select name="reviewer">
+        <option value="">Off</option>
+        {% for key, a in agents.items() %}<option value="{{ key }}" {% if s.reviewer == key %}selected{% endif %}>{{ a.label }}{{ '' if status[key] else ' (not signed in)' }}{{ ' (failed its test)' if s.checks and s.checks.get(key) and not s.checks[key].ok else '' }}</option>{% endfor %}
+      </select></label>
+    {% if s.reviewer and s.reviewer == (s.writing or s.agent) %}<div class="alert warn small">The second opinion is the same agent that writes, so it's skipped. Choose a different one.</div>{% endif %}
+    <p class="hint">Needs two agents, each with its own plan; test both below first. A second opinion takes longer and uses both plans. If the writing agent fails, another tested agent takes over.</p>
+  </section>
+  <section class="card stack">
+    <h2>Which browser the crew uses</h2>
+    <div class="grid" style="--min:300px">
+      <label class="card row" style="padding:16px;cursor:pointer;flex-wrap:nowrap;align-items:flex-start">
+        <input type="radio" name="browser" value="crew" {% if not own %}checked{% endif %} style="width:18px;height:18px;margin-top:3px">
+        <span class="stack" style="--gap:4px"><strong>The crew's browser</strong>
+          <span class="hint">A Chrome inside this container. You sign in to each site once on the Accounts page. Works with any browser, including Safari, and keeps the crew away from your personal browser.</span></span>
+      </label>
+      <label class="card row" style="padding:16px;cursor:pointer;flex-wrap:nowrap;align-items:flex-start">
+        <input type="radio" name="browser" value="own" {% if own %}checked{% endif %} style="width:18px;height:18px;margin-top:3px">
+        <span class="stack" style="--gap:4px"><strong>My own Chrome</strong>
+          <span class="hint">The crew works in your Chrome (or Edge), in its own tab group, using the sign-ins you already have. Nothing to sign in to. Chrome must stay open while rounds run.</span></span>
+      </label>
+    </div>
+    {% if own %}
+    <div class="card stack" style="background:#F8FAFC;--gap:12px">
+      <div class="row between"><strong>Connect your Chrome</strong>
+        <span id="ownStatus" class="pill {{ 's-applied' if own_ready else 's-needs_you' }}">{{ 'Connected' if own_ready else 'Not connected' }}</span></div>
+      <ol class="body stack" style="margin:0;padding-left:20px;--gap:8px">
+        <li>In Chrome or Edge, add the <a href="https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm" target="_blank" rel="noopener">Playwright extension</a> (free, by Microsoft).</li>
+        <li>Click the extension's icon and copy the <strong>token</strong> it shows.</li>
+        <li>In the ApplyCrew folder, open <strong>Use my Chrome</strong> (<code>Use my Chrome.command</code> on Mac, <code>Use my Chrome.bat</code> on Windows, <code>use-my-chrome.sh</code> on Linux). Paste the token the first time. Leave its window open.</li>
+      </ol>
+      <span class="hint">This page checks the connection every few seconds. Close the helper when you're not using it: while it's open, other programs on this computer can reach your browser through it.</span>
+    </div>
+    <script>
+      (async function poll() {
+        try { const ok = (await (await fetch('/api/own-chrome', { cache: 'no-store' })).json()).ok;
+          const s = document.getElementById('ownStatus'); s.textContent = ok ? 'Connected' : 'Not connected'; s.className = 'pill ' + (ok ? 's-applied' : 's-needs_you'); } catch (e) {}
+        setTimeout(poll, 4000);
+      })();
+    </script>
+    {% endif %}
+  </section>
+  <section class="card stack">
+    <h2 id="pace">Pace</h2>
+    <div class="grid" style="--min:220px">
+      <label class="field">Application round every (hours)<input type="number" name="round_hours" min="0.5" max="48" step="0.5" value="{{ s.round_hours or 3 }}"></label>
+      <label class="field">Inbox check every (minutes)<input type="number" name="inbox_minutes" min="10" max="1440" step="5" value="{{ s.inbox_minutes or 30 }}"></label>
+    </div>
+    <label class="row" style="flex-wrap:nowrap;cursor:pointer;min-height:44px"><input type="checkbox" name="auto" value="1" {% if s.auto %}checked{% endif %} style="width:20px;height:20px">
+      <span><strong>Run automatically</strong><br><span class="hint">Rounds keep running while this container runs. No 7-day limit.</span></span></label>
+    <label class="row" style="flex-wrap:nowrap;cursor:pointer;min-height:44px"><input type="checkbox" name="linkedin_inbox" value="1" {% if s.linkedin_inbox %}checked{% endif %} style="width:20px;height:20px;flex:none">
+      <span><strong>Also read my LinkedIn messages</strong><br><span class="hint">At most every 2 hours, with the inbox check. The crew reads only the message list, so nothing is marked as read. Recruiter messages appear on Replies with a draft answer, and you get an email. It never replies for you. Sign in to LinkedIn on Accounts first.</span></span></label>
+    <p class="hint">Each round uses your AI plan. On a Pro plan, every 3 to 6 hours is a sensible pace.</p>
+  </section>
+  <div class="row"><button class="btn primary lg">Save</button></div>
+</form>
+<section class="card row between">
+  <div class="stack" style="--gap:4px"><h2>Run one now</h2><span class="small muted">Starts in the background. Watch it on Agent activity, or in the crew's browser.</span></div>
+  <div class="row">
+    {% if not agent_ok %}<span class="small muted">Sign in to the agent above first.</span>{% elif not setup_done %}<span class="small muted"><a href="/setup">Finish setup</a> first.</span>{% endif %}
+    <form method="post" action="/run/inbox"><button class="btn" {% if not agent_ok or not setup_done or s.running %}disabled{% endif %}>Check inbox now</button></form>
+    <form method="post" action="/run/round"><button class="btn primary" {% if not agent_ok or not setup_done or s.running %}disabled{% endif %}>{{ 'A run is going…' if s.running else 'Run a round now' }}</button></form>
+  </div>
+</section>
+<section class="card stack" id="agents">
+  <h2>Check your agents</h2>
+  <p class="small body">Signed in doesn't always mean working. The test asks the agent to write one small file. It takes up to a minute and uses a little of your plan.</p>
+  {% for key, a in agents.items() %}{% set c = (s.checks or {}).get(key) %}
+  <div class="row between agent-row">
+    <div class="stack" style="--gap:2px;min-width:0;flex:1 1 260px"><strong class="small">{{ a.label }}</strong>
+      <span class="small muted" style="overflow-wrap:anywhere">{% if not status[key] %}Not signed in. <a href="/signin/{{ key }}">Sign in</a>{% elif not c %}Not tested yet.{% elif c.ok %}✓ Working (tested {{ c.at|when }}).{% else %}✗ Failed: {{ c.msg }}{% endif %}</span>
+      {% if c and not c.ok and key == 'gemini' and ('no longer supported' in c.msg or 'Antigravity' in c.msg) %}<span class="small" style="color:var(--orange-ink)">Google no longer lets Gemini CLI use a personal Google account. Signing in again won't help: put a <code>GEMINI_API_KEY</code> in the <code>.env</code> file and restart, or use Claude Code.</span>{% endif %}</div>
+    <div class="row acts">
+      {% if status[key] %}<form method="post" action="/agents/{{ key }}/signout" onsubmit="return confirm('Sign out of {{ a.label }} and sign in again?')"><button class="btn">Sign in again</button></form>{% endif %}
+      <form method="post" action="/agents/{{ key }}/test"><button class="btn" {% if not status[key] or s.running %}disabled{% endif %} onclick="this.textContent='Testing…'">Test</button></form></div>
+  </div>{% endfor %}
+</section>
+<section class="card stack" id="instinct">
+  {% set ins = s.instinct or {} %}
+  <div class="row between"><h2>Instinct</h2>
+    <span class="pill {{ 's-applied' if ins.number else '' }}">{{ ('On: opens ' ~ ('Messages' if ins.via == 'messages' else 'WhatsApp')) if ins.number else 'Off' }}</span></div>
+  <p class="small body">Instinct is a personal AI assistant you chat with on WhatsApp or Messages. It can't run inside this app, so the app opens your chat with it, with a message already typed. <strong>Nothing is sent until you press Send</strong>, and only what you see is shared.</p>
+  <ul class="small body" style="margin:0;padding-left:20px;line-height:1.8">
+    <li><strong>Chat with Instinct</strong> in the menu</li>
+    <li><strong>Ask Instinct about this</strong> on interview, test and recruiter replies</li>
+    <li><strong>Ask Instinct to help me prepare</strong> on interview prep packs</li>
+  </ul>
+  <form method="post" action="/settings/instinct" id="instinctForm" class="grid" style="--min:220px;max-width:640px">
+    <label class="field">Chat on
+      <select name="via"><option value="whatsapp" {% if ins.via != 'messages' %}selected{% endif %}>WhatsApp</option>
+        <option value="messages" {% if ins.via == 'messages' %}selected{% endif %}>Messages (iMessage or SMS)</option></select></label>
+    <label class="field">Instinct's number
+      <input type="tel" name="number" autocomplete="off" placeholder="+1 555 010 0000" value="{{ ins.number or '' }}" aria-describedby="instinctHint"></label>
+    <p class="hint" id="instinctHint" style="grid-column:1/-1;margin:0">Enter the number with its country code, as it appears in your chat with Instinct.</p>
+  </form>
+  <div class="row">
+    <button class="btn primary" form="instinctForm">{{ 'Save changes' if ins.number else 'Turn on' }}</button>
+    {% if ins.number %}<a class="btn" href="{{ instinct_link() }}" target="_blank" rel="noopener noreferrer">Open the chat ↗</a>
+    <form method="post" action="/settings/instinct"><input type="hidden" name="via" value="off"><button class="btn">Turn off</button></form>{% endif %}
+  </div>
+</section>
+<section class="card stack" id="phone">
+  <div class="row between"><h2>Phone alerts</h2>
+    <span class="pill {{ 's-applied' if phone.tested and s.agent == 'claude' else '' }}">{{ 'On' if phone.tested and s.agent == 'claude' else 'Off: alerts go by email' }}</span></div>
+  <p class="small body">When an interview, a test with a deadline or an offer comes in, the crew can phone you, then people you trust who agreed, in the order you chose during setup. Calls go through <strong>Speko</strong>, a voice connector on your Claude account. Calls may cost money with Speko; free credit may cover only some countries.</p>
+  {% if s.agent != 'claude' %}<div class="alert warn small">Phone calls need Claude Code as the agent for automatic rounds: Codex and Gemini can't use claude.ai connectors. Until then, alerts go by email.</div>{% endif %}
+  <div class="grid" style="--min:200px;--gap:10px">
+    <div class="stack" style="--gap:2px"><span class="small muted">Agent</span><strong class="small">{{ 'Claude Code ✓' if s.agent == 'claude' and status.claude else ('Claude Code (not signed in)' if s.agent == 'claude' else agents[s.agent].label if s.agent in agents else 'Not chosen') }}</strong></div>
+    <div class="stack" style="--gap:2px"><span class="small muted">Speko connector</span><strong class="small" id="phoneConn">Not checked yet</strong></div>
+    <div class="stack" style="--gap:2px"><span class="small muted">Test call to your phone</span><strong class="small">{{ 'Done ✓' if phone.tested else 'Not yet' }}</strong></div>
+    <div class="stack" style="--gap:2px"><span class="small muted">Other people who agreed</span><strong class="small">{{ phone.contacts or 'None (only you)' }}</strong></div>
+  </div>
+  <ol class="small body" style="margin:0;padding-left:20px;line-height:1.8">
+    <li>In your own browser, open <a href="https://claude.ai/settings/connectors" target="_blank" rel="noopener noreferrer">claude.ai → Settings → Connectors ↗</a> and connect <strong>Speko</strong> (use the same Claude account you signed in with here).</li>
+    <li>Press <strong>Check connector</strong> below.</li>
+    <li>Open <a href="/setup">Setup</a> and tell your agent: <em>"Set up phone alerts"</em>. It explains costs, creates the voice agents, and makes one short test call to your own phone, only after you say yes.</li>
+  </ol>
+  <div class="row"><button class="btn" type="button" id="phoneBtn">Check connector</button><span class="small muted" id="phoneMsg" role="status" aria-live="polite"></span></div>
+  <script>
+    document.getElementById('phoneBtn').onclick = async () => {
+      const b = document.getElementById('phoneBtn'), m = document.getElementById('phoneMsg'), c = document.getElementById('phoneConn');
+      b.disabled = true; m.textContent = 'Asking Claude Code… this can take up to a minute.';
+      try { const r = await (await fetch('/api/phone', { cache: 'no-store' })).json(); m.textContent = r.msg; c.textContent = r.ok ? 'Connected ✓' : 'Not connected'; }
+      catch (e) { m.textContent = "Couldn't check right now."; }
+      b.disabled = false;
+    };
+  </script>
+</section>
+<section class="card stack" id="backup">
+  <h2>Backup</h2>
+  <p class="small body">One zip with your CVs, profile, settings, results and added job boards. It does <strong>not</strong> include your AI or website sign-ins, so you sign in again after restoring. It holds your personal documents: keep it as private as a password.</p>
+  <div class="row"><a class="btn" href="/backup.zip">Download backup</a></div>
+  <form method="post" action="/backup/restore" enctype="multipart/form-data" class="stack" style="--gap:8px"
+    onsubmit="return confirm('Restore this backup? Files in it replace your files with the same name; your other files stay. Make sure no round is running.')">
+    <label class="field">Restore a backup made with Download backup (up to 200 MB)
+      <input type="file" name="file" accept=".zip,application/zip" required></label>
+    <div class="row"><button class="btn" type="submit">Restore backup</button></div>
+  </form>
+</section>
+{% endblock %}

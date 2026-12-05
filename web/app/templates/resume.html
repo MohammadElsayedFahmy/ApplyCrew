@@ -1,0 +1,52 @@
+{% extends "shell.html" %}
+{% block title %}Resume · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% set title %}Resume{% endset %}{% set lead %}A review of your CV against the jobs you want, and a version tailored to any job. Your AI agent only rewords and reorders: every fact comes from your real CV.{% endset %}
+{{ head(title, lead) }}
+
+{% if not writer_ok %}<div class="alert warn">Sign in to an AI agent on <a href="/">Home</a> first: it does the writing here.</div>{% endif %}
+<section class="card stack">
+  <div class="row between"><h2>Your CVs</h2><a class="small" href="/" style="font-weight:600">Upload another</a></div>
+  <div class="row" style="--gap:8px">{% for c in cvs %}<a class="chip" href="/cv/{{ c|urlencode }}" target="_blank" rel="noopener">{{ c }} ↗</a>{% else %}<span class="muted">No CV yet. <a href="/">Upload one on Home</a>.</span>{% endfor %}</div>
+</section>
+
+<section class="card stack">
+  <div class="row between"><h2>CV review</h2><a class="small" href="/">Replace or remove CVs</a>
+    <form method="post" action="/resume/review"><button class="btn {{ '' if review else 'primary' }}" {% if review %}onclick="return confirm('Replace the current review? This uses your AI plan.')"{% endif %} {% if review_task.status == 'running' or not cvs or not writer_ok %}disabled{% endif %}>{{ 'Review again' if review else 'Review my CV' }}</button></form></div>
+  {% with name='review', task=review_task %}{% include "_task.html" %}{% endwith %}
+  {% if review %}
+  <div class="row" style="--gap:18px;align-items:center">
+    <div class="display" style="font-size:44px;font-weight:700;color:{{ 'var(--green-ink)' if review.score >= 75 else ('var(--orange-ink)' if review.score >= 50 else 'var(--red-ink)') }}">{{ review.score }}<span class="small muted" style="font-size:16px">/100</span></div>
+    <p class="body" style="flex:1 1 320px">{{ review.summary }}</p>
+  </div>
+  <div class="grid" style="--min:280px">
+    <div class="stack" style="--gap:6px"><h3>Strengths</h3><ul class="body small" style="margin:0;padding-left:18px">{% for s in review.strengths or [] %}<li>{{ s }}</li>{% endfor %}</ul></div>
+    <div class="stack" style="--gap:6px"><h3>Keywords your target jobs use that your CV lacks</h3>
+      <div class="row" style="--gap:6px">{% for k in review.missing_keywords or [] %}<span class="pill s-needs_you">{{ k }}</span>{% endfor %}</div>
+      {% if review.ats %}<h3 style="margin-top:8px">Applicant-tracking issues</h3><ul class="body small" style="margin:0;padding-left:18px">{% for s in review.ats %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}</div>
+  </div>
+  {% if review.fixes %}<h3>What to fix</h3>
+  {% for f in review.fixes %}<details class="q"><summary>{{ f.issue }}</summary><div class="ans stack" style="--gap:6px"><span class="small muted">{{ f.why }}</span><p class="body">{{ f.suggestion }}</p></div></details>{% endfor %}{% endif %}
+  <p class="hint">Made {{ review.generated|when }}.</p>
+  {% endif %}
+</section>
+
+<section class="card stack">
+  <h2>Tailor your CV to a job</h2>
+  <p class="small muted">Picks the most relevant experience for the job, uses its wording where true, and shows the keywords it covers and misses. Print it to a PDF.</p>
+  <div class="grid" style="--min:300px">
+    {% for j in jobs %}
+    {% if loop.index == 7 %}</div><details class="q"><summary>Show all {{ jobs|length }} jobs</summary><div class="ans grid" style="--min:300px">{% endif %}
+    <div class="card stack" style="padding:16px;--gap:8px">
+      <div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><strong>{{ j.company }}</strong>
+        {% if j.ready or j.task.status == 'running' %}<span class="pill {{ 's-applied' if j.ready else 's-ready' }}">{{ 'Ready' if j.ready else 'Writing…' }}</span>{% endif %}</div>
+      <span class="small muted">{{ j.role }}</span>
+      {% if j.ready %}<a class="btn" href="/resume/{{ j.slug }}" style="align-self:flex-start">Open tailored CV</a>
+      {% else %}<form method="post" action="/resume/{{ j.slug }}/tailor"><button class="btn" {% if j.task.status == 'running' or not cvs or not writer_ok %}disabled{% endif %}>Tailor my CV</button></form>{% endif %}
+    </div>
+    {% if loop.last and loop.index > 6 %}</div></details><div hidden>{% endif %}
+    {% else %}<p class="muted">Applications show up here. To tailor for any other job, paste its description on <a href="/study">Interview study</a> first.</p>{% endfor %}
+  </div>
+</section>
+{% endblock %}

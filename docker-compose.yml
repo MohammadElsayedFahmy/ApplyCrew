@@ -1,0 +1,46 @@
+# ApplyCrew. Start with:  docker compose up -d --build   then open http://localhost:8080
+name: ${APPLYCREW_NAME:-applycrew}
+services:
+  applycrew:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    image: applycrew:latest
+    container_name: ${APPLYCREW_NAME:-applycrew}
+    ports:   # only this computer can connect. A port is taken? Set its name below in .env, e.g. APP_PORT=8090
+      - "127.0.0.1:${APP_PORT:-8080}:8080"        # control panel
+      - "127.0.0.1:${TERMINAL_PORT:-7681}:7681"   # terminal
+      - "127.0.0.1:${SIGNIN_PORT:-7682}:7682"     # sign-in terminal
+      - "127.0.0.1:${SETUP_PORT:-7683}:7683"      # setup chat
+      - "127.0.0.1:${BROWSER_PORT:-6080}:6080"    # the crew's browser
+    volumes:
+      - applycrew-data:/data
+    env_file:
+      - path: ./.env      # optional: API keys (GEMINI_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY). Read from this file only,
+        required: false   # never from your shell, so a key you exported elsewhere isn't billed by accident
+    environment:
+      - APP_PASSWORD=${APP_PASSWORD:-}
+      - APP_HOSTS=${APP_HOSTS:-}   # extra host names allowed to open ApplyCrew (only with APP_PASSWORD set)
+      - APP_PORT=${APP_PORT:-8080}
+      - TERMINAL_PORT=${TERMINAL_PORT:-7681}
+      - SIGNIN_PORT=${SIGNIN_PORT:-7682}
+      - SETUP_PORT=${SETUP_PORT:-7683}
+      - BROWSER_PORT=${BROWSER_PORT:-6080}
+      - TZ=${TZ:-UTC}   # your time zone, e.g. Africa/Cairo, so dates on the dashboard match yours
+    shm_size: "1gb"
+    read_only: true          # nothing inside the app can change its own program files
+    tmpfs: ["/tmp:size=2g", "/home/crew:uid=10001,gid=10001"]   # scratch space only, emptied at every restart
+    mem_limit: ${APPLYCREW_MEM:-6g}   # a runaway page can't take the whole computer
+    pids_limit: 2048
+    logging: {driver: json-file, options: {max-size: "10m", max-file: "3"}}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # reach "Use my Chrome" on this computer (needed on Linux)
+    # Hardening: no Linux privileges, no privilege escalation, and a proper init to reap finished processes
+    cap_drop: [ALL]
+    security_opt:
+      - "no-new-privileges:true"
+      - "seccomp=./seccomp.json"   # Docker's default filter, plus what the OpenAI Codex sandbox needs; keep the file next to this one
+    init: true
+    restart: unless-stopped
+volumes:
+  applycrew-data:

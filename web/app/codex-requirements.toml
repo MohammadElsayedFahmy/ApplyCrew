@@ -1,0 +1,14 @@
+# Codex's system-wide limits, installed as /etc/codex/requirements.toml (read-only in the image, so no run can change
+# them). Every agent runs as the same Linux user, so without this a tricked Codex could read the other agents' saved
+# sign-ins, the screen password or the browser's cookies. Codex's sandbox (bubblewrap) hides these paths from every
+# command it runs; Codex itself still reads its own sign-in. Keep in step with the sign-in files in AGENTS (agents.py):
+# a test checks they are all listed.
+[permissions.filesystem]
+deny_read = [
+  "/data/home/.claude/.credentials.json",
+  "/data/home/.codex/auth.json",
+  "/data/home/.gemini/**",
+  "/data/home/.kasmpasswd",
+  "/data/chrome/**",
+  "/tmp/nginx.conf",
+]

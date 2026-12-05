@@ -1,0 +1,123 @@
+{% extends "shell.html" %}
+{% block title %}ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% if today %}
+{% set title %}Today{% endset %}{% set lead %}What the crew did and what needs you.{% endset %}
+{{ head(title, lead) }}
+{% include "_rounds.html" %}
+{% if msg %}<div class="alert {{ 'ok' if msg.startswith(('Saved', 'Removed', 'Signed in')) else 'err' }}" role="status">{{ msg }}</div>{% endif %}
+<div class="grid" style="--min:270px;--gap:16px">
+  <section class="card stack" style="--gap:12px">
+    <div class="row between"><h2>Waiting on you</h2><span class="pill {{ 's-needs_you' if today.waiting_n else 's-applied' }}">{{ today.waiting_n or 'Nothing' }}</span></div>
+    {% for w in today.waiting %}<div class="stack" style="--gap:2px"><strong class="small">{{ w.job }}</strong><span class="small muted">{{ w.reason }} · {{ w.date|when }}</span></div>
+    {% else %}<p class="small muted">Nothing needs you right now.</p>{% endfor %}
+    {% if today.waiting_n %}<a class="small" href="/waiting">See all {{ today.waiting_n }}</a>{% endif %}
+  </section>
+  <section class="card stack" style="--gap:12px">
+    <div class="row between"><h2>Good news</h2><a class="small" href="/replies">All replies</a></div>
+    {% for r in today.good %}<a class="stack" href="/replies?sel={{ r.i }}#detail" style="--gap:4px;text-decoration:none;color:inherit">
+      <span class="row" style="--gap:8px"><strong class="small">{{ r.company or 'Unknown company' }}</strong><span class="pill s-{{ r.outcome }}">{{ r.outcome|replace('_',' ') }}</span></span>
+      <span class="small muted">{{ r.subject }} · {{ r.date|when }}</span></a>
+    {% else %}<p class="small muted">Interviews, tests and recruiter replies show up here.</p>{% endfor %}
+  </section>
+  <section class="card stack" style="--gap:12px">
+    <h2>This week</h2>
+    <div class="row" style="--gap:28px"><div class="kpi stack" style="--gap:0"><span class="n">{{ today.sent_week }}</span><span class="small muted">sent</span></div>
+      <div class="kpi stack" style="--gap:0"><span class="n">{{ today.replies_week }}</span><span class="small muted">replies</span></div>
+      <div class="kpi stack" style="--gap:0"><span class="n">{{ today.total }}</span><span class="small muted">sent in total</span></div></div>
+    <div><a class="btn primary" href="/dashboard">Open the dashboard</a></div>
+  </section>
+</div>
+<details class="q setupbox" {% if today.fix %}open{% endif %}>
+  <summary><span>Setup and accounts {% if today.fix %}<span class="pill s-needs_you">Needs you</span>{% endif %}</span></summary>
+  <div class="ans">
+{% else %}
+{% set title %}Welcome to ApplyCrew{% endset %}{% set lead %}Four steps, then the crew takes over. Your AI agent guides you through them, one question at a time.{% endset %}
+{{ head(title, lead) }}
+{% if msg %}<div class="alert {{ 'ok' if msg.startswith(('Saved', 'Removed', 'Signed in')) else 'err' }}" role="status">{{ msg }}</div>{% endif %}
+{% endif %}
+
+<ol class="stack" style="list-style:none;margin:0;padding:0;--gap:16px">
+  <!-- 1 -->
+  <li class="card stack">
+    <div class="row between"><h2>1 · Sign in to your AI agent</h2>
+      <span class="pill {{ 's-applied' if any_signed else 's-needs_you' }}">{{ 'Signed in' if any_signed else 'Needs you' }}</span></div>
+    <p class="body">One is enough: sign in with your own subscription. With two, you can split the work between them under <a href="/settings">Schedule and agent</a>. When you're done, you come straight back here.</p>
+    <div class="grid" style="--min:250px">
+      {% for key, a in agents.items() %}
+      <div class="card stack" style="padding:16px;--gap:8px;{{ 'border-color:#BBF7D0;background:#F7FEF9' if status[key] }}">
+        <div class="row between"><strong>{{ a.label }}</strong>{% set broken = status[key] and (s.checks or {}).get(key, {}).get('ok') == false %}<span class="pill {{ 's-needs_you' if broken else ('s-applied' if status[key] else '') }}">{{ 'Not working' if broken else ('Signed in' if status[key] else 'Not signed in') }}</span></div>
+        <span class="small muted">Uses {{ a.who }}.</span>
+        {% if broken %}<a class="small" href="/settings#agents">See why it isn't working</a>
+        <form method="post" action="/agents/{{ key }}/signout" onsubmit="return confirm('Sign out and sign in again?')"><button class="btn">Sign in again</button></form>
+        {% elif status[key] %}<span class="small" style="color:var(--green-ink);font-weight:600">✓ Signed in</span>
+        {% else %}<a class="btn {{ 'primary' if not any_signed }}" href="/signin/{{ key }}" style="align-self:flex-start">Sign in to {{ a.label }}</a>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+  </li>
+
+  <!-- 2 -->
+  <li class="card stack">
+    <div class="row between"><h2>2 · Upload your CV</h2><span class="pill {{ 's-applied' if cvs else 's-needs_you' }}">{{ cvs|length ~ ' CV' ~ ('' if cvs|length == 1 else 's') if cvs else 'Needs you' }}</span></div>
+    <p class="body">Every version you use, as PDF. A professional photo is optional and only used when a form requires one.</p>
+    <div class="grid" style="--min:240px">
+      {% for kind, accept, title, hint in [('cv', 'application/pdf', 'Drop your CV here', 'or click to choose a PDF (up to 15 MB)'),
+                                          ('photo', 'image/jpeg,image/png', 'Photo (optional)', 'drop or click: JPG or PNG, up to 8 MB')] %}
+      <form method="post" action="/upload" enctype="multipart/form-data">
+        <input type="hidden" name="kind" value="{{ kind }}">
+        <label class="dropzone {{ 'main' if kind == 'cv' }}"><input type="file" name="file" accept="{{ accept }}" required onchange="this.form.submit()">
+          <strong>{{ title }}</strong><span class="hint">{{ hint }}</span></label>
+        <noscript><button class="btn" style="margin-top:8px">Upload</button></noscript>
+      </form>{% endfor %}
+    </div>
+    {% if cvs or photos %}
+    <ul class="stack" style="list-style:none;margin:0;padding:0;--gap:8px">
+      {% for kind, names, accept in [('cv', cvs, 'application/pdf'), ('photo', photos, 'image/jpeg,image/png')] %}{% for name in names %}
+      <li class="row between" style="border-top:1px solid var(--line);padding-top:8px">
+        <span class="small row" style="overflow-wrap:anywhere;min-width:0;--gap:10px">{% if kind == 'photo' %}<img class="thumb" src="/photo/{{ name }}?v={{ photo_v }}" alt="">{% endif %}<span><strong>{{ 'CV' if kind == 'cv' else 'Photo' }}</strong> · {{ name }}</span></span>
+        <div class="row">
+          <button type="button" class="btn" aria-expanded="false" aria-controls="prev-{{ kind }}-{{ loop.index }}" data-src="{{ '/cv/' ~ name|urlencode if kind == 'cv' else '/photo/' ~ name }}" onclick="preview(this)">Preview</button>
+          <form method="post" action="/upload" enctype="multipart/form-data">
+            <input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="replace" value="{{ name }}">
+            <label class="btn filebtn">Replace<input type="file" name="file" accept="{{ accept }}" aria-label="Replace {{ name }}" required onchange="this.form.submit()"></label>
+            <noscript><button class="btn">Upload</button></noscript>
+          </form>
+          <form method="post" action="/remove" data-name="{{ name }}" onsubmit="return confirm('Remove ' + this.dataset.name + '? This deletes it from ApplyCrew.')">
+            <input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="name" value="{{ name }}">
+            <button class="btn">Remove</button></form>
+        </div>
+        <div class="cvprev" id="prev-{{ kind }}-{{ loop.index }}" hidden>
+          {% if kind == 'cv' %}<iframe title="Preview of {{ name }}" data-view></iframe>{% else %}<img class="photoprev" alt="Your photo, as forms will receive it" data-view>{% endif %}
+          <a class="small" href="{{ '/cv/' ~ name|urlencode if kind == 'cv' else '/photo/' ~ name }}" target="_blank" rel="noopener">Open {{ name }} in a new tab ↗</a></div>
+      </li>{% endfor %}{% endfor %}
+    </ul>
+    <script>
+      // A CV or photo loads only when asked for, and fresh each time, so a replaced file never shows the old one
+      function preview(b) {
+        const box = document.getElementById(b.getAttribute('aria-controls')), open = box.hidden, f = box.querySelector('[data-view]');
+        box.hidden = !open; b.setAttribute('aria-expanded', open); b.textContent = open ? 'Hide preview' : 'Preview';
+        if (open) f.src = b.dataset.src + '?t=' + Date.now(); else f.removeAttribute('src');
+      }
+    </script>
+    {% if setup_done and cvs %}<p class="hint">Changed a CV? Your saved profile doesn't update by itself: tell your agent on <a href="/setup">Setup</a>, "I updated my CV". Then run the CV review again.</p>{% endif %}
+    {% endif %}
+  </li>
+
+  <!-- 3 -->
+  <li class="card stack">
+    <div class="row between"><h2>3 · Sign in to Gmail, LinkedIn and job boards</h2><span class="pill {{ 's-applied' if own or sites_in else '' }}">{{ 'Your own Chrome' if own else ('Signed in' if sites_in else 'Recommended') }}</span></div>
+    <p class="body">The crew applies from its own Chrome inside this container, signed in as you. Gmail and LinkedIn are enough to start. Sign in to each site once on the Accounts page; it tells you when you're in and you stay signed in after restarts.</p>
+    <div class="row"><a class="btn primary" href="/accounts">Open Accounts</a><a class="btn" href="{{ browser_url }}" target="_blank" rel="noopener">Watch the crew's browser ↗</a></div>
+  </li>
+
+  <!-- 4 -->
+  <li class="card stack">
+    <div class="row between"><h2>4 · Start setup with the agent</h2><span class="pill {{ 's-applied' if setup_done else '' }}">{{ 'Complete' if setup_done else 'Not finished' }}</span></div>
+    <p class="body">Your AI agent asks about you, your targets and your limits, one question at a time, and saves every answer. The Setup page shows your progress through all 8 parts. If you stop halfway, it picks up where you left off.</p>
+    <div><a class="btn primary" href="/setup">Open Setup</a></div>
+  </li>
+</ol>
+{% if today %}</div></details>{% endif %}
+{% endblock %}

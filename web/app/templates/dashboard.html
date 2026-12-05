@@ -1,0 +1,94 @@
+{% extends "shell.html" %}
+{% block title %}Dashboard · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% set title %}Dashboard{% endset %}{% set lead %}{{ total }} application{{ '' if total == 1 else 's' }} sent · {{ good }} interview{{ '' if good == 1 else 's' }}, tests or recruiter replies · {{ waiting_n }} waiting on you{% endset %}
+{% call head(title, lead) %}
+  <form method="post" action="/run/round"><button class="btn primary" {% if s.running or not agent_ok or not setup_done %}disabled title="{{ 'A run is going' if s.running else ('Sign in to an AI agent first' if not agent_ok else 'Finish setup first') }}"{% endif %}>{{ 'A run is going…' if s.running else 'Run a round now' }}</button></form>
+{% endcall %}{% if not setup_done %}<div class="alert warn">Setup isn't finished yet. <a href="/setup">Finish it on the Setup page</a>, then the crew can start sending.</div>
+{% elif not agent_ok %}<div class="alert warn">Your AI agent isn't signed in, so no round can run. <a href="/">Sign in on Home</a>.</div>{% endif %}
+{% if setup_done %}{% include "_rounds.html" %}{% endif %}
+
+{% if not total %}
+<section class="card stack" style="align-items:flex-start;padding:32px">
+  <h2>No applications yet</h2>
+  <p class="body">{% if not setup_done %}Finish setup first: your agent learns about you and your limits, then the crew starts applying.
+    {% elif not agent_ok %}Sign in to your AI agent, then run the first round.
+    {% elif next_due %}The first round starts by itself {{ next_due.round|mins }}. You can also start it now with <strong>Run a round now</strong>.
+    {% else %}Press <strong>Run a round now</strong>, or turn on automatic rounds. Applications, replies and charts appear here as soon as the crew sends one.{% endif %}</p>
+  <div class="row">{% if not setup_done %}<a class="btn primary" href="/setup">Open Setup</a>{% elif not agent_ok %}<a class="btn primary" href="/">Sign in on Home</a>
+    {% elif not next_due %}<a class="btn" href="/settings#pace">Turn on automatic rounds</a>{% endif %}</div>
+</section>
+{% else %}
+
+<div class="grid kpis" style="--min:170px">
+  {% for label, n, note, color in [('Waiting on you', waiting_n, 'only you can finish', 'var(--orange-ink)'), ('Applications sent', total, 'all time', ''), ('This week', week, 'last 7 days', ''),
+                                   ('Replies', replies, 'from employers', ''), ('Interviews and tests', good, 'and recruiter replies', 'var(--blue-ink)')] %}
+  <div class="card kpi stack" style="--gap:4px;padding:18px"><span class="small muted" style="font-weight:600">{{ label }}</span>
+    <span class="n" style="color:{{ color or 'var(--ink)' }}">{{ n }}</span><span class="small muted">{{ note }}</span></div>
+  {% endfor %}
+</div>
+
+<div class="row" style="align-items:stretch;--gap:16px">
+  <section class="card stack" style="flex:2 1 460px;min-width:0">
+    <h2>Applications per day, last 14 days</h2>
+    <div class="bars" role="img" aria-label="Applications sent per day over the last 14 days">
+      {% for d, n in bars %}<div style="height:{{ (n / bar_max * 100)|round }}%" title="{{ n }} on the {{ d }}">{% if n %}<span class="bar-n">{{ n }}</span>{% endif %}</div>{% endfor %}
+    </div>
+    <div class="bar-labels">{% for d, n in bars %}<span>{{ d }}</span>{% endfor %}</div>
+  </section>
+  <section class="card stack" style="flex:1 1 280px;min-width:0;--gap:12px">
+    <div class="row between"><h2>Good news</h2><a class="small" href="/replies">All replies</a></div>
+    {% for r in hot %}
+      <a class="card stack" href="/replies?sel={{ r.i }}#detail" style="padding:14px;--gap:4px;text-decoration:none;color:inherit">
+        <strong>{{ r.company or 'Unknown company' }}</strong><span class="pill s-{{ r.outcome }}" style="align-self:flex-start">{{ (r.outcome or '')|replace('_',' ') }}</span>
+        <span class="small body">{{ r.subject }}</span></a>
+    {% else %}<p class="muted small">Interviews, tests and recruiter replies show up here.</p>{% endfor %}
+  </section>
+</div>
+
+<section class="card flush">
+  <div class="row between" style="padding:16px 20px;border-bottom:1px solid var(--line)">
+    <h2>Applications</h2>
+    <nav class="row" aria-label="Filter" style="--gap:6px">
+      {% for k, label in [('all','All'),('applied','No reply yet'),('received','Received'),('recruiter_reply','Recruiter reply'),('interview','Interview'),('assessment','Assessment'),('offer','Offer'),('rejected','Rejected'),('bounced','Not delivered')] %}
+      <a class="chip {{ 'on' if f == k }}" href="/dashboard?f={{ k }}" {% if f == k %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+    </nav>
+    {% if apps|length > 8 %}<input type="search" id="appSearch" placeholder="Search company, role or place" aria-label="Search applications" style="flex:1 1 220px;max-width:320px;min-height:38px">{% endif %}
+  </div>
+  <div class="scroll"><table class="cards" style="min-width:780px">
+    <thead><tr><th style="padding-left:20px">Company and role</th><th>Location</th><th>Channel</th><th>Sent</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for a in apps %}
+      <tr class="app-row"><td style="padding-left:20px"><a href="/application/{{ a.i }}" class="rowlink">{{ a.company }}</a><div class="small muted">{{ a.title }}</div></td>
+        <td class="body">{{ a.location }}</td><td class="body">{{ a.channel }}</td><td class="body" style="white-space:nowrap">{{ a.date|when }}</td>
+        <td><span class="pill s-{{ a.state }}">{{ a.state|replace('_',' ') }}</span></td></tr>
+    {% else %}
+      <tr><td colspan="5" class="muted" style="padding:28px 20px">{{ 'No application matches this filter.' if total else 'No applications yet. They appear here as soon as the crew sends one.' }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="row" style="padding:12px 20px" id="moreBox" hidden><button class="btn" type="button" id="moreBtn"></button><span class="small muted" id="noMatch" hidden>No application matches.</span></div>
+</section>
+<script>
+  (function () {
+    const rows = [...document.querySelectorAll('tr.app-row')], box = document.getElementById('moreBox'), btn = document.getElementById('moreBtn'),
+      search = document.getElementById('appSearch'), none = document.getElementById('noMatch'), PAGE = 50;
+    let limit = PAGE;
+    function show() {
+      const q = (search && search.value || '').trim().toLowerCase();
+      const hits = rows.filter((r) => !q || r.textContent.toLowerCase().includes(q));
+      rows.forEach((r) => r.hidden = true);
+      hits.slice(0, limit).forEach((r) => r.hidden = false);
+      const noHits = rows.length > 0 && hits.length === 0;  // only when a search finds nothing; an empty list has its own message
+      btn.hidden = hits.length <= limit; btn.textContent = 'Show ' + Math.min(PAGE, hits.length - limit) + ' more of ' + hits.length;
+      none.hidden = !noHits;
+      box.hidden = btn.hidden && none.hidden;
+    }
+    btn.onclick = () => { limit += PAGE; show(); };
+    if (search) search.oninput = () => { limit = PAGE; show(); };
+    show();
+  })();
+</script>
+{% endif %}
+{% endblock %}
