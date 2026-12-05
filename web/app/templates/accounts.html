@@ -20,10 +20,10 @@
   {% set st = state[key] %}
   <section class="card stack" style="--gap:10px;{{ 'border-color:#BBF7D0;background:#F7FEF9' if st }}">
     <div class="row between"><h2>{{ s.label }}</h2>
-      <span class="pill {{ 's-applied' if st else ('' if st is none else 's-needs_you') }}">{{ 'You marked this signed in' if st == 'manual' else ('Signed in' if st else ('Not checked' if st is none else 'Not signed in')) }}</span></div>
+      <span class="pill {{ 's-applied' if st else ('' if st is none else 's-needs_you') }}">{{ 'Marked signed in' if st == 'manual' else ('Signed in' if st else ('Not checked' if st is none else 'Not signed in')) }}</span></div>
     <span class="small muted">{{ s.why }}</span>
     <div class="row" style="--gap:8px">
-      <a class="btn {{ 'primary' if not st and key in ('gmail', 'linkedin') else '' }}" href="/accounts/signin/{{ key }}">{{ 'Open ' ~ s.label if st else 'Sign in to ' ~ s.label }}</a>
+      <a class="btn {{ 'primary' if not st and key in ('gmail', 'linkedin') else '' }}" href="/accounts/signin/{{ key }}" aria-label="{{ ('Open ' if st else 'Sign in to ') ~ s.label }}">{{ 'Open' if st else 'Sign in' }}</a>
       {% if s.mine %}<form method="post" action="/accounts/remove/{{ key }}" onsubmit="return confirm('Remove this job board? The crew stops searching it.')"><button class="btn">Remove</button></form>{% endif %}
     </div>
   </section>

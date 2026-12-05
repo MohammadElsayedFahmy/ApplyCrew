@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.18 (5 December 2026)
+
+- **Waiting on you**: job names get a wider column and keep whole words, instead of being squeezed into a narrow strip when the instructions are long.
+- **Accounts**: cards fit at every window size. Buttons say **Sign in** or **Open** (the card names the site), and a site you marked reads **Marked signed in**.
+
 ## 1.17 (4 December 2026)
 
 - **LinkedIn messages** really open no conversation now: LinkedIn's own message page opened the newest chat by itself, which marked it as read. The crew reads the list from LinkedIn's new-message page instead. **Open in LinkedIn** goes to your messages.

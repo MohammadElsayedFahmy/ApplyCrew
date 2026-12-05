@@ -66,7 +66,7 @@ Open **Accounts** in the sidebar. It lists Gmail, LinkedIn, Indeed, Bayt, Wuzzuf
 
 ![Accounts](guide/screenshots/12-accounts.png)
 
-Click **Sign in to Gmail** (or any other site). The site's sign-in page opens in the crew's browser, shown right on the page. Sign in as you normally would and tick "stay signed in".
+Click **Sign in** on the Gmail card (or any other site). The site's sign-in page opens in the crew's browser, shown right on the page. Sign in as you normally would and tick "stay signed in".
 - **Gmail, LinkedIn and Indeed** are checked automatically: as soon as you're in, the page takes you back to Accounts and shows **Signed in**.
 - **Other sites:** press **I'm signed in** when you're done.
 
