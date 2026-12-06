@@ -68,12 +68,15 @@ HARD = r"(?i)no longer supported|usage limit|rate.?limit|quota|not logged in|ple
 
 # The AI service itself is overloaded (not the agent's fault, and it passes): say so plainly instead of a stack trace
 BUSY = r"(?i)high demand|overloaded|status\W+(503|529)\b"
+NET = r"(?i)fetch failed|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|network is unreachable"
 
 
 def why(text):
     """The most useful line of an agent's output when something went wrong."""
     if re.search(BUSY, text or ""):
         return "The AI service is busy right now (high demand). Try again later."
+    if re.search(NET, text or ""):
+        return "Couldn't reach the AI service (network error). Check the internet connection, then try again."
     said = text.strip().splitlines()
     return next((ln for ln in reversed(said) if re.search(HARD + r"|error|denied|permission|limit", ln)),
                 said[-1] if said else "no output").strip()[:240]
@@ -202,7 +205,7 @@ def check(name, timeout=90):
                     result = {"ok": True, "msg": "Working."} if os.path.exists(out) else {"ok": False, "msg": why(said + err)}
                 except subprocess.TimeoutExpired as e:
                     said = (e.output or "") + (e.stderr or "")
-                    result = {"ok": False, "msg": why(said) if re.search(BUSY, said) else "No answer in time. Try again."}
+                    result = {"ok": False, "msg": why(said) if re.search(BUSY + "|" + NET, said) else "No answer in time. Try again."}
                 except FileNotFoundError:
                     result = {"ok": False, "msg": "Agent program not found."}
         finally:

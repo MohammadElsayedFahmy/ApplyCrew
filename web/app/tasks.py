@@ -280,6 +280,8 @@ def start(name, out_rel, prompt, then=None, timeout=1800):
                 _set(name, status="done", note=" ".join(n for n in notes if n))
                 if then:
                     then()  # the next step, e.g. the coach's questions after the resume review
+            elif "stopped by you" in msg:
+                _set(name, status="failed", msg="You stopped it. Press the button to start again.")
             elif "still going" in msg:
                 _set(name, status="failed", msg="The crew is busy with a round right now. Try again in a few minutes.")
             else:

@@ -58,7 +58,8 @@ def md(text):
             kind = "ol" if m.group(1)[0].isdigit() else "ul"
             if lst != kind:
                 close()
-                out.append(f"<{kind}>")
+                n = int(m.group(1)[:-1]) if kind == "ol" else 1  # "2." after a code block goes on from 2
+                out.append(f'<ol start="{n}">' if n > 1 else f"<{kind}>")
                 lst = kind
             out.append(f"<li>{_inline(html.escape(m.group(2)))}</li>")
         else:
@@ -76,4 +77,5 @@ if __name__ == "__main__":  # self-check: python -m app.md
     assert "<th>Q</th>" in h and "<td><strong>&lt;b&gt;i&lt;/b&gt;</strong></td>" in h and "<code>c&lt;</code>" in h
     assert "SELECT &#x27;&lt;x&gt;&#x27;;" in h and "<ol><li>one</li></ol>" in h
     assert md("**<img src=x onerror=1>**") == "<p><strong>&lt;img src=x onerror=1&gt;</strong></p>"
+    assert '<ol start="2"><li>b</li></ol>' in md("1. a\n```\nx\n```\n2. b")
     print("md ok")
