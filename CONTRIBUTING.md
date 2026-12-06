@@ -11,3 +11,11 @@ The most useful help is knowledge from your own job search.
 Before you send anything, check it holds no personal data: no real names, phone numbers, emails, CVs or application records.
 
 Please keep the rules in `CLAUDE.md` strict. Changes that remove a safety rule, such as getting past CAPTCHAs, creating accounts or submitting forms that require a personal certification, won't be accepted.
+
+## How changes get in
+
+1. Fork the repository and make your change on a branch.
+2. Open a pull request that says what you changed and why.
+3. The maintainer reviews every pull request. Nothing is merged without that review, and the checks (build and tests) must pass. Checks on a first pull request start once the maintainer approves them.
+
+Security problems go through the private report described in [SECURITY.md](SECURITY.md), not a pull request or issue.
