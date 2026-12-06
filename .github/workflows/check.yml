@@ -1,6 +1,8 @@
 # Same file in every copy of the app: builds it, runs the offline tests, and stops a copy from naming words it must not
 # (set them in the repository's Actions secret PRIVATE_NAMES, so logs show them as ***; as a regex like 'word1|word2'; unset means no check).
 name: check
+permissions:
+  contents: read   # the checks only read the code
 on:
   pull_request:
   push:
