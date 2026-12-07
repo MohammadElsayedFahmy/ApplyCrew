@@ -15,9 +15,11 @@ Read each email itself. Keyword searches and subject lines miss things: "Thank y
 - The connector can stop at 50 with no next page. If a page returns 50, split the window, for example "newer_than:1h" and "newer_than:2h older_than:1h", until each slice returns under 50.
 - `get_thread` with PLAIN_TEXT for every message whose id isn't handled yet. Use FULL_CONTENT if it says "No Text Available".
 
-**Spam, in Chrome.** The connector's `in:spam` search returns nothing even when spam holds mail, so never trust it. Open `https://mail.google.com/mail/u/<n>/#spam` in your own tab, wait for the title to show the account and allow about 3 seconds, and read `tr.zA` rows using `span[data-legacy-thread-id]`, `.yW`, `.bog`.
+**Spam, in Chrome, in rounds only** (inbox checks skip it: Google signs out a browser that opens Gmail too often). The connector's `in:spam` search returns nothing even when spam holds mail, so never trust it. Open `https://mail.google.com/mail/u/<n>/#spam` in your own tab, wait for the title to show the account and allow about 3 seconds, and read `tr.zA` rows using `span[data-legacy-thread-id]`, `.yW`, `.bog`.
 
 **Other inboxes, in Chrome, read only.** Open `https://mail.google.com/mail/u/<n>/#search/newer_than%3A2h`, and go on to `/p2` if the page is full. Read a thread with `fetch('/mail/u/<n>/?view=pt&search=all&th='+id)`, using `search=spam` for spam, and strip tags with a regex, because DOMParser fails on Gmail. Don't send, delete or change anything there. LinkedIn emails titled "Your application to <role> at <company>" are employer decisions.
+
+**If Gmail in Chrome is signed out** (a sign-in page, "Choose an account" or "Verify it's you"): don't sign in or pick an account, and skip the Chrome parts. If `tracker/gmail_signed_out` doesn't exist, send the owner one email the way alerts go out (below): subject `ACTION NEEDED: Gmail signed out in the app's browser`, body "Spam and the inboxes read in Chrome aren't being checked. Sign in to Gmail again on the Accounts page in the app." Then create `tracker/gmail_signed_out` with today's date, so the next runs don't email again. When Gmail in Chrome works again, delete that file.
 
 **Handled list.** `python3 -I scripts/inbox_seen.py <ids>` prints what's new, using message ids, `m:<id>` for main spam and `2:<id>` for other inboxes. Add `--mark` once handled. If nothing's new, finish this step.
 
