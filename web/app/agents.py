@@ -55,7 +55,8 @@ CLAUDE_DENIED = ("Edit(scripts/**),Edit(.claude/**),Edit(.mcp.json),"
 
 PROMPTS = {
     "round": "Read CONTAINER.md first. Then run one job-agent round: follow RUN_ROUND.md.",
-    "inbox": "Read CONTAINER.md first. Then do an inbox check: follow step 2 of RUN_ROUND.md only, then write one short line.",
+    "inbox": "Read CONTAINER.md first. Then do an inbox check: follow step 2 of RUN_ROUND.md only, skipping its Spam part "
+             "(rounds check spam, so Gmail sees fewer automated visits), then write one short line.",
 }
 
 _lock = threading.Lock()  # ponytail: one agent run at a time; a queue if people want overlapping runs

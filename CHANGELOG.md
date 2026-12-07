@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.21 (7 December 2026)
+
+- Inbox checks no longer open the spam folders. Rounds still check them, so Gmail in the browser is opened far less often. Google signs out a browser that opens Gmail too often.
+- When Gmail in the browser is signed out, you get one email asking you to sign in again on the Accounts page, instead of only a note in each run's summary.
+
 ## 1.20 (7 December 2026)
 
 - The agent test no longer breaks when an agent times out. 1.19 added a check for busy and network errors that crashed instead of saying "No answer in time". A test now covers the timeout.

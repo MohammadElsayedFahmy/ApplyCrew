@@ -747,6 +747,10 @@ def review_fixes():
     """Fixes from the 1.17 review."""
     import datetime as dt
     import re
+    # inbox checks leave spam to rounds, and a signed-out Gmail is emailed about once, not every run
+    assert "skipping its Spam part" in A.PROMPTS["inbox"] and "Spam" not in A.PROMPTS["round"]
+    rr = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "RUN_ROUND.md")).read()
+    assert "in rounds only" in rr and "tracker/gmail_signed_out" in rr
     import tomllib
     # an overloaded AI service says so, instead of a stack trace or "no answer in time"
     assert "busy" in A.why('Attempt 1 failed with status 503. {"message": "This model is currently experiencing high demand."}')
