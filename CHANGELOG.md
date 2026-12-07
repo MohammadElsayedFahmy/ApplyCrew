@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.19 (6 December 2026)
+
+- Gemini's rule that keeps its shell commands inside the workspace now works. It used a pattern Gemini can't read, so Gemini skipped it. A test now checks every Gemini rule is in a form Gemini accepts.
+- When an AI service can't be reached, the agent test says so ("network error") instead of "No answer in time".
+- A writing task you stopped yourself says "You stopped it", without telling you to test your agent.
+- Numbered steps in model answers keep their numbers after a code block (1, 2, 3 instead of 1, 1, 2).
+
 ## 1.18 (5 December 2026)
 
 - **Waiting on you**: job names get a wider column and keep whole words, instead of being squeezed into a narrow strip when the instructions are long.

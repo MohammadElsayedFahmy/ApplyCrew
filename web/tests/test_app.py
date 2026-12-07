@@ -771,12 +771,18 @@ def review_fixes():
     assert "Bash(grep:*)" not in A.CLAUDE_TOOLS
     rules = tomllib.loads(open(os.path.join(os.path.dirname(A.__file__), "gemini-policy.toml")).read())["rule"]
     assert not any("grep" in r.get("commandPrefix", []) for r in rules)
-    inside = next(r["commandRegex"] for r in rules if "data/workspace" in r.get("commandRegex", ""))
+    inside = next(r["commandRegex"] for r in rules if "~" in r.get("commandRegex", ""))
     hit = lambda cmd: bool(re.search('"command":"(?:' + inside + ")", '{\0"command":' + json.dumps(cmd) + '\0}'))
-    for bad in ("cat /data/home/.claude/.cred*", "ls ~/.claude", "cat ../home/x", "head -c 99 /proc/self/environ", "ls /data/workspace2"):
+    for bad in ("cat /data/home/.claude/.cred*", "ls ~/.claude", "cat ../home/x", "head -c 99 /proc/self/environ", "ls /data/workspace2",
+                "tail -n 5 /data/workspace/tracker/needs_me.md"):
         assert hit(bad), bad
-    for good in ("ls tracker", "cat config/preferences.md", "tail -n 5 /data/workspace/tracker/needs_me.md", "date -u", "echo a/b"):
+    for good in ("ls tracker", "cat config/preferences.md", "date -u", "echo a/b", "python3 -I scripts/selfcheck.py"):
         assert not hit(good), good
+    # Gemini reads every pattern as RE2, which has no lookaround or backreferences: an invalid rule is skipped, not enforced
+    for r in rules:
+        for key in ("commandRegex", "argsPattern"):
+            assert not re.search(r"\(\?[=!<]|\\[1-9]", r.get(key, "")), (key, r.get(key))
+    assert "network error" in A.why("Attempt 1 failed. Error: exception TypeError: fetch failed sending request")
 
 
 def security():

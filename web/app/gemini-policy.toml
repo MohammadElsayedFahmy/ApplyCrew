@@ -63,11 +63,12 @@ decision = "deny"
 priority = 900
 denyMessage = "Saved sign-ins are not for an unattended run."
 
-# Shell commands stay in the workspace: no path outside it (absolute, ~ or ..), so a glob or a folder name can't reach the
-# saved sign-ins either. Gemini's own file tools are already held to the workspace.
+# Shell commands stay in the workspace: no absolute path, ~ or .., so a glob or a folder name can't reach the saved sign-ins
+# either (scripts take relative paths; uploads go through the browser). Gemini's own file tools are already held to the workspace.
+# Gemini reads these patterns as RE2: no lookahead, lookbehind or backreferences (a test checks).
 [[rule]]
 toolName = "run_shell_command"
-commandRegex = '[^\x00]*([\s=]/(?!data/workspace(/|\s|"))|~|\.\.)'
+commandRegex = '[^\x00]*([\s=]/|~|\.\.)'
 decision = "deny"
 priority = 900
 denyMessage = "Shell commands must stay inside the workspace folder."
