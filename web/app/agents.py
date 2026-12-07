@@ -205,7 +205,7 @@ def check(name, timeout=90):
                     result = {"ok": True, "msg": "Working."} if os.path.exists(out) else {"ok": False, "msg": why(said + err)}
                 except subprocess.TimeoutExpired as e:
                     said = (e.output or "") + (e.stderr or "")
-                    result = {"ok": False, "msg": why(said) if re.search(BUSY + "|" + NET, said) else "No answer in time. Try again."}
+                    result = {"ok": False, "msg": why(said) if re.search(BUSY, said) or re.search(NET, said) else "No answer in time. Try again."}
                 except FileNotFoundError:
                     result = {"ok": False, "msg": "Agent program not found."}
         finally:
