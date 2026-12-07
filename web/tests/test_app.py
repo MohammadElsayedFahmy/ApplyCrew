@@ -124,6 +124,17 @@ def demo():
     # the agent test passes only if the agent really writes the file, and says why when it doesn't
     assert A.check("codex") == {"ok": False, "msg": "Not signed in."}
     assert A.check("claude")["ok"] is False  # the stand-in answers but writes nothing
+    def hang(out):  # a timed-out agent: the message comes from what it said before hanging
+        def f(*a, **k): raise A.subprocess.TimeoutExpired("x", 1, output=out, stderr="")
+        return f
+    _exec = A._exec
+    try:
+        A._exec = hang("still thinking")
+        assert A.check("claude")["msg"] == "No answer in time. Try again."
+        A._exec = hang("TypeError: fetch failed")
+        assert "network error" in A.check("claude")["msg"]
+    finally:
+        A._exec = _exec
     with open(fake, "w") as f:
         f.write('#!/bin/sh\nout=$(echo "$2" | grep -o "check-[^ ]*/ok.txt")\necho OK > "$out"\n')
     r = c.post("/agents/claude/test", follow_redirects=False)

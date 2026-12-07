@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.20 (7 December 2026)
+
+- The agent test no longer breaks when an agent times out. 1.19 added a check for busy and network errors that crashed instead of saying "No answer in time". A test now covers the timeout.
+
 ## 1.19 (6 December 2026)
 
 - Gemini's rule that keeps its shell commands inside the workspace now works. It used a pattern Gemini can't read, so Gemini skipped it. A test now checks every Gemini rule is in a form Gemini accepts.
