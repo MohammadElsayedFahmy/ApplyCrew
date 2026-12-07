@@ -525,6 +525,7 @@ print("wrote", out)
     edition()
     assistant()
     linkedin_messages()
+    replies_by_job()
     review_fixes()
     security()
     print("ALL CHECKS PASSED")
@@ -741,6 +742,59 @@ def linkedin_messages():
     finally:
         with open(rp, "w", encoding="utf-8") as f:
             f.write(old)
+
+
+def replies_by_job():
+    """Replies: one row per job, split into what needs the owner, decisions, and folded confirmations."""
+    c = TestClient(main.app)
+    paths = [os.path.join(A.WS, "tracker", n) for n in ("applied_log.jsonl", "replies.jsonl")]
+    old = [open(p, encoding="utf-8").read() for p in paths]
+    apps = [{"date": "2026-12-01", "company": n, "title": t, "status": "applied"}
+            for n, t in (("Acme", "Data Engineer"), ("Beta", "Analytics Engineer"), ("Gamma", "BI Developer"))]
+    reps = [("2026-12-01", "Acme", "received", "Thanks for applying to Acme", {}),
+            ("2026-12-03", "Acme", "interview", "Interview invite", {"text": "Pick a slot"}),
+            ("2026-12-02", "Beta", "received", "Thanks from Beta", {}),
+            ("2026-12-02", "Beta", "received", "Your application was sent to Beta", {}),
+            ("2026-12-04", "Gamma", "rejected", "Update from Gamma", {"reason": "Went with others"}),
+            ("2026-12-05", "Delta", "recruiter_reply", "Quick chat?", {"draft": "Hi <b>there</b>"}),
+            ("2026-12-05", "Zeta", "bounced", "Undeliverable", {}),
+            ("2026-12-06", "Omega", "received", "Omega got it", {})]
+    try:
+        write("tracker/applied_log.jsonl", "\n".join(json.dumps(a) for a in apps) + "\n")
+        write("tracker/replies.jsonl", "\n".join(json.dumps({"date": d, "company": co, "outcome": o, "subject": su, "text": su, **x})
+                                                 for d, co, o, su, x in reps) + "\n")
+        p = c.get("/replies").text
+        # sections in order, newest job first inside each; confirmations folded
+        assert "Needs you · 2" in p and "Decisions · 2" in p and "Confirmations · 2" in p
+        order = [p.index(k) for k in ("Needs you", "<strong>Delta</strong>", "<strong>Acme</strong>", "Decisions",
+                                       "<strong>Zeta</strong>", "<strong>Gamma</strong>", "Confirmations", "<strong>Omega</strong>", "<strong>Beta</strong>")]
+        assert order == sorted(order), order
+        assert "<details >" in p and "<details open" not in p
+        assert p.count('aria-current="true"') == 1 and p.index('aria-current="true"') < p.index("<strong>Delta</strong>")
+        # one row per job: Acme's confirmation and interview are one row, shown as an interview
+        for co in ("Acme", "Beta"):
+            assert p.count(f"<strong>{co}</strong>") == 1, co
+        assert p.count("2 emails") == 2
+        # the first job that needs you is open: unlinked, so no application button; its draft is text, not HTML
+        assert "Quick chat?" in p and "Hi &lt;b&gt;there&lt;/b&gt;" in p and "Copy draft" in p and "Open application" not in p
+        # an old link to any one email opens its job, with every email of that job
+        acme = c.get("/replies?sel=0").text
+        assert "Thanks for applying to Acme" in acme and "Pick a slot" in acme and "Open application" in acme
+        assert acme.index("Interview invite") < acme.index("Thanks for applying to Acme")  # newest first
+        beta = c.get("/replies?sel=3").text
+        assert "<details open" in beta and "Thanks from Beta" in beta and "Your application was sent to Beta" in beta
+        assert "Went with others" in c.get("/replies?sel=4").text
+        assert "Quick chat?" in c.get("/replies?sel=999").text  # unknown: the first job that needs you
+        write("tracker/replies.jsonl", json.dumps({"date": "2026-12-06", "company": "Omega", "outcome": "received", "subject": "s"}) + "\n")
+        p = c.get("/replies").text
+        assert "Nothing needs you right now." in p and "Decisions" not in p and "<details open" in p
+        write("tracker/replies.jsonl", "")
+        assert "No replies yet" in c.get("/replies").text
+    finally:
+        for path, text in zip(paths, old):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+    assert "LinkedIn's own" in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "RUN_ROUND.md")).read()
 
 
 def review_fixes():

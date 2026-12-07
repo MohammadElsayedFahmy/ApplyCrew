@@ -2,44 +2,54 @@
 {% block title %}Replies · ApplyCrew{% endblock %}
 {% block content %}
 {% from "_ui.html" import head %}
-{% set title %}Replies{% endset %}{% set lead %}Every employer email the crew read in your inbox and spam, and recruiter messages on LinkedIn if you switched that on, sorted, in their own words.{% endset %}
+{% set title %}Replies{% endset %}{% set lead %}Employer emails and recruiter messages, one row per job, in their own words. What needs you comes first.{% endset %}
 {{ head(title, lead) }}
-<nav class="row" aria-label="Filter by outcome" style="--gap:8px">
-  {% for k, label in [('all','All'),('interview','Interview'),('assessment','Assessment'),('recruiter_reply','Recruiter reply'),('offer','Offer'),('received','Received'),('rejected','Rejected'),('bounced','Not delivered')] %}
-  <a class="chip {{ 'on' if f == k }}" href="/replies?f={{ k }}" {% if f == k %}aria-current="true"{% endif %}>{{ label }} · {{ total if k == 'all' else counts.get(k, 0) }}</a>{% endfor %}
-</nav>
+{% macro row(j) %}{% set r = j.replies[0] %}
+    <a class="listbtn" href="/replies?sel={{ r.i }}#detail" {% if cur is sameas j %}aria-current="true"{% endif %}>
+      <span class="row between"><strong>{{ j.company or 'Unknown' }}</strong><span class="small muted">{{ r.date|when }}</span></span>
+      <span class="small body">{{ j.role or r.subject }}</span>
+      <span class="row" style="--gap:8px"><span class="pill s-{{ j.outcome }}">{{ (j.outcome or '')|replace('_',' ') }}</span>{% if j.replies|length > 1 %}<span class="small muted">{{ j.replies|length }} emails</span>{% endif %}</span>
+    </a>{% endmacro %}
 <div class="row" style="align-items:flex-start;--gap:16px">
-  <section class="card flush" style="flex:1 1 320px;min-width:0" aria-label="Reply list">
-    {% for r in rows %}
-    <a class="listbtn" href="/replies?f={{ f }}&sel={{ r.i }}#detail" {% if cur and cur.i == r.i %}aria-current="true"{% endif %}>
-      <span class="row between"><strong>{{ r.company or 'Unknown' }}</strong><span class="small muted">{{ r.date|when }}</span></span>
-      <span class="small body">{{ r.subject }}</span>
-      <span class="pill s-{{ r.outcome }}" style="align-self:flex-start">{{ (r.outcome or '')|replace('_',' ') }}</span>
-    </a>
-    {% else %}<p class="muted" style="padding:20px">No replies yet. The crew checks your inbox on the schedule you set.</p>{% endfor %}
+  <section class="card flush" style="flex:1 1 320px;min-width:0" aria-label="Replies by job">
+    {% if not total %}<p class="muted" style="padding:20px">No replies yet. The crew checks your inbox on the schedule you set.</p>{% else %}
+    <h2 class="small" style="padding:14px 18px 6px">Needs you · {{ groups.needs|length }}</h2>
+    {% for j in groups.needs %}{{ row(j) }}{% else %}<p class="small muted" style="padding:0 18px 14px">Nothing needs you right now.</p>{% endfor %}
+    {% if groups.decisions %}<h2 class="small" style="padding:14px 18px 6px">Decisions · {{ groups.decisions|length }}</h2>
+    {% for j in groups.decisions %}{{ row(j) }}{% endfor %}{% endif %}
+    {% if groups.received %}<details {% if cur in groups.received %}open{% endif %}>
+      <summary class="small" style="padding:14px 18px;cursor:pointer;font-weight:700">Confirmations · {{ groups.received|length }} <span class="muted" style="font-weight:400">(automatic "we got your application" emails)</span></summary>
+      {% for j in groups.received %}{{ row(j) }}{% endfor %}
+    </details>{% endif %}{% endif %}
   </section>
   {% if cur %}
   <section class="card stack" id="detail" style="flex:2 1 460px;min-width:0">
     <div class="row between" style="align-items:flex-start">
       <div class="stack" style="--gap:4px"><h2 class="display" style="font-size:22px">{{ cur.company or 'Unknown company' }}</h2>
-        <span class="small muted">{{ [cur.role, (cur.at or cur.date)|when, cur.inbox]|select|join(' · ') }}</span></div>
+        {% if cur.role %}<span class="small muted">{{ cur.role }}</span>{% endif %}</div>
       <span class="pill s-{{ cur.outcome }}" style="font-size:13px">{{ (cur.outcome or '')|replace('_',' ') }}</span>
     </div>
-    {% if cur.outcome == 'rejected' %}<div class="alert" style="background:#F8FAFC"><span><strong>Reason, in their words:</strong> {{ cur.reason or 'No reason given' }}</span></div>
+    {% if cur.outcome == 'rejected' %}<div class="alert" style="background:#F8FAFC"><span><strong>Reason, in their words:</strong> {{ cur.replies|selectattr('outcome', 'equalto', 'rejected')|map(attribute='reason')|first or 'No reason given' }}</span></div>
     {% elif cur.outcome in ('interview','assessment','offer') %}<div class="alert info">A real next step. The crew emailed you an alert and, if Ashford is on, wrote a prep pack under Interview prep.</div>
-    {% elif cur.outcome == 'recruiter_reply' %}<div class="alert warn">A recruiter is waiting on an answer only you should give. The crew never replies for you{{ ': check the draft below, then send it yourself' if cur.draft else '' }}.</div>{% endif %}
-    <div class="stack" style="--gap:6px"><span class="small muted" style="font-weight:600">{{ cur.subject }}</span><p class="pre body">{{ cur.text }}</p></div>
-    {% if cur.draft %}<div class="stack" style="--gap:6px">
-      <span class="small muted" style="font-weight:600">Draft reply, written by the crew. Check every word before you send it.</span>
-      <p class="pre body card" id="draft" style="padding:14px;background:#F8FAFC">{{ cur.draft }}</p></div>{% endif %}
-    {% set li = cur.link if cur.link.startswith('https://www.linkedin.com/') else '' %}
-    {% if cur.app is defined or cur.gmail|safe_url or li or cur.draft %}<div class="row">
-      {% if cur.draft %}<button type="button" class="btn" onclick="navigator.clipboard.writeText(document.getElementById('draft').textContent).then(() => { this.textContent = 'Copied ✓' })">Copy draft</button>{% endif %}
+    {% elif cur.outcome == 'recruiter_reply' %}<div class="alert warn">A recruiter is waiting on an answer only you should give. The crew never replies for you{{ ': check the draft below, then send it yourself' if cur.replies|selectattr('draft')|list else '' }}.</div>{% endif %}
+    {% if cur.app is defined or (cur.outcome in ('interview','assessment','offer','recruiter_reply') and instinct_link()) %}<div class="row">
       {% if cur.app is defined %}<a class="btn" href="/application/{{ cur.app }}">Open application</a>{% endif %}
-      {% if cur.gmail|safe_url %}<a class="btn" href="{{ cur.gmail|safe_url }}" target="_blank" rel="noopener noreferrer">Open in Gmail ↗</a>{% endif %}
-      {% if li %}<a class="btn" href="{{ li }}" target="_blank" rel="noopener noreferrer">Open in LinkedIn ↗</a>{% endif %}</div>{% endif %}
-    {% if cur.outcome in ('interview','assessment','offer','recruiter_reply') and instinct_link() %}<div><a class="btn" target="_blank" rel="noopener noreferrer"
-      href="{{ instinct_link('Help me with my ' ~ (cur.outcome|replace('_',' ')) ~ ' from ' ~ (cur.company or 'a company') ~ (' for the ' ~ cur.role ~ ' role' if cur.role else '') ~ '.') }}">Ask Instinct about this ↗</a></div>{% endif %}
+      {% if cur.outcome in ('interview','assessment','offer','recruiter_reply') and instinct_link() %}<a class="btn" target="_blank" rel="noopener noreferrer"
+        href="{{ instinct_link('Help me with my ' ~ (cur.outcome|replace('_',' ')) ~ ' from ' ~ (cur.company or 'a company') ~ (' for the ' ~ cur.role ~ ' role' if cur.role else '') ~ '.') }}">Ask Instinct about this ↗</a>{% endif %}</div>{% endif %}
+    {% for r in cur.replies %}
+    <article class="stack" style="--gap:6px;{{ 'border-top:1px solid var(--soft);padding-top:14px' if not loop.first }}">
+      <div class="row between"><span class="small muted" style="font-weight:600">{{ r.subject }}</span>
+        {% if cur.replies|length > 1 %}<span class="pill s-{{ r.outcome }}">{{ (r.outcome or '')|replace('_',' ') }}</span>{% endif %}</div>
+      <span class="small muted">{{ [(r.at or r.date)|when, r.inbox]|select|join(' · ') }}</span>
+      <p class="pre body">{{ r.text }}</p>
+      {% if r.draft %}<span class="small muted" style="font-weight:600">Draft reply, written by the crew. Check every word before you send it.</span>
+      <p class="pre body card" id="draft{{ r.i }}" style="padding:14px;background:#F8FAFC">{{ r.draft }}</p>{% endif %}
+      {% set li = r.link if r.link.startswith('https://www.linkedin.com/') else '' %}
+      {% if r.gmail|safe_url or li or r.draft %}<div class="row">
+        {% if r.draft %}<button type="button" class="btn" onclick="navigator.clipboard.writeText(document.getElementById('draft{{ r.i }}').textContent).then(() => { this.textContent = 'Copied ✓' })">Copy draft</button>{% endif %}
+        {% if r.gmail|safe_url %}<a class="btn" href="{{ r.gmail|safe_url }}" target="_blank" rel="noopener noreferrer">Open in Gmail ↗</a>{% endif %}
+        {% if li %}<a class="btn" href="{{ li }}" target="_blank" rel="noopener noreferrer">Open in LinkedIn ↗</a>{% endif %}</div>{% endif %}
+    </article>{% endfor %}
   </section>
   {% endif %}
 </div>

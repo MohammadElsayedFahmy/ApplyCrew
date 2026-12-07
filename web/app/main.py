@@ -413,17 +413,23 @@ def application(request: Request, i: int):
 
 
 @app.get("/replies", response_class=HTMLResponse)
-def replies(request: Request, f: str = "all", sel: int = -1):
+def replies(request: Request, sel: int = -1):
+    """One row per job: replies to the same application are grouped, newest first, and the job shows its latest real
+    status. Rows are split into what needs the owner, decisions, and automatic confirmations."""
     rows = A.replies()
-    for a in A.match_replies(A.applications(), rows):  # each reply knows its application, as the application knows its replies
-        for r in a["replies"]:
-            r["app"] = a["i"]
-    counts = {}
-    for r in rows:
-        counts[r.get("outcome", "received")] = counts.get(r.get("outcome", "received"), 0) + 1
-    shown = [r for r in rows if f == "all" or r.get("outcome") == f]
-    cur = next((r for r in shown if r["i"] == sel), shown[0] if shown else None)
-    return page(request, "replies", rows=shown, cur=cur, f=f, counts=counts, total=len(rows))
+    jobs = []
+    for a in A.match_replies(A.applications(), rows):
+        if a["replies"]:
+            jobs.append({"app": a["i"], "company": a["company"], "role": a["title"], "outcome": a["state"], "replies": a["replies"]})
+    linked = {r["i"] for j in jobs for r in j["replies"]}
+    jobs += [{"company": r["company"], "role": r["role"], "outcome": r["outcome"], "replies": [r]} for r in rows if r["i"] not in linked]
+    jobs.sort(key=lambda j: j["replies"][0]["at"] or j["replies"][0]["date"], reverse=True)
+    groups = {"needs": [], "decisions": [], "received": []}
+    for j in jobs:
+        groups["needs" if j["outcome"] in POSITIVE else "decisions" if j["outcome"] in ("rejected", "bounced") else "received"].append(j)
+    cur = next((j for j in jobs if any(r["i"] == sel for r in j["replies"])), None)
+    cur = cur or next(iter(groups["needs"] + groups["decisions"] + groups["received"]), None)
+    return page(request, "replies", groups=groups, cur=cur, total=len(rows))
 
 
 @app.get("/waiting", response_class=HTMLResponse)

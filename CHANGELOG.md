@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.22 (7 December 2026)
+
+- **Replies** is organized by job, not by email. Replies to the same application share one row, showing its latest real status and how many emails it has. The row opens every email for that job, newest first.
+- Rows are in three groups: **Needs you** (interviews, tests, offers and recruiters) on top, then **Decisions** (rejections and emails that weren't delivered), then automatic **Confirmations**, folded away. Links from Home, the dashboard and each application still open the right job.
+- The crew no longer records LinkedIn's own "your application was sent" emails as replies: they confirm the crew's click, not an employer's answer.
+
 ## 1.21 (7 December 2026)
 
 - Inbox checks no longer open the spam folders. Rounds still check them, so Gmail in the browser is opened far less often. Google signs out a browser that opens Gmail too often.
