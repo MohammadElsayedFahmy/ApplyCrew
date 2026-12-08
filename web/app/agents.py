@@ -650,11 +650,11 @@ def replies():
         r["i"] = i
         r["outcome"] = r["outcome"] or "received"
     rows.sort(key=lambda r: r["at"] or r["date"], reverse=True)
-    decided = set()  # a later rejection from the same company closes its earlier good news
+    decided = set()  # a later rejection from the same company (or thread, when the company is unknown) closes its good news
     for r in rows:  # newest first
-        r["closed"] = company_key(r["company"]) in decided
-        if r["outcome"] in ("rejected", "bounced") and company_key(r["company"]):
-            decided.add(company_key(r["company"]))
+        r["closed"] = reply_key(r) in decided
+        if r["outcome"] in ("rejected", "bounced") and reply_key(r):
+            decided.add(reply_key(r))
     return rows
 
 
@@ -670,18 +670,24 @@ def decisions(reps=None):
 MARKS = ("interview", "assessment", "offer", "rejected", "recruiter_reply", "other")
 
 
-def mark(company, role, outcome, note=""):
-    """The owner's own news, from a phone call or a meeting: saved as a reply, so every page that reads replies agrees."""
-    if outcome not in MARKS or not company.strip():
+def mark(company, role, outcome, note="", thread=""):
+    """The owner's own news, from a phone call or a meeting: saved as a reply, so every page that reads replies agrees.
+    A message from an unknown company is changed through its thread instead."""
+    if outcome not in MARKS or not (company.strip() or thread.strip()):
         return False
     now = dt.datetime.now(dt.timezone.utc)
     row = {"date": now.strftime("%Y-%m-%d"), "at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "company": company.strip()[:120],
            "role": role.strip()[:160], "inbox": "You", "outcome": outcome, "subject": "Marked by you: " + (note.strip()[:80] if outcome == "other" and note.strip() else outcome.replace("_", " ")),
-           "text": note.strip()[:2000], "reason": note.strip()[:300] if outcome == "rejected" else ""}
+           "text": note.strip()[:2000], "reason": note.strip()[:300] if outcome == "rejected" else "", "thread": "" if company.strip() else thread.strip()[:200]}
     os.makedirs(os.path.join(WS, "tracker"), exist_ok=True)
     with open(os.path.join(WS, "tracker", "replies.jsonl"), "a", encoding="utf-8") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
     return True
+
+
+def reply_key(r):
+    """Which employer a reply belongs to: its company, or its thread when the company isn't known."""
+    return company_key(r["company"]) or ("thread:" + r["thread"] if r["thread"] else "")
 
 
 def company_key(name):

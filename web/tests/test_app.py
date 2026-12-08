@@ -854,7 +854,21 @@ def replies_by_job():
         p = c.get(f"/replies?sel={new['i']}").text
         assert p.index("Needs you") < p.index("<strong>Dana Lee</strong>") < p.index("Decisions") and "pill s-other" in p
         assert "Dana Lee" not in c.get("/").text  # not shown as good news
+        # a message from an unknown company (e.g. a LinkedIn recruiter with no company shown) changes through its thread
+        with open(os.path.join(A.WS, "tracker", "replies.jsonl"), "a") as f:
+            f.write(json.dumps({"date": "2026-12-08", "company": "", "inbox": "LinkedIn", "outcome": "recruiter_reply",
+                                "subject": "LinkedIn message from a recruiter (company not shown)", "thread": "li:8 Dec:hiweare"}) + "\n")
+        anon = next(x for x in A.replies() if x["thread"] == "li:8 Dec:hiweare")
+        p = c.get(f"/replies?sel={anon['i']}").text
+        assert 'name="thread" value="li:8 Dec:hiweare"' in p and 'name="company" required' not in p.split("Change the status")[1][:900]
+        r = c.post("/mark", data={"company": "", "outcome": "rejected", "thread": "li:8 Dec:hiweare", "to": f"/replies?sel={anon['i']}"},
+                   follow_redirects=False)
+        assert r.status_code == 303
+        p = c.get(f"/replies?sel={anon['i']}").text
+        assert "Marked by you: rejected" in p and "2 emails" in p  # one row: the message and your change
+        assert "company not shown" not in c.get("/").text  # its good news is closed
         n = len(A.replies())
+        c.post("/mark", data={"outcome": "rejected"})  # neither a company nor a thread
         c.post("/mark", data={"company": "Payco", "outcome": "hired_by_magic"})
         c.post("/mark", data={"company": " ", "outcome": "offer"})
         assert len(A.replies()) == n

@@ -414,8 +414,9 @@ def application(request: Request, i: int):
 
 
 @app.post("/mark")
-def mark(company: str = Form(...), role: str = Form(""), outcome: str = Form(...), note: str = Form(""), to: str = Form("/replies")):
-    A.mark(company, role, outcome, note)
+def mark(company: str = Form(""), role: str = Form(""), outcome: str = Form(...), note: str = Form(""), thread: str = Form(""),
+         to: str = Form("/replies")):
+    A.mark(company, role, outcome, note, thread)
     return back(to if re.fullmatch(r"/[\w/?=&#.-]*", to) and not to.startswith("//") else "/replies")
 
 
@@ -432,7 +433,7 @@ def replies(request: Request, sel: int = -1):
     loose = {}  # replies with no application (recruiters, pasted jobs): one row per company
     for r in rows:
         if r["i"] not in linked:
-            loose.setdefault(A.company_key(r["company"]) or r["i"], []).append(r)
+            loose.setdefault(A.reply_key(r) or r["i"], []).append(r)
     jobs += [{"company": rs[0]["company"], "role": rs[0]["role"], "replies": rs,
               "outcome": next((r["outcome"] for r in rs if r["outcome"] != "received"), "received")} for rs in loose.values()]
     jobs.sort(key=lambda j: j["replies"][0]["at"] or j["replies"][0]["date"], reverse=True)
