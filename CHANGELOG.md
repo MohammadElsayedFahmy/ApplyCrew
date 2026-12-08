@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.29 (8 December 2026)
+
+- Fixed: **Change the status** failed with an error on a reply from an unknown company, such as a LinkedIn recruiter whose company wasn't shown. The change now attaches to that message, so it moves to the right group and its good news closes like any other.
+
 ## 1.28 (8 December 2026)
 
 - LinkedIn messages on **Replies** now show the **whole message**, not just the preview. The crew takes the text from the email LinkedIn sends you about each message, so it still never opens the chat on LinkedIn (that would mark it read). When there's no such email, it keeps the preview.
