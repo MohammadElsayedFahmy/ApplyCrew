@@ -438,7 +438,7 @@ def replies(request: Request, sel: int = -1):
     jobs.sort(key=lambda j: j["replies"][0]["at"] or j["replies"][0]["date"], reverse=True)
     groups = {"needs": [], "decisions": [], "received": []}
     for j in jobs:
-        groups["needs" if j["outcome"] in POSITIVE else "decisions" if j["outcome"] in ("rejected", "bounced") else "received"].append(j)
+        groups["needs" if j["outcome"] in POSITIVE + ("other",) else "decisions" if j["outcome"] in ("rejected", "bounced") else "received"].append(j)
     cur = next((j for j in jobs if any(r["i"] == sel for r in j["replies"])), None)
     cur = cur or next(iter(groups["needs"] + groups["decisions"] + groups["received"]), None)
     return page(request, "replies", groups=groups, cur=cur, total=len(rows))

@@ -845,6 +845,15 @@ def replies_by_job():
         new = next(x for x in A.replies() if x["company"] == "Payco" and x["inbox"] == "You")
         assert (new["company"], new["outcome"], new["reason"], new["inbox"]) == ("Payco", "rejected", "Told me on the phone", "You")
         assert "Told me on the phone" in c.get(f"/replies?sel={new['i']}").text
+        # a message the crew can't see, e.g. a person asking for a referral: "other", listed under Needs you, not good news
+        p = c.get("/replies").text
+        assert "Add a message yourself" in p and 'name="company" required' in p
+        c.post("/mark", data={"company": "Dana Lee", "outcome": "other", "note": "Asked me for a referral at Zenith"})
+        new = next(x for x in A.replies() if x["company"] == "Dana Lee")
+        assert new["outcome"] == "other" and new["subject"] == "Marked by you: Asked me for a referral at Zenith"
+        p = c.get(f"/replies?sel={new['i']}").text
+        assert p.index("Needs you") < p.index("<strong>Dana Lee</strong>") < p.index("Decisions") and "pill s-other" in p
+        assert "Dana Lee" not in c.get("/").text  # not shown as good news
         n = len(A.replies())
         c.post("/mark", data={"company": "Payco", "outcome": "hired_by_magic"})
         c.post("/mark", data={"company": " ", "outcome": "offer"})

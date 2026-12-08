@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.27 (8 December 2026)
+
+- A new status, **Other**, for anything that isn't an interview, test, offer, rejection or recruiter reply. Say what it is in the note, for example "Asked me for a referral", and that note becomes its title. It's listed under **Needs you** on Replies, but not as good news.
+- **Add a message yourself**, at the top of Replies, records a message the crew can't see, like a friend asking for a referral or news from a call. You type who it's from; the job is optional.
+
 ## 1.26 (8 December 2026)
 
 - **Change the status** yourself when you hear back by phone or in a meeting: interview, test, offer, rejected or recruiter reply, with an optional note. It's on each job in **Replies**, each application page, and each card on **Interview study**. It's saved like a reply, so Home, the dashboard, Replies, Interview study and Interview prep all show the same status. A rejection closes that company's prep pack. This was meant for 1.24 but was left out of it.

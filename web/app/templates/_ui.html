@@ -10,14 +10,18 @@
 </header>
 {%- endmacro %}
 
-{% macro mark(company, role, to) -%}
-<details class="q"><summary class="small">Change the status</summary>
+{% macro mark(company, role, to, title='Change the status') -%}
+<details class="q"><summary class="small">{{ title }}</summary>
   <form method="post" action="/mark" class="ans stack" style="--gap:10px">
-    <span class="hint">Heard back by phone or in a meeting? Record it here. Every page updates.</span>
-    <input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="role" value="{{ role }}"><input type="hidden" name="to" value="{{ to }}">
-    <label class="field">New status<select name="outcome" required>
-      {% for o in ('interview', 'assessment', 'offer', 'rejected', 'recruiter_reply') %}<option value="{{ o }}">{{ o|replace('_', ' ')|capitalize }}</option>{% endfor %}</select></label>
-    <label class="field">Note <span class="hint">Optional, e.g. the reason or the interview date</span><input type="text" name="note" maxlength="300"></label>
+    <span class="hint">{{ 'Heard back by phone or in a meeting? Record it here. Every page updates.' if company else 'A message the crew can\'t see, like a friend asking for a referral, or news from a call.' }}</span>
+    <input type="hidden" name="to" value="{{ to }}">
+    {% if company %}<input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="role" value="{{ role }}">
+    {% else %}<div class="grid" style="--min:200px">
+      <label class="field">Who or which company<input type="text" name="company" required maxlength="120"></label>
+      <label class="field">Job <span class="hint">Optional</span><input type="text" name="role" maxlength="160"></label></div>{% endif %}
+    <label class="field">{{ 'New status' if company else 'What it is' }}<select name="outcome" required>
+      {% for o in ('interview', 'assessment', 'offer', 'rejected', 'recruiter_reply', 'other') %}<option value="{{ o }}" {% if o == 'other' and not company %}selected{% endif %}>{{ 'Other (say what in the note)' if o == 'other' else o|replace('_', ' ')|capitalize }}</option>{% endfor %}</select></label>
+    <label class="field">Note <span class="hint">e.g. "Asked me for a referral", the reason, or the interview date</span><input type="text" name="note" maxlength="300"></label>
     <div><button class="btn primary">Save</button></div>
   </form>
 </details>

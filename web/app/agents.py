@@ -667,7 +667,7 @@ def decisions(reps=None):
     return out
 
 
-MARKS = ("interview", "assessment", "offer", "rejected", "recruiter_reply")
+MARKS = ("interview", "assessment", "offer", "rejected", "recruiter_reply", "other")
 
 
 def mark(company, role, outcome, note=""):
@@ -676,7 +676,7 @@ def mark(company, role, outcome, note=""):
         return False
     now = dt.datetime.now(dt.timezone.utc)
     row = {"date": now.strftime("%Y-%m-%d"), "at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "company": company.strip()[:120],
-           "role": role.strip()[:160], "inbox": "You", "outcome": outcome, "subject": "Marked by you: " + outcome.replace("_", " "),
+           "role": role.strip()[:160], "inbox": "You", "outcome": outcome, "subject": "Marked by you: " + (note.strip()[:80] if outcome == "other" and note.strip() else outcome.replace("_", " ")),
            "text": note.strip()[:2000], "reason": note.strip()[:300] if outcome == "rejected" else ""}
     os.makedirs(os.path.join(WS, "tracker"), exist_ok=True)
     with open(os.path.join(WS, "tracker", "replies.jsonl"), "a", encoding="utf-8") as f:

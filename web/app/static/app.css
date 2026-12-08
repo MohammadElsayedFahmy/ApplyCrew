@@ -27,7 +27,7 @@ background:#fff;color:var(--ink);font:inherit;font-weight:600;font-size:14px;tex
 .pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap;background:#F1F5F9;color:var(--body)}
 .s-ready,.s-interview{background:var(--blue-soft);color:var(--blue-ink)}.s-received{background:#F1F5F9;color:var(--body)}.s-applied{background:var(--green-soft);color:var(--green-ink)}
 .s-skipped,.s-rejected{background:var(--red-soft);color:var(--red-ink)}.s-needs_you,.s-recruiter_reply{background:var(--orange-soft);color:var(--orange-ink)}
-.s-assessment,.s-offer{background:var(--violet-soft);color:var(--violet-ink)}
+.s-assessment,.s-offer{background:var(--violet-soft);color:var(--violet-ink)}.s-other{background:#ECFEFF;color:#155E75}
 .chip{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid #CBD5E1;background:#fff;color:var(--body);font:inherit;font-size:13px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center}
 .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
 label.field{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;color:var(--body)}
