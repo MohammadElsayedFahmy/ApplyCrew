@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import shutil
 import stat
 import tempfile
 import time
@@ -749,7 +750,7 @@ def replies_by_job():
     c = TestClient(main.app)
     paths = [os.path.join(A.WS, "tracker", n) for n in ("applied_log.jsonl", "replies.jsonl")]
     old = [open(p, encoding="utf-8").read() for p in paths]
-    apps = [{"date": "2026-12-01", "company": n, "title": t, "status": "applied"}
+    apps = [{"date": "2026-12-01", "company": n, "title": t, "status": "applied", "report": f"applications/t_{n}/report.md"}
             for n, t in (("Acme", "Data Engineer"), ("Beta", "Analytics Engineer"), ("Gamma", "BI Developer"))]
     reps = [("2026-12-01", "Acme", "received", "Thanks for applying to Acme", {}),
             ("2026-12-03", "Acme", "interview", "Interview invite", {"text": "Pick a slot"}),
@@ -785,6 +786,18 @@ def replies_by_job():
         assert "<details open" in beta and "Thanks from Beta" in beta and "Your application was sent to Beta" in beta
         assert "Went with others" in c.get("/replies?sel=4").text
         assert "Quick chat?" in c.get("/replies?sel=999").text  # unknown: the first job that needs you
+        # Interview study: a coming interview pops up first, a rejected job goes to the folded archive
+        for n in ("Acme", "Beta", "Gamma"):
+            write(f"applications/t_{n}/report.md", f"# {n}\n## Job description\nSQL.\n")
+        sp = c.get("/study").text
+        order = [sp.index(k) for k in ("Coming up · 1", "<strong>Acme</strong>", "Practise for a job", "<strong>Beta</strong>",
+                                        "Archive · 1", "<strong>Gamma</strong>")]
+        assert order == sorted(order) and sp.count("<strong>Acme</strong>") == 1, order
+        for n in ("Acme", "Beta", "Gamma"):
+            shutil.rmtree(os.path.join(A.WS, "applications", f"t_{n}"))
+        write("tracker/replies.jsonl", "")
+        sp = c.get("/study").text
+        assert "Coming up" not in sp and "Archive ·" not in sp
         write("tracker/replies.jsonl", json.dumps({"date": "2026-12-06", "company": "Omega", "outcome": "received", "subject": "s"}) + "\n")
         p = c.get("/replies").text
         assert "Nothing needs you right now." in p and "Decisions" not in p and "<details open" in p

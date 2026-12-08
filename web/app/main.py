@@ -496,7 +496,15 @@ def study(request: Request, msg: str = ""):
     for j in jobs:
         j["ready"] = TK.has_questions(j["slug"])
         j["task"] = TK.status("questions:" + j["slug"])
-    return page(request, "study", jobs=newest_first(one_per_role(jobs)), plan=TK.plan(), plan_task=TK.status("plan"), progress=TK.plan_progress(), msg=msg,
+    key = lambda co, role: (" ".join(co.lower().split()), " ".join((role or "").lower().split()))
+    states = {}
+    for a in A.match_replies(A.applications(), A.replies()):  # newest application first
+        states.setdefault(key(a["company"], a["title"]), a["state"])
+    groups = {"next": [], "open": [], "archive": []}
+    for j in newest_first(one_per_role(jobs)):
+        s = states.get(key(j["company"], j["role"]), "")
+        groups["next" if s in ("interview", "assessment", "offer") else "archive" if s in ("rejected", "bounced") else "open"].append(j | {"state": s})
+    return page(request, "study", jobs=groups["open"], upcoming=groups["next"], archive=groups["archive"], plan=TK.plan(), plan_task=TK.status("plan"), progress=TK.plan_progress(), msg=msg,
                 review=TK.review(), review_task=TK.status("review"), coach=TK.coach(), coach_task=TK.status("coach"),
                 answers=(TK.coach_answers().get("answers") or {}), cvs=A.files("cv"))
 
