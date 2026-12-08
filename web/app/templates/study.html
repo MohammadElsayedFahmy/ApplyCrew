@@ -6,6 +6,21 @@
 {{ head(title, lead) }}
 {% if msg %}<div class="alert err" role="alert">{{ msg }}</div>{% endif %}
 {% if not writer_ok %}<div class="alert warn">Sign in to an AI agent on <a href="/">Home</a> first: it does the writing here.</div>{% endif %}
+{% macro card(j) %}
+    <div class="card stack" style="padding:16px;--gap:8px">
+      <div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><strong>{{ j.company }}</strong>
+        <span class="pill {{ 's-' ~ j.state if j.state in ('interview','assessment','offer','rejected','bounced') else 's-applied' if j.ready else ('s-ready' if j.task.status == 'running' else '') }}">{{ j.state|replace('_',' ') if j.state in ('interview','assessment','offer','rejected','bounced') else 'Ready' if j.ready else ('Writing…' if j.task.status == 'running' else ('Pasted' if j.kind == 'pasted' else 'Applied')) }}</span></div>
+      <span class="small muted">{{ j.role }}</span>
+      {% if j.ready %}<a class="btn" href="/study/{{ j.slug }}" style="align-self:flex-start">Open assessment</a>
+      {% else %}<form method="post" action="/study/{{ j.slug }}/generate"><button class="btn" {% if j.task.status == 'running' or not writer_ok %}disabled{% endif %}>Prepare the assessment</button></form>{% endif %}
+    </div>{% endmacro %}
+
+{% if upcoming %}
+<section class="card stack" id="upcoming" style="border:2px solid var(--green)">
+  <h2>Coming up · {{ upcoming|length }}</h2>
+  <p class="small muted">An employer invited you to the next step. Practise for it now, and check <a href="/prep">Interview prep</a> for a prep pack.</p>
+  <div class="grid" style="--min:300px">{% for j in upcoming %}{{ card(j) }}{% endfor %}</div>
+</section>{% endif %}
 
 <section class="card stack">
   <h2>Practise for a job</h2>
@@ -13,18 +28,15 @@
   <div class="grid" style="--min:300px">
     {% for j in jobs %}
     {% if loop.index == 7 %}</div><details class="q"><summary>Show all {{ jobs|length }} jobs</summary><div class="ans grid" style="--min:300px">{% endif %}
-    <div class="card stack" style="padding:16px;--gap:8px">
-      <div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><strong>{{ j.company }}</strong>
-        <span class="pill {{ 's-applied' if j.ready else ('s-ready' if j.task.status == 'running' else '') }}">{{ 'Ready' if j.ready else ('Writing…' if j.task.status == 'running' else ('Pasted' if j.kind == 'pasted' else 'Applied')) }}</span></div>
-      <span class="small muted">{{ j.role }}</span>
-      {% if j.ready %}<a class="btn" href="/study/{{ j.slug }}" style="align-self:flex-start">Open assessment</a>
-      {% else %}<form method="post" action="/study/{{ j.slug }}/generate"><button class="btn" {% if j.task.status == 'running' or not writer_ok %}disabled{% endif %}>Prepare the assessment</button></form>{% endif %}
-    </div>
+    {{ card(j) }}
     {% if loop.last and loop.index > 6 %}</div></details><div hidden>{% endif %}
     {% else %}
     <p class="muted">Applications the crew sent show up here. You can also paste any job description below.</p>
     {% endfor %}
   </div>
+  {% if archive %}<details class="q"><summary>Archive · {{ archive|length }} <span class="small muted">(rejected or closed)</span></summary>
+    <div class="ans grid" style="--min:300px">{% for j in archive %}{{ card(j) }}{% endfor %}</div>
+  </details>{% endif %}
   <details class="q"><summary>Paste a job description</summary>
     <form method="post" action="/study/jd" class="ans stack" style="--gap:12px">
       <div class="grid" style="--min:220px">

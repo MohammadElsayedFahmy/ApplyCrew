@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.23 (8 December 2026)
+
+- **Interview study** is cleaner. When an employer invites you to an interview, a test or an offer, that job pops up on top under **Coming up**. Jobs that were rejected or closed move to a folded **Archive** at the bottom of the list. The rest stay where they were.
+
 ## 1.22 (7 December 2026)
 
 - **Replies** is organized by job, not by email. Replies to the same application share one row, showing its latest real status and how many emails it has. The row opens every email for that job, newest first.
