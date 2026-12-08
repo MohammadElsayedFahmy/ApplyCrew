@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.25 (8 December 2026)
+
+- A new, clearer **update banner** at the top of every page when a new version is out: the version, how to update, a **What's new** button and **Later**, which hides it until tomorrow.
+- Copies installed from GitHub now check GitHub's latest release twice a day, so they see the banner too. It tells them to run `git pull`, then `docker compose up -d --build`. The check only asks GitHub for the version number: nothing about you is sent.
+
 ## 1.24 (8 December 2026)
 
 - A rejection now closes a job everywhere, even when it came through a recruiter or by phone and there's no application behind it. The earlier "recruiter reply" or interview from that company leaves Good news on Home and the dashboard, the company gets one row on **Replies**, and its job moves to the **Archive** on Interview study.
