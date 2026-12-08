@@ -12,6 +12,7 @@
     </a>{% endmacro %}
 <div class="row" style="align-items:flex-start;--gap:16px">
   <section class="card flush" style="flex:1 1 320px;min-width:0" aria-label="Replies by job">
+    <div style="padding:10px 18px 0">{{ mark('', '', '/replies', 'Add a message yourself') }}</div>
     {% if not total %}<p class="muted" style="padding:20px">No replies yet. The crew checks your inbox on the schedule you set.</p>{% else %}
     <h2 class="small" style="padding:14px 18px 6px">Needs you · {{ groups.needs|length }}</h2>
     {% for j in groups.needs %}{{ row(j) }}{% else %}<p class="small muted" style="padding:0 18px 14px">Nothing needs you right now.</p>{% endfor %}
