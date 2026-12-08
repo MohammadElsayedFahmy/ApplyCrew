@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.24 (8 December 2026)
+
+- A rejection now closes a job everywhere, even when it came through a recruiter or by phone and there's no application behind it. The earlier "recruiter reply" or interview from that company leaves Good news on Home and the dashboard, the company gets one row on **Replies**, and its job moves to the **Archive** on Interview study.
+- Company names match more loosely: "Acme" and "Acme GmbH", or "Acme Bank" and "Acme Bank (via an agency)", are the same employer. Interviews from such names now reach the right application and pop up under **Coming up**.
+
 ## 1.23 (8 December 2026)
 
 - **Interview study** is cleaner. When an employer invites you to an interview, a test or an offer, that job pops up on top under **Coming up**. Jobs that were rejected or closed move to a folded **Archive** at the bottom of the list. The rest stay where they were.

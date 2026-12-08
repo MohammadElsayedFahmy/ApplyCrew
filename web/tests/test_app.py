@@ -798,6 +798,26 @@ def replies_by_job():
         write("tracker/replies.jsonl", "")
         sp = c.get("/study").text
         assert "Coming up" not in sp and "Archive ·" not in sp
+        # a recruiter's job with no application, rejected later (by phone): its old good news closes everywhere
+        write("tracker/replies.jsonl", "\n".join(json.dumps(x) for x in (
+            {"date": "2026-12-07", "company": "Kappa Bank (via Hunters)", "outcome": "recruiter_reply", "subject": "Right to represent"},
+            {"date": "2026-12-08", "company": "Kappa Bank", "outcome": "rejected", "subject": "Owner reported: rejected"},
+            {"date": "2026-12-08", "company": "Payco GmbH", "outcome": "interview", "subject": "Let's talk"})) + "\n")
+        write("study/jd/kappa-x.json", json.dumps({"company": "Kappa Bank", "role": "Data Modeller"}))
+        write("study/jd/payco-x.json", json.dumps({"company": "Payco", "role": "Analytics Engineer"}))
+        p = c.get("/replies").text
+        assert "Needs you · 1" in p and "Decisions · 1" in p and p.count("<strong>Kappa Bank (via Hunters)</strong>") + p.count("<strong>Kappa Bank</strong>") == 1
+        assert "Right to represent" not in c.get("/").text and "Right to represent" not in c.get("/dashboard").text
+        assert "Let&#39;s talk" in c.get("/").text
+        sp = c.get("/study").text
+        assert sp.index("Coming up · 1") < sp.index("<strong>Payco</strong>") < sp.index("Practise for a job")
+        assert sp.index("Archive ·") < sp.index("<strong>Kappa Bank</strong>")
+        for n in ("kappa-x", "payco-x"):
+            os.remove(os.path.join(A.WS, "study", "jd", f"{n}.json"))
+        linked = A.match_replies([{"company": "Payco GmbH", "title": "Analytics Engineer", "date": "2026-12-01", "status": "applied"}],
+                                 [{"company": "Payco", "role": "Analytics Engineer", "subject": "", "date": "2026-12-08", "outcome": "interview"}])
+        assert linked[0]["state"] == "interview"
+        assert A.company_key("Acme Bank (via Hunters)") == A.company_key("acme bank") and A.company_key("Acme GmbH") == "acme"
         write("tracker/replies.jsonl", json.dumps({"date": "2026-12-06", "company": "Omega", "outcome": "received", "subject": "s"}) + "\n")
         p = c.get("/replies").text
         assert "Nothing needs you right now." in p and "Decisions" not in p and "<details open" in p
