@@ -872,7 +872,9 @@ def replies_by_job():
         for path, text in zip(paths, old):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text)
-    assert "LinkedIn's own" in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "RUN_ROUND.md")).read()
+    rr = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "RUN_ROUND.md")).read()
+    assert "LinkedIn's own" in rr and "**Full text.**" in rr and "asks for a referral" in rr and "|bounced|other" in rr
+    assert "would mark it read" in rr and "Never click a row" in rr  # full text comes from LinkedIn's emails, never by opening a chat
 
 
 def review_fixes():
