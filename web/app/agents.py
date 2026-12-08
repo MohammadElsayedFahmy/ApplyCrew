@@ -649,7 +649,20 @@ def replies():
     for i, r in enumerate(rows):
         r["i"] = i
         r["outcome"] = r["outcome"] or "received"
-    return sorted(rows, key=lambda r: r["at"] or r["date"], reverse=True)
+    rows.sort(key=lambda r: r["at"] or r["date"], reverse=True)
+    decided = set()  # a later rejection from the same company closes its earlier good news
+    for r in rows:  # newest first
+        r["closed"] = company_key(r["company"]) in decided
+        if r["outcome"] in ("rejected", "bounced") and company_key(r["company"]):
+            decided.add(company_key(r["company"]))
+    return rows
+
+
+def company_key(name):
+    """'Acme Bank (via an agency)', 'Acme GmbH' and 'acme' name the same employers as 'Acme Bank' and 'Acme'.
+    ponytail: per company, not per role: a rejection for one role closes another role's news at that company too."""
+    name = re.sub(r"\(.*?\)", " ", name.lower())
+    return " ".join(w for w in re.findall(r"\w+", name) if w not in ("gmbh", "ltd", "llc", "inc", "plc", "ag", "co", "pjsc", "bv"))
 
 
 def waiting():
@@ -678,8 +691,8 @@ def match_replies(apps, reps):
     for a in apps:
         a["replies"] = []
     for r in reps:
-        company = r["company"].strip().lower()
-        hits = [a for a in apps if a["company"].strip().lower() == company
+        company = company_key(r["company"])
+        hits = [a for a in apps if company and company_key(a["company"]) == company
                 and not (r["date"] and a["date"] and r["date"][:10] < a["date"][:10])]
         if not hits:
             continue
