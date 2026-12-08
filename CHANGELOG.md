@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.28 (8 December 2026)
+
+- LinkedIn messages on **Replies** now show the **whole message**, not just the preview. The crew takes the text from the email LinkedIn sends you about each message, so it still never opens the chat on LinkedIn (that would mark it read). When there's no such email, it keeps the preview.
+- Someone asking you for a **referral** on LinkedIn is no longer skipped as networking: it's recorded with the **Other** status, under Needs you.
+
 ## 1.27 (8 December 2026)
 
 - A new status, **Other**, for anything that isn't an interview, test, offer, rejection or recruiter reply. Say what it is in the note, for example "Asked me for a referral", and that note becomes its title. It's listed under **Needs you** on Replies, but not as good news.
