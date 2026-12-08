@@ -830,6 +830,26 @@ def replies_by_job():
         assert sp.index("Archive ·") < sp.index("<strong>Kappa Bank</strong>")
         for n in ("kappa-x", "payco-x"):
             os.remove(os.path.join(A.WS, "study", "jd", f"{n}.json"))
+        # the owner marks a status heard by phone: it's saved as a reply, so every page agrees
+        r = c.post("/mark", data={"company": "Beta", "role": "Analytics Engineer", "outcome": "interview", "note": "Call on Friday", "to": "/application/1"},
+                   follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"] == "/application/1"
+        ap = c.get("/application/1").text
+        assert "Marked by you: interview" in ap and "Change the status" in ap and "Marked by you: interview" in c.get("/").text
+        write("tracker/ashford/payco.json", json.dumps({"company": "Payco", "role": "Analytics Engineer", "status": "upcoming"}))
+        payco = lambda: next(p for p in A.preps() if p["company"] == "Payco")
+        assert payco()["status"] == "upcoming"
+        r = c.post("/mark", data={"company": "Payco", "outcome": "rejected", "note": "Told me on the phone", "to": "//evil.example"}, follow_redirects=False)
+        assert r.headers["location"] == "/replies"
+        assert payco()["status"] == "rejected" and A.preps()[-1]["company"] == "Payco"  # closed packs go last
+        new = next(x for x in A.replies() if x["company"] == "Payco" and x["inbox"] == "You")
+        assert (new["company"], new["outcome"], new["reason"], new["inbox"]) == ("Payco", "rejected", "Told me on the phone", "You")
+        assert "Told me on the phone" in c.get(f"/replies?sel={new['i']}").text
+        n = len(A.replies())
+        c.post("/mark", data={"company": "Payco", "outcome": "hired_by_magic"})
+        c.post("/mark", data={"company": " ", "outcome": "offer"})
+        assert len(A.replies()) == n
+        os.remove(os.path.join(A.WS, "tracker", "ashford", "payco.json"))
         linked = A.match_replies([{"company": "Payco GmbH", "title": "Analytics Engineer", "date": "2026-12-01", "status": "applied"}],
                                  [{"company": "Payco", "role": "Analytics Engineer", "subject": "", "date": "2026-12-08", "outcome": "interview"}])
         assert linked[0]["state"] == "interview"

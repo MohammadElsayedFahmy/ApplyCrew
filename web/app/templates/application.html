@@ -1,7 +1,7 @@
 {% extends "shell.html" %}
 {% block title %}{{ a.company }} · ApplyCrew{% endblock %}
 {% block content %}
-{% from "_ui.html" import head %}
+{% from "_ui.html" import head, mark %}
 {% set title %}{{ a.title }}{% endset %}{% set lead %}{{ a.company }} · {{ a.location or 'Location not stated' }}{% endset %}
 {% call head(title, lead, '/dashboard', 'All applications') %}
   <span class="pill s-{{ a.state }}">{{ a.state|replace('_', ' ') }}</span>
@@ -23,6 +23,7 @@
     {% for r in reps %}<a href="/replies?sel={{ r.i }}#detail" class="stack" style="--gap:4px;text-decoration:none;color:inherit;padding-bottom:10px;border-bottom:1px solid var(--soft)">
       <span class="pill s-{{ r.outcome }}" style="align-self:flex-start">{{ (r.outcome or '')|replace('_',' ') }}</span><span class="small">{{ r.subject }}</span><span class="small muted">{{ r.date|when }}</span></a>
     {% else %}<p class="muted small">No reply yet.</p>{% endfor %}
+    {{ mark(a.company, a.title, '/application/' ~ a.i) }}
   </aside>
 </div>
 {% endblock %}

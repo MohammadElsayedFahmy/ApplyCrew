@@ -8,7 +8,7 @@
 {% else %}
 {% set title %}{{ p.company }}{% endset %}{% set lead %}{{ p.role }} · {{ (p.stage ~ ' interview') if p.stage else 'Interview' }} · {{ p.deadline_text or (p.deadline|when) or 'no date yet' }}{% endset %}
 {% call head(title, lead) %}
-  {% if p.status %}<span class="pill s-{{ 'ready' if p.status == 'upcoming' else 'applied' }}">{{ p.status }}</span>{% endif %}
+  {% if p.status %}<span class="pill s-{{ 'ready' if p.status == 'upcoming' else 'rejected' if p.status == 'rejected' else 'applied' }}">{{ p.status }}</span>{% endif %}
   {% if rows|length > 1 %}{% for r in rows if r.slug != p.slug %}<a class="chip" href="/prep?slug={{ r.slug }}">{{ r.company }}</a>{% endfor %}{% endif %}
   {% if instinct_link() %}<a class="btn" target="_blank" rel="noopener noreferrer"
     href="{{ instinct_link('Help me prepare for my ' ~ (p.stage or 'next') ~ ' interview with ' ~ p.company ~ (' for the ' ~ p.role ~ ' role' if p.role else '') ~ '.') }}">Ask Instinct to help me prepare ↗</a>{% endif %}

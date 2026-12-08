@@ -1,7 +1,7 @@
 {% extends "shell.html" %}
 {% block title %}Replies · ApplyCrew{% endblock %}
 {% block content %}
-{% from "_ui.html" import head %}
+{% from "_ui.html" import head, mark %}
 {% set title %}Replies{% endset %}{% set lead %}Employer emails and recruiter messages, one row per job, in their own words. What needs you comes first.{% endset %}
 {{ head(title, lead) }}
 {% macro row(j) %}{% set r = j.replies[0] %}
@@ -36,6 +36,7 @@
       {% if cur.app is defined %}<a class="btn" href="/application/{{ cur.app }}">Open application</a>{% endif %}
       {% if cur.outcome in ('interview','assessment','offer','recruiter_reply') and instinct_link() %}<a class="btn" target="_blank" rel="noopener noreferrer"
         href="{{ instinct_link('Help me with my ' ~ (cur.outcome|replace('_',' ')) ~ ' from ' ~ (cur.company or 'a company') ~ (' for the ' ~ cur.role ~ ' role' if cur.role else '') ~ '.') }}">Ask Instinct about this ↗</a>{% endif %}</div>{% endif %}
+    {{ mark(cur.company, cur.role or '', '/replies?sel=' ~ cur.replies[0].i ~ '#detail') }}
     {% for r in cur.replies %}
     <article class="stack" style="--gap:6px;{{ 'border-top:1px solid var(--soft);padding-top:14px' if not loop.first }}">
       <div class="row between"><span class="small muted" style="font-weight:600">{{ r.subject }}</span>

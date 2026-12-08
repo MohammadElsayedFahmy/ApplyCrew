@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.26 (8 December 2026)
+
+- **Change the status** yourself when you hear back by phone or in a meeting: interview, test, offer, rejected or recruiter reply, with an optional note. It's on each job in **Replies**, each application page, and each card on **Interview study**. It's saved like a reply, so Home, the dashboard, Replies, Interview study and Interview prep all show the same status. A rejection closes that company's prep pack. This was meant for 1.24 but was left out of it.
+- The README has new screenshots (made-up data) of Replies, Interview study and the update banner.
+
 ## 1.25 (8 December 2026)
 
 - A new, clearer **update banner** at the top of every page when a new version is out: the version, how to update, a **What's new** button and **Later**, which hides it until tomorrow.

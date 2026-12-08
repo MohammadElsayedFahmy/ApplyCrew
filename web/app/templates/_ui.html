@@ -9,3 +9,16 @@
   </div>
 </header>
 {%- endmacro %}
+
+{% macro mark(company, role, to) -%}
+<details class="q"><summary class="small">Change the status</summary>
+  <form method="post" action="/mark" class="ans stack" style="--gap:10px">
+    <span class="hint">Heard back by phone or in a meeting? Record it here. Every page updates.</span>
+    <input type="hidden" name="company" value="{{ company }}"><input type="hidden" name="role" value="{{ role }}"><input type="hidden" name="to" value="{{ to }}">
+    <label class="field">New status<select name="outcome" required>
+      {% for o in ('interview', 'assessment', 'offer', 'rejected', 'recruiter_reply') %}<option value="{{ o }}">{{ o|replace('_', ' ')|capitalize }}</option>{% endfor %}</select></label>
+    <label class="field">Note <span class="hint">Optional, e.g. the reason or the interview date</span><input type="text" name="note" maxlength="300"></label>
+    <div><button class="btn primary">Save</button></div>
+  </form>
+</details>
+{%- endmacro %}

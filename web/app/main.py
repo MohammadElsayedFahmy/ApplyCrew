@@ -413,6 +413,12 @@ def application(request: Request, i: int):
     return page(request, "application", a=a, report=A.read_report(a.get("report", "")), reps=a["replies"])
 
 
+@app.post("/mark")
+def mark(company: str = Form(...), role: str = Form(""), outcome: str = Form(...), note: str = Form(""), to: str = Form("/replies")):
+    A.mark(company, role, outcome, note)
+    return back(to if re.fullmatch(r"/[\w/?=&#.-]*", to) and not to.startswith("//") else "/replies")
+
+
 @app.get("/replies", response_class=HTMLResponse)
 def replies(request: Request, sel: int = -1):
     """One row per job: replies to the same application are grouped, newest first, and the job shows its latest real
@@ -503,12 +509,10 @@ def study(request: Request, msg: str = ""):
         j["ready"] = TK.has_questions(j["slug"])
         j["task"] = TK.status("questions:" + j["slug"])
     key = lambda co, role: (" ".join(co.lower().split()), " ".join((role or "").lower().split()))
-    states, by_company, reps = {}, {}, A.replies()
+    states, reps = {}, A.replies()
+    by_company = A.decisions(reps)  # pasted jobs and recruiter roles have no application: their company's latest answer
     for a in A.match_replies(A.applications(), reps):  # newest application first
         states.setdefault(key(a["company"], a["title"]), a["state"])
-    for r in reps:  # pasted jobs and recruiter roles have no application: their company's latest answer
-        if r["outcome"] != "received":
-            by_company.setdefault(A.company_key(r["company"]), r["outcome"])
     groups = {"next": [], "open": [], "archive": []}
     for j in newest_first(one_per_role(jobs)):
         s = states.get(key(j["company"], j["role"])) or by_company.get(A.company_key(j["company"]), "")
