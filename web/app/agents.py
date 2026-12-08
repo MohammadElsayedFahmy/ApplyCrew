@@ -658,6 +658,32 @@ def replies():
     return rows
 
 
+def decisions(reps=None):
+    """Each company's latest real answer (not an automatic confirmation), newest reply first."""
+    out = {}
+    for r in reps if reps is not None else replies():
+        if r["outcome"] != "received":
+            out.setdefault(company_key(r["company"]), r["outcome"])
+    return out
+
+
+MARKS = ("interview", "assessment", "offer", "rejected", "recruiter_reply")
+
+
+def mark(company, role, outcome, note=""):
+    """The owner's own news, from a phone call or a meeting: saved as a reply, so every page that reads replies agrees."""
+    if outcome not in MARKS or not company.strip():
+        return False
+    now = dt.datetime.now(dt.timezone.utc)
+    row = {"date": now.strftime("%Y-%m-%d"), "at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "company": company.strip()[:120],
+           "role": role.strip()[:160], "inbox": "You", "outcome": outcome, "subject": "Marked by you: " + outcome.replace("_", " "),
+           "text": note.strip()[:2000], "reason": note.strip()[:300] if outcome == "rejected" else ""}
+    os.makedirs(os.path.join(WS, "tracker"), exist_ok=True)
+    with open(os.path.join(WS, "tracker", "replies.jsonl"), "a", encoding="utf-8") as f:
+        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return True
+
+
 def company_key(name):
     """'Acme Bank (via an agency)', 'Acme GmbH' and 'acme' name the same employers as 'Acme Bank' and 'Acme'.
     ponytail: per company, not per role: a rejection for one role closes another role's news at that company too."""
@@ -733,6 +759,10 @@ def preps():
                     out.append(_prep(p))
             except (OSError, ValueError, RecursionError):
                 pass
+    said = decisions()
+    for p in out:  # a later rejection, by email or marked by the owner, closes the pack
+        if said.get(company_key(p["company"])) in ("rejected", "bounced"):
+            p["status"] = "rejected"
     rank = {"upcoming": 0, "submitted": 1, "done": 2}  # the next interview first
     return sorted(out, key=lambda p: (rank.get(p["status"], 3), p["deadline"] or "9999"))
 

@@ -1,7 +1,7 @@
 {% extends "shell.html" %}
 {% block title %}Interview study · ApplyCrew{% endblock %}
 {% block content %}
-{% from "_ui.html" import head %}
+{% from "_ui.html" import head, mark %}
 {% set title %}Interview study{% endset %}{% set lead %}Questions to practise for a specific job, and a learning plan for the skills your target jobs keep asking for. Your AI agent writes them from the job description and your real experience.{% endset %}
 {{ head(title, lead) }}
 {% if msg %}<div class="alert err" role="alert">{{ msg }}</div>{% endif %}
@@ -13,6 +13,7 @@
       <span class="small muted">{{ j.role }}</span>
       {% if j.ready %}<a class="btn" href="/study/{{ j.slug }}" style="align-self:flex-start">Open assessment</a>
       {% else %}<form method="post" action="/study/{{ j.slug }}/generate"><button class="btn" {% if j.task.status == 'running' or not writer_ok %}disabled{% endif %}>Prepare the assessment</button></form>{% endif %}
+      {{ mark(j.company, j.role, '/study') }}
     </div>{% endmacro %}
 
 {% if upcoming %}
@@ -34,7 +35,7 @@
     <p class="muted">Applications the crew sent show up here. You can also paste any job description below.</p>
     {% endfor %}
   </div>
-  {% if archive %}<details class="q"><summary>Archive · {{ archive|length }} <span class="small muted">(rejected or closed)</span></summary>
+  {% if archive %}<details class="q"><summary><span>Archive · {{ archive|length }} <span class="small muted" style="font-weight:400">· rejected or closed</span></span></summary>
     <div class="ans grid" style="--min:300px">{% for j in archive %}{{ card(j) }}{% endfor %}</div>
   </details>{% endif %}
   <details class="q"><summary>Paste a job description</summary>

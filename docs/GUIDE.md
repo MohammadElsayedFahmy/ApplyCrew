@@ -136,7 +136,14 @@ The posting, every question the form asked, exactly what was answered, and any r
 ![Application detail](guide/screenshots/06-application.png)
 
 ### Replies
-Every employer email from your inbox and spam, sorted: interview, assessment, recruiter reply, offer, received, rejected. Rejections show the employer's reason in their own words. **Open application** takes you from a reply to the application it answers.
+Every employer email from your inbox and spam, and recruiter messages on LinkedIn, in the employer's own words. Emails about the same job share **one row**, showing its latest real status and how many emails it has; the row opens all of them, newest first. Rows come in three groups:
+- **Needs you**: interviews, tests, offers and recruiters waiting on an answer. A recruiter message may come with a draft reply to check and send yourself.
+- **Decisions**: rejections, with the employer's reason in their own words, and emails that weren't delivered.
+- **Confirmations**: automatic "we got your application" emails, folded away.
+
+**Open application** takes you from a reply to the application it answers.
+
+**Change the status** is for news that never came by email, such as a phone call: pick interview, test, offer, rejected or recruiter reply and add a note. It's saved like a reply, so Home, the dashboard, Replies, Interview study and Interview prep all show it. A rejection also closes that company's prep pack. The same form is on each application page and each Interview study card.
 
 ![Replies](guide/screenshots/07-replies.png)
 
@@ -149,6 +156,10 @@ Jobs only you can finish: an account to create, a CAPTCHA, a form that asks you 
 When an employer invites you to an interview or a test, the crew writes a prep pack: a cheat sheet, the company, your fit against the role, likely questions with draft answers, and a checklist. Answers it has no real story for are marked **FILL IN** for you.
 
 ### Interview study
+
+**Coming up**, at the top, holds every job where an employer invited you to an interview, a test or an offer, so you can practise first. Jobs that were rejected or closed move to a folded **Archive** at the bottom.
+
+![Interview study](guide/screenshots/28-interview-study.png)
 
 Get ready for a specific job. Pick any application, or paste any job description (if you paste one for a job you already applied to, it shows as one card), and press **Prepare the assessment**. Your AI agent writes a **technical assessment with an answer key**, laid out like a bank's interview pack: 40 to 70 questions in lettered sections (for example A. Expert SQL, B. Dimensional modelling, H. Banking domain, K. Behavioural), a case study, and a list of sources. Allow 15 to 40 minutes.
 
@@ -253,6 +264,11 @@ Good to know:
 - Your claude.ai **Gmail** connector also works in rounds now; without it, the crew reads Gmail in its own browser.
 
 ---
+
+### Updates
+When a new version is out, a banner at the top of every page says so, with how to update and a **What's new** link. **Later** hides it until tomorrow. The app asks GitHub for the latest version number twice a day; nothing about you is sent. To be emailed about each version too, click **Watch** → **Custom** → **Releases** on the GitHub page.
+
+![The update banner](guide/screenshots/27-home-update.png)
 
 ## 4. Managing the container
 
