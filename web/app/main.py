@@ -150,7 +150,8 @@ def _ver(v):
 def _fetch_latest(url):
     try:
         with urllib.request.urlopen(url, timeout=10) as r:
-            v = str(json.loads(r.read(10_000)).get("version", ""))
+            d = json.loads(r.read(200_000))  # an update note {"version": "1.2"}, or GitHub's latest release {"tag_name": "v1.2"}
+            v = str(d.get("version") or d.get("tag_name") or "").removeprefix("v")
         if re.fullmatch(r"\d+(\.\d+){0,3}", v):
             _latest["version"] = v
     except Exception:

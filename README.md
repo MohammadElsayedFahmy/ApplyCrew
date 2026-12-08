@@ -35,6 +35,8 @@ The first build takes several minutes. Then open **http://localhost:8080** and f
 | Start | `docker compose up -d` |
 | Update | `git pull`, then `docker compose up -d --build` |
 
+**Hear about new versions:** on this GitHub page, click **Watch** → **Custom** → **Releases**, and GitHub emails you each one. The app also shows a banner when a new version is out.
+
 **Never run `docker compose down -v`.** It deletes all your data.
 
 ## Good to know

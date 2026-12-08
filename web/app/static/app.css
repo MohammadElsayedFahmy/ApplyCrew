@@ -158,3 +158,9 @@ details.setupbox .ans{padding-top:4px}
 .pill::first-letter{text-transform:uppercase}
 /* every one-line field and dropdown is exactly the same height, so side-by-side boxes line up */
 input[type=text],input[type=tel],input[type=email],input[type=password],input[type=number],input[type=url],input[type=search],select{height:44px;box-sizing:border-box}
+.update{display:flex;flex-wrap:wrap;align-items:center;gap:14px 16px;padding:16px 18px;margin-bottom:18px;border-radius:16px;
+color:var(--ink);background:linear-gradient(120deg,var(--blue-soft),var(--green-soft));border:1px solid #C7D2FE;box-shadow:0 6px 20px -12px rgba(29,78,216,.45)}
+.update[hidden]{display:none}.update .small{color:var(--body)}
+.update code{font-size:13px;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.8);border:1px solid var(--line)}
+.update-icon{width:42px;height:42px;flex:none;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--blue);color:#fff}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--body)}.btn.ghost:hover{background:rgba(255,255,255,.6)}

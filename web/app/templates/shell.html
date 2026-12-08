@@ -56,8 +56,22 @@
   </script>
   <main class="main">
     {% if nav in ('home', 'dashboard') and s.last_ok == false and not s.running %}<div class="alert err" role="alert">The last run didn't finish: {{ s.last_msg }} <a href="/logs?name={{ s.last_log }}#detail">See why</a></div>{% endif %}
-    {% if newer %}<div class="alert info row between" role="status"><span><strong>A new version ({{ newer }}) is ready.</strong> Open Docker Desktop, then double-click <strong>Update {{ edition.name }}</strong> in your {{ edition.name }} folder. Your data stays.</span>
-      {% if edition.download.startswith('https://') %}<a class="btn" href="{{ edition.download }}" target="_blank" rel="noopener noreferrer">What's new ↗</a>{% endif %}</div>{% endif %}
+    {% if newer %}<aside class="update" role="status" data-v="{{ newer }}">
+      <span class="update-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span>
+      <div class="stack" style="--gap:4px;flex:1 1 260px;min-width:0">
+        <strong>{{ edition.name }} {{ newer }} is here</strong>
+        {% if edition.updates.startswith('https://api.github.com/') %}{# a copy cloned from GitHub updates with git #}
+        <span class="small">In your {{ edition.name }} folder, run <code>git pull</code>, then <code>docker compose up -d --build</code>. Your data stays.</span>
+        {% else %}<span class="small">Open Docker Desktop, then double-click <strong>Update {{ edition.name }}</strong> in your {{ edition.name }} folder. Your data stays.</span>{% endif %}
+      </div>
+      <div class="row" style="--gap:8px">
+        {% if edition.download.startswith('https://') %}<a class="btn primary" href="{{ edition.download }}" target="_blank" rel="noopener noreferrer">What's new ↗</a>{% endif %}
+        <button type="button" class="btn ghost" data-later>Later</button>
+      </div>
+    </aside>
+    <script>(() => { const b = document.querySelector('.update'), k = 'update-later-' + b.dataset.v;
+      if (localStorage.getItem(k) === new Date().toDateString()) b.hidden = true;  // "Later" hides it until tomorrow
+      b.querySelector('[data-later]').onclick = () => { localStorage.setItem(k, new Date().toDateString()); b.hidden = true; }; })();</script>{% endif %}
     {% block content %}{% endblock %}
     <footer class="foot"><span class="quote">“{{ quote }}”</span>{% if edition.version %}<span>{{ edition.name }} v{{ edition.version }}</span>{% endif %}</footer>
   </main>

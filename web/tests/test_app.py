@@ -612,14 +612,30 @@ def edition():
     else:
         assert "Send feedback" not in d and "mailto:" not in d
     A.save_state(last_ok=True, last_msg=None)
-    saved = dict(main._latest)
+    saved, saved_e, opener = dict(main._latest), dict(E), main.urllib.request.urlopen
     try:
         main._latest.update(at=time.time(), version="999.0")
-        assert ("A new version (999.0) is ready" in c.get("/").text) == bool(E["updates"])
+        assert (f"{E['name']} 999.0 is here" in c.get("/").text) == bool(E["updates"])
+        # a copy cloned from GitHub: reads the latest release, and says to update with git
+        E.update(updates="https://api.github.com/repos/o/r/releases/latest", download="https://github.com/o/r/releases/latest")
+        h = c.get("/").text
+        assert f"{E['name']} 999.0 is here" in h and "<code>git pull</code>" in h and "double-click" not in h
+        assert 'href="https://github.com/o/r/releases/latest"' in h and "data-later" in h and 'class="update"' in h
+        E.update(updates="https://example.org/updates/gift.json")  # a gift copy: its own update button
+        assert "double-click <strong>Update" in c.get("/").text
         main._latest.update(version=E["version"])
-        assert "A new version" not in c.get("/").text
+        assert "is here" not in c.get("/").text
+        class R(io.BytesIO):
+            __enter__ = lambda self: self
+            __exit__ = lambda self, *a: None
+        for body, want in ((b'{"tag_name": "v2.5", "name": "2.5"}', "2.5"), (b'{"version": "2.6"}', "2.6"), (b'{"tag_name": "nightly"}', "2.6")):
+            main.urllib.request.urlopen = lambda url, timeout=0, b=body: R(b)
+            main._fetch_latest("https://x")
+            assert main._latest["version"] == want, body
     finally:
         main._latest.update(saved)
+        E.update(saved_e)
+        main.urllib.request.urlopen = opener
 
 
 def assistant():
