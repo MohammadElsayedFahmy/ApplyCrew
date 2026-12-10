@@ -185,7 +185,7 @@ def feedback_link(request, s):
 
 def page(request, tpl, **ctx):
     s = {**A.state(), "agent": A.current_agent()}
-    ctx.update(request=request, nav=tpl, s=s, agents=A.AGENTS, setup_done=A.setup_complete(), agent_ok=A.signed_in(s["agent"]),
+    ctx.update(request=request, nav=tpl, s=s, wait=A.limit_wait(), agents=A.AGENTS, setup_done=A.setup_complete(), agent_ok=A.signed_in(s["agent"]),
                writer_ok=A.signed_in(A.writing_agent()), next_due=A.next_due(), edition=EDITION, newer=newer_version(), quote=QUOTES[dt.date.today().toordinal() % len(QUOTES)],
                feedback_url=feedback_link(request, s), terminal_url=service(request, TERMINAL_PORT),
                browser_url=service(request, BROWSER_PORT) + "/?show_control_bar=1&resize=remote")
@@ -215,7 +215,7 @@ def home(request: Request, msg: str = ""):
         agent = A.current_agent()
         today = {"sent_week": sum(1 for a in apps if (a["date"] or "")[:10] >= since), "total": len(apps),
                  "replies_week": sum(1 for r in reps if (r["date"] or "")[:10] >= since),
-                 "good": [r for r in reps if r.get("outcome") in POSITIVE and not r.get("closed")][:3], "waiting": wait[:3], "waiting_n": len(wait),
+                 "good": past_asked([r for r in reps if r.get("outcome") in POSITIVE and not r.get("closed")][:3]), "waiting": wait[:3], "waiting_n": len(wait),
                  "fix": not status.get(agent) or (A.state().get("checks") or {}).get(agent, {}).get("ok") is False or not cvs}
     return page(request, "home", status=status, any_signed=any(status.values()), cvs=cvs,
                 own=own, sites_in=bool(acc.get("gmail") or acc.get("linkedin")),
@@ -389,6 +389,17 @@ async def upload(file: UploadFile = File(...), kind: str = Form("cv"), replace: 
 POSITIVE = ("interview", "assessment", "offer", "recruiter_reply")
 
 
+def past_interviews():
+    """Companies whose interview date (from its prep pack) has passed, with that date."""
+    return {A.company_key(p["company"]): p["deadline"] for p in A.preps() if p["status"] == "past"}
+
+
+def past_asked(rows):
+    """Good news whose interview has already happened says so, so the owner records how it went."""
+    past = past_interviews()
+    return [r | {"was": past.get(A.company_key(r["company"]), "")} if r.get("outcome") in ("interview", "assessment") else r for r in rows]
+
+
 @app.get("/dashboard", response_class=HTMLResponse)
 def dashboard(request: Request, f: str = "all"):
     apps, reps, wait = A.applications(), A.replies(), A.waiting()
@@ -402,7 +413,7 @@ def dashboard(request: Request, f: str = "all"):
     week = sum(n for d, n in per.items() if d >= (today - dt.timedelta(days=6)).isoformat())
     return page(request, "dashboard", apps=shown, total=len(apps), week=week, replies=len(reps),
                 good=sum(1 for r in reps if r.get("outcome") in POSITIVE and not r.get("closed")), waiting_n=sum(1 for w in wait if w["state"] == "WAITING"),
-                hot=[r for r in reps if r.get("outcome") in POSITIVE and not r.get("closed")][:4], bars=bars, bar_max=max([n for _, n in bars] + [1]), f=f)
+                hot=past_asked([r for r in reps if r.get("outcome") in POSITIVE and not r.get("closed")][:4]), bars=bars, bar_max=max([n for _, n in bars] + [1]), f=f)
 
 
 @app.get("/application/{i}", response_class=HTMLResponse)
@@ -514,10 +525,11 @@ def study(request: Request, msg: str = ""):
     by_company = A.decisions(reps)  # pasted jobs and recruiter roles have no application: their company's latest answer
     for a in A.match_replies(A.applications(), reps):  # newest application first
         states.setdefault(key(a["company"], a["title"]), a["state"])
-    groups = {"next": [], "open": [], "archive": []}
+    groups, past = {"next": [], "open": [], "archive": []}, past_interviews()
     for j in newest_first(one_per_role(jobs)):
         s = states.get(key(j["company"], j["role"])) or by_company.get(A.company_key(j["company"]), "")
-        groups["next" if s in ("interview", "assessment", "offer") else "archive" if s in ("rejected", "bounced") else "open"].append(j | {"state": s})
+        groups["next" if s in ("interview", "assessment", "offer") else "archive" if s in ("rejected", "bounced") else "open"].append(
+            j | {"state": s, "was": past.get(A.company_key(j["company"]), "") if s in ("interview", "assessment") else ""})
     return page(request, "study", jobs=groups["open"], upcoming=groups["next"], archive=groups["archive"], plan=TK.plan(), plan_task=TK.status("plan"), progress=TK.plan_progress(), msg=msg,
                 review=TK.review(), review_task=TK.status("review"), coach=TK.coach(), coach_task=TK.status("coach"),
                 answers=(TK.coach_answers().get("answers") or {}), cvs=A.files("cv"))

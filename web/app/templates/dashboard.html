@@ -42,7 +42,7 @@
     {% for r in hot %}
       <a class="card stack" href="/replies?sel={{ r.i }}#detail" style="padding:14px;--gap:4px;text-decoration:none;color:inherit">
         <strong>{{ r.company or 'Unknown company' }}</strong><span class="pill s-{{ r.outcome }}" style="align-self:flex-start">{{ (r.outcome or '')|replace('_',' ') }}</span>
-        <span class="small body">{{ r.subject }}</span></a>
+        <span class="small body">{{ r.subject }}</span>{% if r.was %}<span class="small" style="color:var(--orange-ink);font-weight:600">Was {{ r.was|when }}. How did it go? Change the status.</span>{% endif %}</a>
     {% else %}<p class="muted small">Interviews, tests and recruiter replies show up here.</p>{% endfor %}
   </section>
 </div>

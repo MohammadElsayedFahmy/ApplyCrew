@@ -64,7 +64,48 @@ _proc = None  # the agent program of the current run, so the owner can stop it
 _stopped = threading.Event()
 
 # Failures that will happen again on the next run: the agent is marked "not working" until it succeeds
-HARD = r"(?i)no longer supported|usage limit|rate.?limit|quota|not logged in|please run /login|invalid api key|unauthori[sz]ed|authentication"
+HARD = r"(?i)no longer supported|usage limit|rate.?limit|quota|not logged in|please run /login|invalid api key|unauthori[sz]ed|authentication|hit your .{0,20}limit"
+# The plan's usage limit ("You've hit your weekly limit · resets Dec 11, 7pm (UTC)"): rounds wait for it instead of failing
+LIMIT = r"(?i)usage limit|hit your .{0,20}limit|limit reached|rate.?limit|quota"
+
+
+def limit_until(text, at=None):
+    """When a usage limit lifts, from "resets Dec 11, 7pm (UTC)" or "resets 3:30am (Africa/Cairo)". An hour when it can't tell."""
+    at = at or now()
+    m = re.search(r"(?i)resets\s+(?:on\s+)?(?:(?P<mon>[a-z]{3})[a-z]*\s+(?P<day>\d{1,2}),?\s+)?(?:at\s+)?(?P<h>\d{1,2})(?::(?P<mi>\d\d))?\s*(?P<ap>am|pm)?"
+                  r"(?:\s*\((?P<tz>[^)]+)\))?", text or "")
+    try:
+        from zoneinfo import ZoneInfo
+        tz = ZoneInfo(m.group("tz").strip()) if m.group("tz") and m.group("tz").strip().upper() != "UTC" else dt.timezone.utc
+        h = int(m.group("h")) % 12 + (12 if (m.group("ap") or "").lower() == "pm" else 0) if m.group("ap") else int(m.group("h"))
+        local = at.astimezone(tz)
+        if m.group("mon"):
+            month = dt.datetime.strptime(m.group("mon")[:3].title(), "%b").month
+            t = local.replace(month=month, day=int(m.group("day")), hour=h, minute=int(m.group("mi") or 0), second=0, microsecond=0)
+            if t < local - dt.timedelta(days=1):
+                t = t.replace(year=t.year + 1)
+        else:
+            t = local.replace(hour=h, minute=int(m.group("mi") or 0), second=0, microsecond=0)
+            if t <= local:
+                t += dt.timedelta(days=1)
+        t = t.astimezone(dt.timezone.utc)
+        if at < t < at + dt.timedelta(days=8):
+            return t
+    except Exception:  # no "resets" in the message, or one this can't read
+        pass
+    return at + dt.timedelta(hours=1)
+
+
+def limit_wait():
+    """Until when automatic runs wait for the current agent's usage limit, as an ISO time, or ""."""
+    s = state()
+    w = s.get("wait") or {}
+    try:
+        if w.get("agent") == current_agent() and now() < dt.datetime.fromisoformat(w.get("until", "")):
+            return w["until"]
+    except (TypeError, ValueError):
+        pass
+    return ""
 
 
 # The AI service itself is overloaded (not the agent's fault, and it passes): say so plainly instead of a stack trace
@@ -330,6 +371,10 @@ def _run(kind, agent, timeout, prompt):
             checks[agent] = {"ok": True, "msg": "Working.", "at": now().isoformat()}
         elif reason and re.search(HARD, reason):
             checks[agent] = {"ok": False, "msg": reason, "at": now().isoformat()}
+        if code == 0:
+            s.pop("wait", None)
+        elif reason and re.search(LIMIT, reason):
+            s["wait"] = {"agent": agent, "until": limit_until(reason).isoformat()}
     save_state(update=record, running=None, last_msg=msg, last_log=name, last_ok=code in (0, "stopped by you"),
                **({"linkedin_inbox_at": linkedin_at} if linkedin_at and code == 0 else {}))
     prune_logs()
@@ -352,7 +397,7 @@ def start(kind, agent=None):
 def due():
     """Which scheduled job, if any, should start now."""
     s = state()
-    if not s.get("auto") or s.get("paused") or s.get("running") or not setup_complete() or not signed_in(current_agent()):
+    if not s.get("auto") or s.get("paused") or s.get("running") or not setup_complete() or not signed_in(current_agent()) or limit_wait():
         return None
     # inbox first: it is short and frequent, and long rounds would otherwise always be due before it
     for kind, minutes in (("inbox", float(s.get("inbox_minutes", 30))), ("round", float(s.get("round_hours", 3)) * 60)):
@@ -655,7 +700,20 @@ def replies():
         r["closed"] = reply_key(r) in decided
         if r["outcome"] in ("rejected", "bounced") and reply_key(r):
             decided.add(reply_key(r))
+    for a in match_replies(applications(), rows):  # two roles at one company: one's rejection doesn't close the other's news
+        for r in a["replies"]:
+            r["closed"] = a["state"] in ("rejected", "bounced")
     return rows
+
+
+def role_state(company, role, apps, said):
+    """The status of one job: its application's, when there is one at that company (the role that fits best), else the
+    company's latest answer."""
+    words = lambda t: set(re.findall(r"\w+", (t or "").lower()))
+    hits = [a for a in apps if company_key(a["company"]) == company_key(company)]
+    if hits:
+        return max(hits, key=lambda a: len(words(role) & words(a["title"])))["state"]
+    return said.get(company_key(company), "")
 
 
 def decisions(reps=None):
@@ -765,11 +823,19 @@ def preps():
                     out.append(_prep(p))
             except (OSError, ValueError, RecursionError):
                 pass
-    said = decisions()
-    for p in out:  # a later rejection, by email or marked by the owner, closes the pack
-        if said.get(company_key(p["company"])) in ("rejected", "bounced"):
+    reps = replies()
+    apps, said = match_replies(applications(), reps), decisions(reps)
+    for p in out:  # a later rejection of that job, by email or marked by the owner, closes the pack
+        if role_state(p["company"], p["role"], apps, said) in ("rejected", "bounced"):
             p["status"] = "rejected"
-    rank = {"upcoming": 0, "submitted": 1, "done": 2}  # the next interview first
+        elif p["status"] == "upcoming":  # its date has passed: ask how it went instead of calling it upcoming
+            try:
+                t = dt.datetime.fromisoformat(p["deadline"])
+                if (t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)) < now() - dt.timedelta(hours=2):
+                    p["status"] = "past"
+            except ValueError:
+                pass
+    rank = {"upcoming": 0, "past": 1, "submitted": 2, "done": 3}  # the next interview first
     return sorted(out, key=lambda p: (rank.get(p["status"], 3), p["deadline"] or "9999"))
 
 

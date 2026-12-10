@@ -38,10 +38,10 @@
       {% set chat = instinct_link() %}{% if chat %}<a href="{{ chat }}" target="_blank" rel="noopener noreferrer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8h10M7 12h6M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z"/></svg>Chat with Instinct <span class="muted small" style="margin-left:auto">↗</span></a>{% endif %}
     </nav>
     {% set blocked = s.auto and setup_done and not agent_ok and not s.paused %}
-    <div class="crew {{ 'paused' if s.paused or blocked else ('off' if not (s.running or (s.auto and setup_done)) else '') }}" role="status">
+    <div class="crew {{ 'paused' if s.paused or blocked or (wait and s.auto) else ('off' if not (s.running or (s.auto and setup_done)) else '') }}" role="status">
       <strong class="small" style="display:flex;align-items:center;gap:8px"><span class="dot"></span>
         {% if s.running %}{{ agents[s.running.agent].label if s.running.agent in agents else 'Agent' }}: {{ s.running.kind }} running
-        {% elif s.paused %}Automatic rounds paused{% elif blocked %}Rounds can't run{% elif s.auto and setup_done %}Automatic rounds on{% else %}Automatic rounds off{% endif %}</strong>
+        {% elif s.paused %}Automatic rounds paused{% elif blocked %}Rounds can't run{% elif wait and s.auto %}Waiting for the usage limit{% elif s.auto and setup_done %}Automatic rounds on{% else %}Automatic rounds off{% endif %}</strong>
       <span class="small body">{% if blocked %}{{ agents[s.agent].label if s.agent in agents else 'Your agent' }} isn't signed in. <a href="/">Sign in on Home</a> or <a href="/settings">choose another agent</a>.{% else %}{{ s.last_msg or 'No run yet.' }}{% endif %}</span>
       {% if s.running %}<form method="post" action="/run/stop" onsubmit="return confirm('Stop this run now? An application it is filling in may be left half done.')"><button class="btn danger" style="width:100%">Stop this run</button></form>{% endif %}
       {% if s.running and s.paused %}<span class="small body">This run finishes first; no new rounds start.</span>{% endif %}

@@ -18,7 +18,7 @@
     <div class="row between"><h2>Good news</h2><a class="small" href="/replies">All replies</a></div>
     {% for r in today.good %}<a class="stack" href="/replies?sel={{ r.i }}#detail" style="--gap:4px;text-decoration:none;color:inherit">
       <span class="row" style="--gap:8px"><strong class="small">{{ r.company or 'Unknown company' }}</strong><span class="pill s-{{ r.outcome }}">{{ r.outcome|replace('_',' ') }}</span></span>
-      <span class="small muted">{{ r.subject }} · {{ r.date|when }}</span></a>
+      <span class="small muted">{{ r.subject }} · {{ r.date|when }}</span>{% if r.was %}<span class="small" style="color:var(--orange-ink);font-weight:600">Was {{ r.was|when }}. How did it go? Change the status.</span>{% endif %}</a>
     {% else %}<p class="small muted">Interviews, tests and recruiter replies show up here.</p>{% endfor %}
   </section>
   <section class="card stack" style="--gap:12px">
