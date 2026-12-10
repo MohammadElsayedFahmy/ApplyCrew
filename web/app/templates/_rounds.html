@@ -1,14 +1,16 @@
 {# Whether rounds run by themselves, and when the next one is. Included by home.html and dashboard.html. #}
 {% set blocked = s.auto and setup_done and not agent_ok and not s.paused %}
-<div class="rounds {{ 'on' if s.running or (next_due and not wait) else ('paused' if s.paused or blocked or wait else 'off') }}" role="status">
+{% set held = wait and not stand_in %}
+<div class="rounds {{ 'on' if s.running or (next_due and not held) else ('paused' if s.paused or blocked or held else 'off') }}" role="status">
   <span class="small"><span class="dot"></span> <strong>{% if s.running %}{{ s.running.kind|capitalize }} running with {{ agents[s.running.agent].label if s.running.agent in agents else 'your agent' }}
-    {% elif s.paused %}Automatic rounds paused{% elif blocked %}Rounds can't run: your agent isn't signed in{% elif wait %}Waiting for your agent's usage limit{% elif next_due %}Automatic rounds on{% else %}Automatic rounds off{% endif %}</strong>
-    {%- if wait and not s.running and not s.paused %} · {{ agents[s.agent].label if s.agent in agents else 'Your agent' }} reached its plan's limit. Rounds start again by themselves {{ wait|when }}, or choose another agent now.{% endif %}
-    {%- if next_due and not wait and not s.running %} · next round {{ next_due.round|mins }} · inbox check {{ next_due.inbox|mins }}{% endif %}</span>
+    {% elif s.paused %}Automatic rounds paused{% elif blocked %}Rounds can't run: your agent isn't signed in{% elif held %}Waiting for your agent's usage limit{% elif next_due %}Automatic rounds on{% else %}Automatic rounds off{% endif %}</strong>
+    {%- if held and not s.running and not s.paused %} · {{ agents[s.agent].label if s.agent in agents else 'Your agent' }} reached its plan's limit. Rounds start again by themselves {{ wait|when }}. To keep going meanwhile, test another agent on Schedule and agent: it takes over by itself.{% endif %}
+    {%- if wait and stand_in and not s.running and not s.paused %} · {{ agents[stand_in].label }} stands in until {{ agents[s.agent].label if s.agent in agents else 'your agent' }}'s limit lifts {{ wait|when }}{% endif %}
+    {%- if next_due and not held and not s.running %} · next round {{ next_due.round|mins }} · inbox check {{ next_due.inbox|mins }}{% endif %}</span>
   {% if s.running %}<a class="btn" href="/logs">Watch it</a>
   {% elif s.paused %}<form method="post" action="/pause"><button class="btn">Resume rounds</button></form>
   {% elif blocked %}<a class="btn" href="/">Sign in</a>
-  {% elif wait %}<a class="btn" href="/settings">Choose another agent</a>
+  {% elif held %}<a class="btn" href="/settings">Test another agent</a>
   {% elif next_due %}<form method="post" action="/pause"><button class="btn">Pause rounds</button></form>
   {% elif setup_done %}<a class="btn" href="/settings#pace">Turn on</a>{% endif %}
 </div>

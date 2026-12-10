@@ -96,16 +96,23 @@ def limit_until(text, at=None):
     return at + dt.timedelta(hours=1)
 
 
-def limit_wait():
-    """Until when automatic runs wait for the current agent's usage limit, as an ISO time, or ""."""
-    s = state()
-    w = s.get("wait") or {}
+def limit_wait(agent=None):
+    """Until when an agent (the one chosen for rounds by default) waits for its plan's usage limit, as an ISO time, or ""."""
+    until = (state().get("waits") or {}).get(agent or current_agent(), "")
     try:
-        if w.get("agent") == current_agent() and now() < dt.datetime.fromisoformat(w.get("until", "")):
-            return w["until"]
+        return until if until and now() < dt.datetime.fromisoformat(until) else ""
     except (TypeError, ValueError):
-        pass
-    return ""
+        return ""
+
+
+def scheduled_agent():
+    """Who runs the automatic rounds and inbox checks: the chosen agent, or while it waits for its usage limit, another
+    signed-in agent that passed its test. None when nobody can."""
+    a = current_agent()
+    if not limit_wait(a):
+        return a
+    b = backup_agent(a)
+    return b if b and not limit_wait(b) else None
 
 
 # The AI service itself is overloaded (not the agent's fault, and it passes): say so plainly instead of a stack trace
@@ -371,10 +378,11 @@ def _run(kind, agent, timeout, prompt):
             checks[agent] = {"ok": True, "msg": "Working.", "at": now().isoformat()}
         elif reason and re.search(HARD, reason):
             checks[agent] = {"ok": False, "msg": reason, "at": now().isoformat()}
+        waits = s.setdefault("waits", {})  # per agent, so a stand-in reaching its own limit doesn't hide the first one's
         if code == 0:
-            s.pop("wait", None)
+            waits.pop(agent, None)
         elif reason and re.search(LIMIT, reason):
-            s["wait"] = {"agent": agent, "until": limit_until(reason).isoformat()}
+            waits[agent] = limit_until(reason).isoformat()
     save_state(update=record, running=None, last_msg=msg, last_log=name, last_ok=code in (0, "stopped by you"),
                **({"linkedin_inbox_at": linkedin_at} if linkedin_at and code == 0 else {}))
     prune_logs()
@@ -397,7 +405,7 @@ def start(kind, agent=None):
 def due():
     """Which scheduled job, if any, should start now."""
     s = state()
-    if not s.get("auto") or s.get("paused") or s.get("running") or not setup_complete() or not signed_in(current_agent()) or limit_wait():
+    if not s.get("auto") or s.get("paused") or s.get("running") or not setup_complete() or not signed_in(current_agent()) or not scheduled_agent():
         return None
     # inbox first: it is short and frequent, and long rounds would otherwise always be due before it
     for kind, minutes in (("inbox", float(s.get("inbox_minutes", 30))), ("round", float(s.get("round_hours", 3)) * 60)):
