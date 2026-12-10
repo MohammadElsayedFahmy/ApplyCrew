@@ -40,7 +40,7 @@ async def scheduler():
         try:
             kind = A.due()
             if kind:
-                A.start(kind)
+                A.start(kind, A.scheduled_agent())  # another tested agent stands in while the chosen one waits for its limit
         except Exception:  # one bad file or setting must not end automatic rounds until a restart
             logging.getLogger("applycrew").exception("scheduler")
 
@@ -185,7 +185,7 @@ def feedback_link(request, s):
 
 def page(request, tpl, **ctx):
     s = {**A.state(), "agent": A.current_agent()}
-    ctx.update(request=request, nav=tpl, s=s, wait=A.limit_wait(), agents=A.AGENTS, setup_done=A.setup_complete(), agent_ok=A.signed_in(s["agent"]),
+    ctx.update(request=request, nav=tpl, s=s, wait=A.limit_wait(), stand_in=A.scheduled_agent() if A.limit_wait() else None, agents=A.AGENTS, setup_done=A.setup_complete(), agent_ok=A.signed_in(s["agent"]),
                writer_ok=A.signed_in(A.writing_agent()), next_due=A.next_due(), edition=EDITION, newer=newer_version(), quote=QUOTES[dt.date.today().toordinal() % len(QUOTES)],
                feedback_url=feedback_link(request, s), terminal_url=service(request, TERMINAL_PORT),
                browser_url=service(request, BROWSER_PORT) + "/?show_control_bar=1&resize=remote")

@@ -910,16 +910,33 @@ def fixes_130():
     saved = A.state()
     try:
         # the limit: no automatic run until it lifts, and the pages say so
-        A.save_state(auto=True, paused=False, running=None, agent="claude", wait={"agent": "claude", "until": (A.now() + dt.timedelta(hours=5)).isoformat()})
+        later = (A.now() + dt.timedelta(hours=5)).isoformat()
+        A.save_state(auto=True, paused=False, running=None, agent="claude", waits={"claude": later}, checks={"claude": {"ok": True}})
+        assert A.limit_wait() and A.scheduled_agent() is None  # no other tested agent: wait
         if A.setup_complete() and A.signed_in("claude"):
             assert A.due() is None
         h = c.get("/").text
-        assert A.limit_wait() and "usage limit" in h and "Choose another agent" in h
-        A.save_state(agent="gemini")  # another agent isn't held back
+        assert "Waiting for your agent" in h and "Test another agent" in h
+        # a second agent that is signed in and passed its test stands in until the limit lifts
+        cred = os.path.join(A.HOME, ".codex", "auth.json")
+        had = os.path.exists(cred)
+        if not had:
+            os.makedirs(os.path.dirname(cred), exist_ok=True)
+            with open(cred, "w") as f:
+                f.write("x" * 80)
+        A.save_state(checks={"claude": {"ok": True}, "codex": {"ok": True}})
+        assert A.scheduled_agent() == "codex"
+        h = c.get("/").text
+        assert "OpenAI Codex stands in" in h and "Waiting for your agent" not in h
+        A.save_state(waits={"claude": later, "codex": later})  # the stand-in reached its own limit too
+        assert A.scheduled_agent() is None
+        if not had:
+            os.remove(cred)
+        A.save_state(agent="gemini")  # another chosen agent isn't held back by Claude's limit
         assert A.limit_wait() == ""
-        A.save_state(agent="claude", wait={"agent": "claude", "until": (A.now() - dt.timedelta(minutes=1)).isoformat()})
-        assert A.limit_wait() == ""
-        A.save_state(wait=None)
+        A.save_state(agent="claude", waits={"claude": (A.now() - dt.timedelta(minutes=1)).isoformat()})
+        assert A.limit_wait() == "" and A.scheduled_agent() == "claude"
+        A.save_state(waits={})
         # two roles at one company: the rejection of one leaves the other's interview, its good news and its prep pack alone
         write("tracker/applied_log.jsonl", "\n".join(json.dumps(a) for a in (
             {"date": "2026-12-04", "company": "Payco GmbH", "title": "(Senior) Analytics Engineer", "status": "applied"},
@@ -947,7 +964,7 @@ def fixes_130():
         for path, text in zip(paths, old):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text)
-        A.save_state(**{k: saved.get(k) for k in ("auto", "paused", "agent", "round_hours", "inbox_minutes", "wait")})
+        A.save_state(**{k: saved.get(k) for k in ("auto", "paused", "agent", "round_hours", "inbox_minutes", "waits", "checks")})
 
 
 def review_fixes():
