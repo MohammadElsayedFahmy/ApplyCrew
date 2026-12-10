@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import re
 import shutil
 import stat
 import tempfile
@@ -527,6 +528,7 @@ print("wrote", out)
     assistant()
     linkedin_messages()
     replies_by_job()
+    fixes_130()
     review_fixes()
     security()
     print("ALL CHECKS PASSED")
@@ -889,6 +891,63 @@ def replies_by_job():
     rr = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "RUN_ROUND.md")).read()
     assert "LinkedIn's own" in rr and "**Full text.**" in rr and "asks for a referral" in rr and "|bounced|other" in rr
     assert "would mark it read" in rr and "Never click a row" in rr  # full text comes from LinkedIn's emails, never by opening a chat
+
+
+def fixes_130():
+    """The usage limit waits; a rejection closes only its own role; a passed interview asks how it went; cleaner pages."""
+    import datetime as dt
+    c = TestClient(main.app)
+    utc = dt.timezone.utc
+    at = dt.datetime(2026, 12, 10, 12, 0, tzinfo=utc)
+    assert A.limit_until("You've hit your weekly limit · resets Dec 11, 7pm (UTC)", at) == dt.datetime(2026, 12, 11, 19, 0, tzinfo=utc)
+    assert A.limit_until("Limit reached · resets 3:30am (Africa/Cairo)", at) == dt.datetime(2026, 12, 11, 1, 30, tzinfo=utc)
+    assert A.limit_until("usage limit", at) == at + dt.timedelta(hours=1)  # no reset time: try again in an hour
+    assert A.limit_until("resets Jan 2, 9am (UTC)", dt.datetime(2026, 12, 30, tzinfo=utc)) == dt.datetime(2027, 1, 2, 9, 0, tzinfo=utc)  # next year
+    assert A.limit_until("resets Jan 2, 9am (UTC)", at) == at + dt.timedelta(hours=1)  # weeks away: not a usage limit time
+    assert re.search(A.HARD, "You've hit your weekly limit · resets Dec 11, 7pm (UTC)")
+    paths = [os.path.join(A.WS, "tracker", n) for n in ("applied_log.jsonl", "replies.jsonl")]
+    old = [open(p_, encoding="utf-8").read() for p_ in paths]
+    saved = A.state()
+    try:
+        # the limit: no automatic run until it lifts, and the pages say so
+        A.save_state(auto=True, paused=False, running=None, agent="claude", wait={"agent": "claude", "until": (A.now() + dt.timedelta(hours=5)).isoformat()})
+        if A.setup_complete() and A.signed_in("claude"):
+            assert A.due() is None
+        h = c.get("/").text
+        assert A.limit_wait() and "usage limit" in h and "Choose another agent" in h
+        A.save_state(agent="gemini")  # another agent isn't held back
+        assert A.limit_wait() == ""
+        A.save_state(agent="claude", wait={"agent": "claude", "until": (A.now() - dt.timedelta(minutes=1)).isoformat()})
+        assert A.limit_wait() == ""
+        A.save_state(wait=None)
+        # two roles at one company: the rejection of one leaves the other's interview, its good news and its prep pack alone
+        write("tracker/applied_log.jsonl", "\n".join(json.dumps(a) for a in (
+            {"date": "2026-12-04", "company": "Payco GmbH", "title": "(Senior) Analytics Engineer", "status": "applied"},
+            {"date": "2026-12-04", "company": "Payco GmbH", "title": "Senior Data Engineer", "status": "applied"})) + "\n")
+        write("tracker/replies.jsonl", "\n".join(json.dumps(r) for r in (
+            {"date": "2026-12-07", "company": "Payco", "role": "Senior Analytics Engineer", "outcome": "interview", "subject": "Let's talk"},
+            {"date": "2026-12-09", "company": "Payco GmbH", "role": "Senior Data Engineer", "outcome": "rejected", "subject": "Update"})) + "\n")
+        soon = (A.now() + dt.timedelta(hours=1)).isoformat()
+        write("tracker/ashford/payco.json", json.dumps({"company": "Payco", "role": "(Senior) Analytics Engineer", "status": "upcoming", "deadline": soon}))
+        pack = lambda: next(p_ for p_ in A.preps() if p_["company"] == "Payco")
+        assert pack()["status"] == "upcoming"
+        assert "Let&#39;s talk" in c.get("/").text
+        # once the date has passed, the pack, Home and Interview study ask how it went
+        gone = (A.now() - dt.timedelta(days=1)).isoformat()
+        write("tracker/ashford/payco.json", json.dumps({"company": "Payco", "role": "(Senior) Analytics Engineer", "status": "upcoming", "deadline": gone}))
+        assert pack()["status"] == "past"
+        assert "How did it go?" in c.get("/prep?slug=payco").text and "How did it go?" in c.get("/").text
+        # Interview study cards carry no status form; the pace shows whole numbers
+        assert "Change the status</summary>" not in c.get("/study").text
+        A.save_state(round_hours=6.0, inbox_minutes="240.0")
+        st = c.get("/settings").text
+        assert 'name="round_hours" min="0.5" max="48" step="0.5" value="6"' in st and 'value="240"' in st
+        os.remove(os.path.join(A.WS, "tracker", "ashford", "payco.json"))
+    finally:
+        for path, text in zip(paths, old):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+        A.save_state(**{k: saved.get(k) for k in ("auto", "paused", "agent", "round_hours", "inbox_minutes", "wait")})
 
 
 def review_fixes():

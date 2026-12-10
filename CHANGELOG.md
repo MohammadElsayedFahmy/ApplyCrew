@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.30 (10 December 2026)
+
+- When your agent reaches its plan's usage limit (for example "You've hit your weekly limit · resets Dec 11, 7pm"), automatic rounds and inbox checks now wait until it lifts, instead of starting and failing every few hours. Home says so, with when they start again and a button to choose another agent meanwhile.
+- A rejection for one role no longer closes another role at the same company: its interview stays in Good news, on Interview study and in its prep pack.
+- An interview whose date has passed asks **How did it go?** on its prep pack, in Good news and on Interview study, instead of still showing as upcoming.
+- Interview study is cleaner: the status form is only on Replies and on each application page now.
+- Schedule and agent shows the pace as whole numbers, and long checklist lines in a prep pack wrap instead of running off the card.
+
 ## 1.29 (8 December 2026)
 
 - Fixed: **Change the status** failed with an error on a reply from an unknown company, such as a LinkedIn recruiter whose company wasn't shown. The change now attaches to that message, so it moves to the right group and its good news closes like any other.

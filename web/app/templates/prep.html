@@ -8,11 +8,12 @@
 {% else %}
 {% set title %}{{ p.company }}{% endset %}{% set lead %}{{ p.role }} · {{ (p.stage ~ ' interview') if p.stage else 'Interview' }} · {{ p.deadline_text or (p.deadline|when) or 'no date yet' }}{% endset %}
 {% call head(title, lead) %}
-  {% if p.status %}<span class="pill s-{{ 'ready' if p.status == 'upcoming' else 'rejected' if p.status == 'rejected' else 'applied' }}">{{ p.status }}</span>{% endif %}
+  {% if p.status %}<span class="pill s-{{ 'ready' if p.status == 'upcoming' else 'rejected' if p.status == 'rejected' else 'recruiter_reply' if p.status == 'past' else 'applied' }}">{{ 'Was ' ~ (p.deadline|when) if p.status == 'past' else p.status }}</span>{% endif %}
   {% if rows|length > 1 %}{% for r in rows if r.slug != p.slug %}<a class="chip" href="/prep?slug={{ r.slug }}">{{ r.company }}</a>{% endfor %}{% endif %}
   {% if instinct_link() %}<a class="btn" target="_blank" rel="noopener noreferrer"
     href="{{ instinct_link('Help me prepare for my ' ~ (p.stage or 'next') ~ ' interview with ' ~ p.company ~ (' for the ' ~ p.role ~ ' role' if p.role else '') ~ '.') }}">Ask Instinct to help me prepare ↗</a>{% endif %}
 {% endcall %}
+{% if p.status == 'past' %}<div class="alert warn">This was {{ p.deadline|when }}. How did it go? <a href="/replies">Change the status on Replies</a> (interview, offer, rejected or other), and every page follows.</div>{% endif %}
 {% if p.invitation %}<div class="alert info">{{ p.invitation }}</div>{% endif %}
 <div class="row" style="align-items:flex-start;--gap:18px">
   <div class="stack" style="flex:2 1 520px;min-width:0;--gap:18px">
@@ -34,7 +35,7 @@
   <aside class="stack" style="flex:1 1 300px;min-width:0">
     {% if p.logistics %}<section class="card stack" style="--gap:12px"><h2>Checklist</h2>
       {% for c in p.logistics or [] %}<label class="row" style="flex-wrap:nowrap;align-items:flex-start;min-height:44px;cursor:pointer">
-        <input type="checkbox" data-tick="{{ p.slug }}:{{ c }}" style="width:20px;height:20px;accent-color:var(--green);flex:none;margin-top:2px"><span>{{ c }}</span></label>{% endfor %}</section>{% endif %}
+        <input type="checkbox" data-tick="{{ p.slug }}:{{ c }}" style="width:20px;height:20px;accent-color:var(--green);flex:none;margin-top:2px"><span style="overflow-wrap:anywhere;min-width:0">{{ c }}</span></label>{% endfor %}</section>{% endif %}
     {% if p.questions_to_ask %}<section class="card stack" style="--gap:8px"><h2>Questions to ask them</h2>
       <ul class="body" style="margin:0;padding-left:20px">{% for qq in p.questions_to_ask %}<li>{{ qq }}</li>{% endfor %}</ul></section>{% endif %}
   </aside>

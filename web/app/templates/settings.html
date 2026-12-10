@@ -67,8 +67,8 @@
   <section class="card stack">
     <h2 id="pace">Pace</h2>
     <div class="grid" style="--min:220px">
-      <label class="field">Application round every (hours)<input type="number" name="round_hours" min="0.5" max="48" step="0.5" value="{{ s.round_hours or 3 }}"></label>
-      <label class="field">Inbox check every (minutes)<input type="number" name="inbox_minutes" min="10" max="1440" step="5" value="{{ s.inbox_minutes or 30 }}"></label>
+      <label class="field">Application round every (hours)<input type="number" name="round_hours" min="0.5" max="48" step="0.5" value="{{ '%g'|format((s.round_hours or 3)|float) }}"></label>
+      <label class="field">Inbox check every (minutes)<input type="number" name="inbox_minutes" min="10" max="1440" step="5" value="{{ '%g'|format((s.inbox_minutes or 30)|float) }}"></label>
     </div>
     <label class="row" style="flex-wrap:nowrap;cursor:pointer;min-height:44px"><input type="checkbox" name="auto" value="1" {% if s.auto %}checked{% endif %} style="width:20px;height:20px">
       <span><strong>Run automatically</strong><br><span class="hint">Rounds keep running while this container runs. No 7-day limit.</span></span></label>
