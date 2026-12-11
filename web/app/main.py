@@ -458,7 +458,15 @@ def replies(request: Request, sel: int = -1):
 
 @app.get("/waiting", response_class=HTMLResponse)
 def waiting(request: Request):
-    return page(request, "waiting", rows=A.waiting())
+    rows = A.waiting()  # finished and skipped rows are cleared from the page; the file keeps them for the crew
+    return page(request, "waiting", rows=[w for w in rows if w["state"] in ("WAITING", "QUEUED")],
+                cleared=sum(1 for w in rows if w["state"] in ("DONE", "SKIPPED")))
+
+
+@app.post("/waiting/resolve")
+def waiting_resolve(date: str = Form(...), job: str = Form(...), state: str = Form(...)):
+    A.resolve_waiting(date, job, state)
+    return back("/waiting")
 
 
 @app.get("/prep", response_class=HTMLResponse)
