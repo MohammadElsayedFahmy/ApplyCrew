@@ -1,6 +1,7 @@
 """Word exports: the interview study plan for one job, and the career learning plan."""
 import datetime as dt
 import io
+import os
 import re
 
 from docx import Document
@@ -38,6 +39,9 @@ def _doc(title):
         s.paragraph_format.space_before = Pt(14 if name == "Heading 1" else 10)
         s.paragraph_format.space_after = Pt(4)
         s.paragraph_format.keep_with_next = True
+    for el in d.settings.element.iter(qn("w:compatSetting")):
+        if el.get(qn("w:name")) == "compatibilityMode":
+            el.set(qn("w:val"), "15")
     d.core_properties.title = title
     d.core_properties.author = "ApplyCrew"
     _footer(d, title)
@@ -204,6 +208,7 @@ def _table(d, headers, rows, widths):
     t = d.add_table(rows=1, cols=len(headers))
     t.style = "Table Grid"
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    t.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:tblHeader"))  # header repeats on each page
     for i, h in enumerate(headers):
         c = t.rows[0].cells[i]
         _shade(c._tc, "1E3A8A")
@@ -405,7 +410,7 @@ def questions_docx(q, j, owner="", ticks=None):
                  "These are likely-style practice questions written from the job description, not the company's real ones. "
                  "Sources the AI cited are listed at the end: check what matters."])
 
-    # page 2: every question on one page, to tick off; it's the contents too
+    # page 2: every question, to tick off; it's the contents too
     d.add_page_break()
     d.add_heading("Practice tracker", level=1)
     rows, heads = [], []
@@ -459,9 +464,12 @@ def questions_docx(q, j, owner="", ticks=None):
                 p = d.add_paragraph()
                 r = p.add_run(x.get("check_label", ""))
                 r.bold, r.font.size, r.font.color.rgb = True, Pt(8.5), MUTED
-                for a in found:
-                    where = a.get("found_in") if a.get("status") != "not_found" else "not found in your files"
-                    r = p.add_run(f"  “{a.get('quote', '')}” ({where})")
+                for i, a in enumerate(found):
+                    where = (os.path.splitext(os.path.basename(a.get("found_in") or ""))[0]
+                             if a.get("status") != "not_found" else "not found in your files")
+                    last = i + 1 == len(found) or where != (os.path.splitext(os.path.basename(found[i + 1].get("found_in") or ""))[0]
+                                                            if found[i + 1].get("status") != "not_found" else "not found in your files")
+                    r = p.add_run(f"  “{a.get('quote', '')}”" + (f" ({where})" if last and where else ""))
                     r.italic, r.font.size, r.font.color.rgb = True, Pt(8.5), MUTED
             if x.get("references"):
                 p = d.add_paragraph()
@@ -517,7 +525,8 @@ def prep_docx(p, ticks=None, owner=""):
     st["Heading 2"].font.size, st["Heading 2"].font.color.rgb = Pt(12), H3_BLUE
     _running_header(d, f"{p['company']} · {p['role']} · Interview prep")
     when = p.get("deadline_text") or p.get("deadline") or "no date yet"
-    _cover(d, " · ".join(x for x in ((p.get("stage") or "") + (" interview" if p.get("stage") else "Interview"), when) if x),
+    stage = (p.get("stage") or "").strip()
+    _cover(d, " · ".join(x for x in ((stage[:1].upper() + stage[1:] + " interview") if stage else "Interview", when) if x),
            p["company"], p["role"] or "Interview prep", owner)
     if p.get("invitation"):
         _box(d, p["invitation"], fill="EEF2F7", bold_lead="The invitation:")
