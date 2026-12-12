@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.34 (12 December 2026)
+
+- **Word copies** of Interview study and Interview prep open normally in Word, not in Compatibility Mode.
+- The practice tracker's header row repeats on every page.
+- Under **Your angle**, the quotes from your files name the file once, by its plain name, instead of its full path after every quote.
+- The prep cover line starts with a capital: "Screening interview".
+
 ## 1.33 (12 December 2026)
 
 - **Replies** clears itself: a rejection leaves the list on its own, and a **Done** button clears any other job once you've dealt with it. It also leaves Good news on Home. A new email about the job brings it back, and a link to it still opens it. Bounced emails are under **Didn't arrive**.

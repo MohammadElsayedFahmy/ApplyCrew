@@ -123,7 +123,7 @@ def demo():
     assert r.status_code == 200 and 'filename="Interview-prep-Northwind-SAE.docx"' in r.headers["content-disposition"]
     doc = _Doc(io.BytesIO(r.content))
     text = "\n".join(p.text for p in doc.paragraphs) + "\n".join(c_.text for tb in doc.tables for row in tb.rows for c_ in row.cells)
-    for s_ in ("Northwind", "technical interview", "Progress: 2 of 4 steps and questions done.", "Cheat sheet: read 10 minutes before",
+    for s_ in ("Northwind", "Technical interview", "Progress: 2 of 4 steps and questions done.", "Cheat sheet: read 10 minutes before",
                "☑  Test the camera", "☐  Have the CV open", "☑  Why us?", "☐  Tell me", "Why they ask: Opener", "FILL IN: story",
                "Questions to ask them", "Background", "Founded 2019", "Gap: Dataform"):
         assert s_ in text, s_
@@ -345,6 +345,8 @@ print("wrote", out)
     import zipfile
     zx = zipfile.ZipFile(io.BytesIO(r.content)).read  # a running header; no field that makes Word ask to update on every opening
     assert b"TOC" not in zx("word/document.xml") and b"Interview study" in zx("word/header1.xml") and b"updateFields" not in zx("word/settings.xml")
+    assert b'w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"' in zx("word/settings.xml")  # not "Compatibility Mode"
+    assert b"<w:tblHeader/>" in zx("word/document.xml")  # the tracker's header row repeats on each page
     doc = _Doc(io.BytesIO(r.content))
     text = "\n".join(p.text for p in doc.paragraphs) + "\n".join(c_.text for tb in doc.tables for row in tb.rows for c_ in row.cells)
     for s in ("Interview study: technical questions with model answers", "Data & Intelligence", "Progress: 1 of 3 questions practised.",
@@ -360,6 +362,7 @@ print("wrote", out)
     assert [c_.text for c_ in tracker.rows[0].cells] == ["Done", "Question", "Priority"]
     assert [c_.text for c_ in tracker.rows[2].cells][:2] == ["☑", "A1. Fact table design"]
     assert "**" not in text and any(r.bold and r.text == "grain" for p in doc.paragraphs for r in p.runs)
+    assert "“Built a five-stage, 12+ check SQL pipeline that reports daily sales” (cv)" in text and "cv_text/" not in text  # file named once, plainly
     assert c.get("/study/unknown/export.docx", follow_redirects=False).status_code == 303
     c.post(f"/study/{k}/generate")  # a new assessment: the old ticks belonged to the old questions
     assert wait("questions:" + k)["status"] == "done" and TK.ticks("questions", k) == {}
