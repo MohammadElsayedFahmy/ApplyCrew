@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.32 (11 December 2026)
+
+- **Waiting on you** has a **Done** and a **Skip** button on each job. Skip a job you don't want, and the crew won't try it again. Done or skipped, the job leaves the list, so the page only shows what still needs you.
+
 ## 1.31 (10 December 2026)
 
 - While your agent waits for its plan's usage limit, another agent that is signed in and has passed its test (on Schedule and agent) runs the automatic rounds and inbox checks in its place, then hands back when the limit lifts. Home shows who is standing in. With no tested second agent, rounds wait as in 1.30.

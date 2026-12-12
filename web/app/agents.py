@@ -782,6 +782,31 @@ def waiting():
     return sorted(out, key=lambda r: r["state"] != "WAITING")  # what needs the owner comes first
 
 
+def resolve_waiting(date, job, state):
+    """The owner finished or skipped a waiting row: prefix its blocker with DONE:/SKIPPED:, which the crew already
+    reads (RUN_ROUND.md), so a skipped job is never retried. Returns False if the row isn't waiting any more."""
+    if state not in ("DONE", "SKIPPED"):
+        return False
+    path = os.path.join(WS, "tracker", "needs_me.md")
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            lines = f.readlines()
+    except OSError:
+        return False
+    for i, line in enumerate(lines):
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if (len(cells) >= 4 and cells[0] == date and cells[1] == job
+                and not re.match(r"(DONE|QUEUED|SKIPPED)", cells[3], re.I)):
+            cells[3] = f"{state} by you: {cells[3]}"
+            lines[i] = "| " + " | ".join(cells) + " |\n"
+            tmp = path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.writelines(lines)
+            os.replace(tmp, path)  # ponytail: a row the crew appends in this instant can be lost; a lock if that bites
+            return True
+    return False
+
+
 def match_replies(apps, reps):
     """Gives each application its own replies (newest first). Two roles at one company don't share a status, and a reply
     dated before an application answers an earlier one."""

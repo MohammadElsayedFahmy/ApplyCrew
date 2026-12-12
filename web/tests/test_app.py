@@ -92,6 +92,16 @@ def demo():
     assert "&lt;script&gt;" in md("| a |\n|---|\n| **<script>x</script>** |") and "<script>" not in md("**<script>x</script>**")
     assert "Please book a slot" in c.get("/replies").text and "<script>x</script>" not in c.get("/replies").text
     assert "Needs an account" in c.get("/waiting").text
+    write("tracker/needs_me.md", "| Date | Job | URL | Blocker |\n|---|---|---|---|\n| 2026-11-28 | Dunes Pay | https://example.com/d | Needs an account |\n"
+          "| 2026-11-29 | Oasis | https://example.com/o | Asks for date of birth |\n")
+    c.post("/waiting/resolve", data={"date": "2026-11-29", "job": "Oasis", "state": "SKIPPED"})
+    c.post("/waiting/resolve", data={"date": "2026-11-28", "job": "Dunes Pay", "state": "BOGUS"})  # only DONE/SKIPPED
+    w = c.get("/waiting").text
+    assert "Needs an account" in w and "date of birth" not in w and "1 done or skipped job is cleared" in w
+    assert [r["state"] for r in A.waiting()] == ["WAITING", "SKIPPED"]  # the crew still sees it, so it isn't retried
+    c.post("/waiting/resolve", data={"date": "2026-11-28", "job": "Dunes Pay", "state": "DONE"})
+    assert "Nothing is waiting on you" in c.get("/waiting").text
+    write("tracker/needs_me.md", "| Date | Job | URL | Blocker |\n|---|---|---|---|\n| 2026-11-28 | Dunes Pay | https://example.com/d | Needs an account |\n")
     assert "FILL IN" in c.get("/prep").text
     assert A.read_report("../config/preferences.md") == "" and A.read_report("/etc/passwd") == ""
 
