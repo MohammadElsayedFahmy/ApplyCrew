@@ -164,3 +164,10 @@ color:var(--ink);background:linear-gradient(120deg,var(--blue-soft),var(--green-
 .update code{font-size:13px;padding:1px 6px;border-radius:6px;background:rgba(255,255,255,.8);border:1px solid var(--line)}
 .update-icon{width:42px;height:42px;flex:none;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--blue);color:#fff}
 .btn.ghost{background:transparent;border-color:transparent;color:var(--body)}.btn.ghost:hover{background:rgba(255,255,255,.6)}
+/* progress you tick off: a bar, and a check box beside an item (outside its <summary>, so ticking doesn't open it) */
+.meter{height:8px;border-radius:999px;background:var(--soft);overflow:hidden}.meter>div{height:100%;background:var(--green);transition:width .2s}
+.tickrow{display:flex;align-items:flex-start;gap:12px}.tickrow>details,.tickrow>.grow{flex:1;min-width:0}
+.tick{width:22px;height:22px;flex:none;margin-top:15px;accent-color:var(--green);cursor:pointer}
+.tickrow.done summary{color:var(--muted)}.tickrow.done summary strong,.tickrow.done .tickname{text-decoration:line-through;text-decoration-color:var(--muted)}
+.check{display:flex;align-items:flex-start;gap:12px;min-height:44px;cursor:pointer}.check .tick{margin-top:1px}
+.check:has(.tick:checked) span{color:var(--muted);text-decoration:line-through}

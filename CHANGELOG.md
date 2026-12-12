@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.33 (12 December 2026)
+
+- **Replies** clears itself: a rejection leaves the list on its own, and a **Done** button clears any other job once you've dealt with it. It also leaves Good news on Home. A new email about the job brings it back, and a link to it still opens it. Bounced emails are under **Didn't arrive**.
+- **Interview prep** is simpler: the cheat sheet, likely questions and checklist come first; the company and your fit fold away under Background. Tick each checklist step and each question you've practised, with a progress bar. Ticks are saved in the app, not just in one browser, and your old checklist ticks carry over.
+- **Download as Word** on Interview prep: the pack in the order you use it, with ☑/☐ boxes that show your ticks.
+- **Interview study** questions are simpler: one progress bar, the colour key folded under How to read this, and a tick beside each question. A new filter shows the ones you haven't practised yet. Writing a new assessment starts the ticks again.
+- Its **Word copy** is reorganised: a cover page with how to use it, a one-page practice tracker with a box per question, and each question laid out the same way (question, model answer, Learn it, Your angle). Word no longer asks to update fields every time it opens.
+
 ## 1.32 (11 December 2026)
 
 - **Waiting on you** has a **Done** and a **Skip** button on each job. Skip a job you don't want, and the crew won't try it again. Done or skipped, the job leaves the list, so the page only shows what still needs you.

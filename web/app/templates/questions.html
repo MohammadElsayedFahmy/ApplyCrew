@@ -1,7 +1,7 @@
 {% extends "shell.html" %}
 {% block title %}Assessment: {{ j.company }} · ApplyCrew{% endblock %}
 {% block content %}
-{% from "_ui.html" import head %}
+{% from "_ui.html" import head, meter, tick_script %}
 <style>
   .tag{display:block;padding:6px 10px;border-radius:6px;font-size:12.5px;line-height:1.45}
   .tag b{letter-spacing:.02em}
@@ -24,35 +24,36 @@
 {% if q and q.sections %}
 {% if q.summary %}<div class="alert info">{{ q.summary }}</div>{% endif %}
 {% set c = q.counts or {} %}
-<div class="row" style="--gap:8px">
-  <span class="pill">{{ q.total }} questions</span><span class="pill s-ready">{{ q.core }} core</span>
-  <span class="pill">{{ q.total - q.core }} nice to have</span><span class="pill">{{ q.sources|length }} sources cited</span>
-  <span class="pill s-applied">{{ c.verified or 0 }} quotes found in your files</span>
-  {% if c.partial %}<span class="pill s-needs_you">{{ c.partial }} partly matched</span>{% endif %}
-  {% if c.not_found %}<span class="pill s-skipped">{{ c.not_found }} not found</span>{% endif %}
-  {% if c.verified_more %}<span class="pill s-applied">{{ c.verified_more }} verified, add one example</span>{% endif %}
-  {% if c.needs_you %}<span class="pill s-needs_you">{{ c.needs_you }} need your story</span>{% endif %}
-</div>
-<div class="stack" style="--gap:6px">
-  <span class="tag t-core"><b>CORE</b> · Maps to a required skill or a named responsibility. Must answer well.</span>
-  <span class="tag t-nice"><b>NICE-TO-HAVE</b> · Maps to a desirable skill or an "advantage" line. Concept level is enough.</span>
-  <span class="tag t-mixed"><b>CORE + NICE-TO-HAVE</b> · Mixes both; required parts first.</span>
-  <p class="hint">"Verified" names the documentation the AI cited; the app can't open it, so check what matters. Quotes under "Your angle" are checked word for word against your CV and profile; the claim itself is yours to confirm. These are likely-style practice questions written from the job description, not the company's real ones.</p>
-</div>
+{% set ids = [] %}{% for sec in q.sections %}{% for x in sec.questions %}{% set _ = ids.append(x.id) %}{% endfor %}{% endfor %}
+{% set needs = (c.needs_you or 0) + (c.not_found or 0) + (c.partial or 0) + (c.verified_more or 0) %}
+<section class="card stack" style="--gap:10px">
+  {{ meter(ids|select('in', ticks)|list|length, ids|length, 'practised') }}
+  <p class="small muted" style="margin:0">{{ q.core }} core · {{ q.total - q.core }} nice to have{% if needs %} · {{ needs }} need a story from you{% endif %}. Start with the core ones, then tick each question once you can answer it without looking.</p>
+</section>
+<details class="q card" style="padding:0"><summary>How to read this</summary>
+  <div class="ans stack" style="--gap:8px">
+    <span class="tag t-core"><b>CORE</b> · Maps to a required skill or a named responsibility. Must answer well.</span>
+    <span class="tag t-nice"><b>NICE TO HAVE</b> · Maps to a desirable skill or an "advantage" line. Concept level is enough.</span>
+    <span class="tag t-mixed"><b>CORE + NICE TO HAVE</b> · Mixes both; required parts first.</span>
+    <p class="small body" style="margin:0">Each question has a model answer, a short lesson (Learn it) and Your angle: how to tie it to your own work. Quotes under Your angle are checked word for word against your CV and profile: {{ c.verified or 0 }} found{% if c.partial %}, {{ c.partial }} partly matched{% endif %}{% if c.not_found %}, {{ c.not_found }} not found{% endif %}. The claim itself is yours to confirm.</p>
+    <p class="small muted" style="margin:0">"Verified" names the documentation the AI cited ({{ q.sources|length }} sources); the app can't open it, so check what matters. These are likely-style practice questions written from the job description, not the company's real ones.</p>
+  </div>
+</details>
 
-<details class="q card toc" style="padding:0" open><summary>Contents</summary>
+<details class="q card toc" style="padding:0"><summary>Contents · {{ q.sections|length }} sections</summary>
   <div class="ans grid" style="--min:260px;--gap:10px">
-    {% for s in q.sections %}<div class="stack" style="--gap:2px"><a href="#sec-{{ s.letter }}"><strong>{{ s.letter }}. {{ s.title }}</strong></a>
-      <span class="small muted">{{ s.questions|length }} question{{ '' if s.questions|length == 1 else 's' }} · {{ s.questions|selectattr('priority','ne','nice')|list|length }} core</span></div>{% endfor %}
+    {% for sec in q.sections %}{% set sids = sec.questions|map(attribute='id')|list %}<div class="stack" style="--gap:2px"><a href="#sec-{{ sec.letter }}"><strong>{{ sec.letter }}. {{ sec.title }}</strong></a>
+      <span class="small muted" data-sec="{{ sec.letter }}">{{ sids|select('in', ticks)|list|length }} of {{ sids|length }} practised</span></div>{% endfor %}
     {% if q.case_study %}<a href="#case"><strong>Case study</strong></a>{% endif %}
     {% if q.sources %}<a href="#sources"><strong>Sources</strong></a>{% endif %}
   </div>
 </details>
 
 <nav class="row" aria-label="Filter questions" style="--gap:6px" id="filters">
-  <button class="chip on" type="button" data-f="">All · {{ q.total }}</button>
+  <button class="chip on" type="button" data-f="" aria-pressed="true">All · {{ q.total }}</button>
   <button class="chip" type="button" data-f="core">Core only · {{ q.core }}</button>
-  <button class="chip" type="button" data-f="needs">Needs your story · {{ (c.needs_you or 0) + (c.not_found or 0) + (c.partial or 0) + (c.verified_more or 0) }}</button>
+  <button class="chip" type="button" data-f="todo">Not practised yet</button>
+  <button class="chip" type="button" data-f="needs">Needs your story · {{ needs }}</button>
   <button class="chip" type="button" id="hideAns" aria-pressed="false" style="margin-left:auto">Hide answers (quiz me)</button>
 </nav>
 
@@ -60,11 +61,12 @@
 <section class="stack" style="--gap:10px" id="sec-{{ s.letter }}">
   <h2>{{ s.letter }}. {{ s.title }}</h2>
   {% for x in s.questions %}
-  <details class="q card" style="padding:0" data-core="{{ 'y' if x.priority != 'nice' }}" data-needs="{{ 'y' if x.check != 'verified' }}">
-    <summary><span><strong>{{ x.id }}.</strong> {{ x.title or x.q }}
-      <span class="pill {{ 's-ready' if x.priority != 'nice' else '' }}" style="margin-left:6px">{{ {'core':'Core','nice':'Nice to have','mixed':'Core + nice'}[x.priority] }}</span></span></summary>
+  <div class="tickrow" data-core="{{ 'y' if x.priority != 'nice' }}" data-needs="{{ 'y' if x.check != 'verified' }}" data-sec="{{ s.letter }}">
+  <input type="checkbox" class="tick" data-key="{{ x.id }}" aria-label="Practised: {{ x.id }}. {{ x.title or x.q }}" {% if ticks.get(x.id) %}checked{% endif %}>
+  <details class="q card" style="padding:0">
+    <summary><span><strong>{{ x.id }}. {{ x.title or x.q }}</strong>{% if x.priority != 'core' %}
+      <span class="pill" style="margin-left:6px">{{ {'nice':'Nice to have','mixed':'Core + nice'}[x.priority] }}</span>{% endif %}</span></summary>
     <div class="ans stack qa" style="--gap:10px">
-      <span class="tag t-{{ x.priority }}"><b>{{ x.tag }}</b>{% if x.jd %} · JD: {{ x.jd }}{% if not x.requirement_found %} <i>(not word for word in the job description)</i>{% endif %}{% endif %} · Verified: {{ x.verified_by }}</span>
       <div class="stack" style="--gap:6px">{% for kind, part in x.q|blocks %}{% if kind == 'code' %}<pre class="code">{{ part }}</pre>{% else %}<div class="md">{% if loop.first %}<span class="lead">Q:</span>{% endif %}{{ part|md }}</div>{% endif %}{% endfor %}</div>
       {% if x.tests %}<p class="small muted"><span class="lead">Tests:</span>{{ x.tests|replace('**', '') }}</p>{% endif %}
       <div class="answer stack" style="--gap:10px">
@@ -78,9 +80,11 @@
           <span><span class="pill {{ {'verified':'s-applied','verified_more':'s-applied','partial':'s-needs_you','not_found':'s-skipped','needs_you':'s-needs_you'}[x.check] }}">{{ x.check_label }}</span>
           {% for a in x.angle_sources %}<span class="small muted"> “{{ a.quote }}” · {{ a.found_in or a.file }} ({{ {'verified':'found','partial':'partly found','not_found':'not found'}[a.status] }})</span>{% endfor %}</span></div>
       </div>
+      <span class="small muted">{{ x.tag }}{% if x.jd %} · From the job description: {{ x.jd }}{% if not x.requirement_found %} (not word for word){% endif %}{% endif %}{% if x.verified_by %} · Verified: {{ x.verified_by }}{% endif %}</span>
       {% if x.references %}<span class="small"><strong>Docs:</strong> {% for r in x.references %}{% if r.url %}<a href="{{ r.url }}" target="_blank" rel="noopener noreferrer">{{ r.title }} ↗</a>{% else %}{{ r.title }}{% endif %}{{ ' · ' if not loop.last }}{% endfor %}</span>{% endif %}
     </div>
   </details>
+  </div>
   {% endfor %}
 </section>
 {% endfor %}
@@ -100,10 +104,18 @@
     {% for r in g.list %}<span class="small">{% if r.url %}<a href="{{ r.url }}" target="_blank" rel="noopener noreferrer">{{ r.title }} ↗</a>{% else %}{{ r.title }}{% endif %}</span>{% endfor %}{% endfor %}
 </section>{% endif %}
 <p class="hint">Lines marked FILL IN need a real story from you. Made {{ q.generated|when }}.</p>
+{{ tick_script('/progress/questions/' ~ j.slug) }}
 <script>
   const chips = document.querySelectorAll('#filters [data-f]');
-  chips.forEach((b) => b.onclick = () => { chips.forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
-    document.querySelectorAll('section details.q').forEach((d) => d.hidden = b.dataset.f && d.dataset[b.dataset.f] !== 'y'); });
+  let f = '';
+  const filter = () => document.querySelectorAll('section .tickrow').forEach((r) =>
+    r.hidden = f === 'todo' ? r.querySelector('.tick').checked : !!f && r.dataset[f] !== 'y');
+  chips.forEach((b) => b.onclick = () => { f = b.dataset.f; chips.forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); filter(); });
+  document.addEventListener('ticked', () => {
+    filter();
+    document.querySelectorAll('.toc [data-sec]').forEach((el) => { const rows = document.querySelectorAll(`section .tickrow[data-sec="${el.dataset.sec}"]`);
+      el.textContent = [...rows].filter((r) => r.querySelector('.tick').checked).length + ' of ' + rows.length + ' practised'; });
+  });
   const hide = document.getElementById('hideAns');
   hide.onclick = () => { const on = hide.getAttribute('aria-pressed') !== 'true'; hide.setAttribute('aria-pressed', on); hide.classList.toggle('on', on);
     hide.textContent = on ? 'Show answers' : 'Hide answers (quiz me)';

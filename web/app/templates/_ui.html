@@ -26,3 +26,30 @@
   </form>
 </details>
 {%- endmacro %}
+
+{# Progress you tick off: a count and a bar. Pair with tick_script(), which saves each tick and keeps them up to date. #}
+{% macro meter(done, total, what='done') -%}
+<div class="stack" style="--gap:6px"><span class="small" style="font-weight:600" id="tickCount" data-what="{{ what }}">{{ done }} of {{ total }} {{ what }}</span>
+  <div class="meter" role="progressbar" aria-labelledby="tickCount" aria-valuemin="0" aria-valuemax="{{ total }}" aria-valuenow="{{ done }}"><div id="tickBar" style="width:{{ (done / (total or 1) * 100)|round }}%"></div></div></div>
+{%- endmacro %}
+
+{% macro tick_script(url) -%}
+<script>
+(() => {
+  const boxes = [...document.querySelectorAll('input.tick[data-key]')], count = document.getElementById('tickCount'), bar = document.getElementById('tickBar');
+  const show = () => {
+    const d = boxes.filter((b) => b.checked).length;
+    if (count) count.textContent = d + ' of ' + boxes.length + ' ' + count.dataset.what;
+    if (bar) { bar.style.width = Math.round(d / (boxes.length || 1) * 100) + '%'; bar.parentNode.setAttribute('aria-valuenow', d); }
+    boxes.forEach((b) => b.closest('.tickrow')?.classList.toggle('done', b.checked));
+    document.dispatchEvent(new Event('ticked'));
+  };
+  boxes.forEach((b) => b.addEventListener('change', async () => {
+    show();
+    const r = await fetch('{{ url }}', { method: 'POST', body: new URLSearchParams({ key: b.dataset.key, done: b.checked ? '1' : '' }) }).catch(() => null);
+    if (!r || !r.ok) { b.checked = !b.checked; show(); alert('That tick was not saved. Check that the app is running, then try again.'); }
+  }));
+  show();
+})();
+</script>
+{%- endmacro %}

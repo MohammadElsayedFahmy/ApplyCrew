@@ -2,7 +2,7 @@
 {% block title %}Replies · ApplyCrew{% endblock %}
 {% block content %}
 {% from "_ui.html" import head, mark %}
-{% set title %}Replies{% endset %}{% set lead %}Employer emails and recruiter messages, one row per job, in their own words. What needs you comes first.{% endset %}
+{% set title %}Replies{% endset %}{% set lead %}Employer emails and recruiter messages, one row per job, in their own words. What needs you comes first. Rejections clear themselves; press Done on anything else you've dealt with.{% endset %}
 {{ head(title, lead) }}
 {% macro row(j) %}{% set r = j.replies[0] %}
     <a class="listbtn" href="/replies?sel={{ r.i }}#detail" {% if cur is sameas j %}aria-current="true"{% endif %}>
@@ -16,19 +16,22 @@
     {% if not total %}<p class="muted" style="padding:20px">No replies yet. The crew checks your inbox on the schedule you set.</p>{% else %}
     <h2 class="small" style="padding:14px 18px 6px">Needs you · {{ groups.needs|length }}</h2>
     {% for j in groups.needs %}{{ row(j) }}{% else %}<p class="small muted" style="padding:0 18px 14px">Nothing needs you right now.</p>{% endfor %}
-    {% if groups.decisions %}<h2 class="small" style="padding:14px 18px 6px">Decisions · {{ groups.decisions|length }}</h2>
+    {% if groups.decisions %}<h2 class="small" style="padding:14px 18px 6px">Didn't arrive · {{ groups.decisions|length }}</h2>
     {% for j in groups.decisions %}{{ row(j) }}{% endfor %}{% endif %}
     {% if groups.received %}<details {% if cur in groups.received %}open{% endif %}>
       <summary class="small" style="padding:14px 18px;cursor:pointer;font-weight:700">Confirmations · {{ groups.received|length }} <span class="muted" style="font-weight:400">(automatic "we got your application" emails)</span></summary>
       {% for j in groups.received %}{{ row(j) }}{% endfor %}
-    </details>{% endif %}{% endif %}
+    </details>{% endif %}
+    {% if cleared %}<p class="small muted" style="padding:14px 18px">{{ cleared }} {{ 'job is' if cleared == 1 else 'jobs are' }} cleared: rejections and ones you marked done. A new email brings a job back.</p>{% endif %}{% endif %}
   </section>
   {% if cur %}
   <section class="card stack" id="detail" style="flex:2 1 460px;min-width:0">
     <div class="row between" style="align-items:flex-start">
       <div class="stack" style="--gap:4px"><h2 class="display" style="font-size:22px">{{ cur.company or 'Unknown company' }}</h2>
         {% if cur.role %}<span class="small muted">{{ cur.role }}</span>{% endif %}</div>
-      <span class="pill s-{{ cur.outcome }}" style="font-size:13px">{{ (cur.outcome or '')|replace('_',' ') }}</span>
+      <div class="row" style="--gap:10px"><span class="pill s-{{ cur.outcome }}" style="font-size:13px">{{ (cur.outcome or '')|replace('_',' ') }}</span>
+        {% if not cur.cleared %}<form method="post" action="/replies/clear"><input type="hidden" name="sel" value="{{ cur.replies[0].i }}"><button class="btn">Done</button></form>
+        {% else %}<span class="small muted">Cleared from the list</span>{% endif %}</div>
     </div>
     {% if cur.outcome == 'rejected' %}<div class="alert" style="background:#F8FAFC"><span><strong>Reason, in their words:</strong> {{ cur.replies|selectattr('outcome', 'equalto', 'rejected')|map(attribute='reason')|first or 'No reason given' }}</span></div>
     {% elif cur.outcome in ('interview','assessment','offer') %}<div class="alert info">A real next step. The crew emailed you an alert and, if Ashford is on, wrote a prep pack under Interview prep.</div>

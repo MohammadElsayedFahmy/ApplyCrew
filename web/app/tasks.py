@@ -2,6 +2,7 @@
 a CV review and a CV tailored to one job. Each task writes one JSON file into the workspace; the panel reads it."""
 import datetime as dt
 import functools
+import hashlib
 import json
 import os
 import re
@@ -274,6 +275,8 @@ def start(name, out_rel, prompt, then=None, timeout=1800):
             if ok:
                 # answers and ticks belong to the old questions and tasks, not the new ones
                 stale = {"coach": "coach_answers.json", "plan": "plan_progress.json"}.get(name)
+                if name.startswith("questions:"):  # a new assessment has new questions under the same ids
+                    stale = os.path.relpath(_ticks_rel("questions", name.split(":", 1)[1]), "study")
                 if stale and os.path.isfile(os.path.join(A.WS, "study", stale)):
                     os.remove(os.path.join(A.WS, "study", stale))
                 notes.append(second_opinion(name, out_rel, prompt, writer, timeout))
@@ -560,15 +563,42 @@ def plan_progress():
 
 
 def set_plan_progress(key, done):
-    path = os.path.join(A.WS, "study", "plan_progress.json")
+    return _set_tick("study/plan_progress.json", key, done)
+
+
+def _set_tick(rel, key, done):
+    path = os.path.join(A.WS, rel)
     with A._state_lock:  # quick clicks arrive together
-        p = plan_progress()
-        p[key] = bool(done)
+        p = _obj(_read(rel)) or {}
+        if done:
+            p[key] = True
+        else:
+            p.pop(key, None)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path + ".tmp", "w", encoding="utf-8") as f:
             json.dump(p, f)
         os.replace(path + ".tmp", path)
     return p
+
+
+def _ticks_rel(kind, slug):
+    """Ticks for one job's question page or prep pack. Only a plain slug: never a path from a form."""
+    if kind not in ("questions", "prep") or not re.fullmatch(r"[\w-]{1,160}", slug or ""):
+        raise ValueError(slug)
+    return f"study/progress/{kind}-{slug}.json"
+
+
+def ticks(kind, slug):
+    return _obj(_read(_ticks_rel(kind, slug))) or {}
+
+
+def set_tick(kind, slug, key, done):
+    return _set_tick(_ticks_rel(kind, slug), key[:80], done)
+
+
+def tick_key(text):
+    """A prep pack's checklist and questions are rewritten by Ashford: a tick follows the item's words, not its place."""
+    return hashlib.sha1(" ".join(str(text).lower().split()).encode()).hexdigest()[:12]
 
 
 def setup_progress():

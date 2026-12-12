@@ -711,7 +711,53 @@ def replies():
     for a in match_replies(applications(), rows):  # two roles at one company: one's rejection doesn't close the other's news
         for r in a["replies"]:
             r["closed"] = a["state"] in ("rejected", "bounced")
+    for j in reply_jobs(rows) if cleared_replies() else []:  # a job marked done leaves Good news too
+        if j["done"]:
+            for r in j["replies"]:
+                r["closed"] = True
     return rows
+
+
+def reply_jobs(rows):
+    """One row per job: replies to the same application are grouped, newest first, and the job shows its latest real status."""
+    jobs = []
+    for a in match_replies(applications(), rows):
+        if a["replies"]:
+            jobs.append({"app": a["i"], "company": a["company"], "role": a["title"], "outcome": a["state"], "replies": a["replies"]})
+    linked = {r["i"] for j in jobs for r in j["replies"]}
+    loose = {}  # replies with no application (recruiters, pasted jobs): one row per company
+    for r in rows:
+        if r["i"] not in linked:
+            loose.setdefault(reply_key(r) or r["i"], []).append(r)
+    jobs += [{"company": rs[0]["company"], "role": rs[0]["role"], "replies": rs,
+              "outcome": next((r["outcome"] for r in rs if r["outcome"] != "received"), "received")} for rs in loose.values()]
+    jobs.sort(key=lambda j: j["replies"][0]["at"] or j["replies"][0]["date"], reverse=True)
+    done = cleared_replies()
+    for j in jobs:  # the owner pressed Done on Replies, up to this newest email
+        j["done"] = reply_sig(j["replies"][0]) in done
+    return jobs
+
+
+CLEARED = os.path.join("tracker", "replies_cleared.txt")
+
+
+def reply_sig(r):
+    """Names one email for good, unlike its index: a job is cleared up to its newest email, so a later one brings it back."""
+    return "|".join((r["at"] or r["date"], r["company"], r["thread"], r["subject"]))
+
+
+def cleared_replies():
+    try:
+        with open(os.path.join(WS, CLEARED), encoding="utf-8", errors="replace") as f:
+            return {line.rstrip("\n") for line in f if line.strip()}
+    except OSError:
+        return set()
+
+
+def clear_reply(r):
+    os.makedirs(os.path.join(WS, "tracker"), exist_ok=True)
+    with open(os.path.join(WS, CLEARED), "a", encoding="utf-8") as f:
+        f.write(reply_sig(r).replace("\n", " ") + "\n")
 
 
 def role_state(company, role, apps, said):
