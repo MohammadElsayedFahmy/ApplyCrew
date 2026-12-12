@@ -103,6 +103,34 @@ def demo():
     assert "Nothing is waiting on you" in c.get("/waiting").text
     write("tracker/needs_me.md", "| Date | Job | URL | Blocker |\n|---|---|---|---|\n| 2026-11-28 | Dunes Pay | https://example.com/d | Needs an account |\n")
     assert "FILL IN" in c.get("/prep").text
+    write("tracker/ashford/northwind.json", json.dumps({"company": "Northwind", "role": "SAE", "stage": "technical", "status": "upcoming",
+                                                        "cheat_sheet": ["Pitch"], "brief": ["Founded 2019"], "fit": [{"req": "dbt", "me": "Gap: Dataform"}],
+                                                        "likely_questions": [{"q": "Tell me", "why": "Opener", "answer": "FILL IN: story"},
+                                                                             {"q": "Why us?", "answer": "Payments"}],
+                                                        "logistics": ["Test the camera", "Have the CV open"], "questions_to_ask": ["Team size?"]}))
+    pp = c.get("/prep").text
+    assert "0 of 4 done" in pp and "Download as Word" in pp and "Background: the company and how you fit" in pp
+    assert pp.index("Likely questions") < pp.index("Background:") and pp.count('class="tick"') == 4
+    from app import tasks as TK
+    key = "c:" + TK.tick_key("Test the  CAMERA")  # a tick follows the words, not the spacing or case
+    assert c.post("/progress/prep/northwind", data={"key": key, "done": "1"}).json() == {"ok": True}
+    c.post("/progress/prep/northwind", data={"key": "q:" + TK.tick_key("Why us?"), "done": "1"})
+    assert c.post("/progress/prep/somebody-else", data={"key": key, "done": "1"}).status_code == 404
+    pp = c.get("/prep").text
+    assert "2 of 4 done" in pp and f'data-key="{key}" checked' in pp
+    from docx import Document as _Doc
+    r = c.get("/prep/northwind/export.docx")
+    assert r.status_code == 200 and 'filename="Interview-prep-Northwind-SAE.docx"' in r.headers["content-disposition"]
+    doc = _Doc(io.BytesIO(r.content))
+    text = "\n".join(p.text for p in doc.paragraphs) + "\n".join(c_.text for tb in doc.tables for row in tb.rows for c_ in row.cells)
+    for s_ in ("Northwind", "technical interview", "Progress: 2 of 4 steps and questions done.", "Cheat sheet: read 10 minutes before",
+               "☑  Test the camera", "☐  Have the CV open", "☑  Why us?", "☐  Tell me", "Why they ask: Opener", "FILL IN: story",
+               "Questions to ask them", "Background", "Founded 2019", "Gap: Dataform"):
+        assert s_ in text, s_
+    order = [text.index(s_) for s_ in ("Cheat sheet", "Checklist", "Likely questions", "Questions to ask them", "Background")]
+    assert order == sorted(order), order
+    assert c.get("/prep/../../etc/export.docx", follow_redirects=False).status_code in (303, 404)
+    assert c.get("/prep/nobody/export.docx", follow_redirects=False).status_code == 303
     assert A.read_report("../config/preferences.md") == "" and A.read_report("/etc/passwd") == ""
 
     # settings + scheduler only run after setup is complete
@@ -285,7 +313,24 @@ print("wrote", out)
     assert one("FILL IN: a story", []) == "needs_you" and one("", cvq) == "needs_you" and one("I did it", []) == "not_found"
     assert "<strong>grain</strong>" in page_ and "**grain**" not in page_
     assert len(q["sources"]) == 2 and q["case_study"]["title"] == "Card portfolio mart"
-    assert "1 quotes found in your files" in page_ and "Not found: check it" in page_ and "Core only" in page_ and "Card portfolio mart" in page_
+    assert "0 of 3 practised" in page_ and "How to read this" in page_ and "1 found, 1 not found" in page_ and "Not found: check it" in page_
+    assert "Core only" in page_ and "Not practised yet" in page_ and "Card portfolio mart" in page_ and "localStorage" not in page_
+    # ticks: saved on the server per job, shown on the page and in Word; never a path, never another kind
+    assert c.post(f"/progress/questions/{k}", data={"key": "A1", "done": "1"}).json() == {"ok": True}
+    c.post(f"/progress/questions/{k}", data={"key": "K1", "done": "1"})
+    c.post(f"/progress/questions/{k}", data={"key": "K1", "done": ""})
+    assert TK.ticks("questions", k) == {"A1": True}
+    page_ = c.get(f"/study/{k}").text
+    assert "1 of 3 practised" in page_ and re.search(r'data-key="A1" aria-label="Practised: A1\.[^"]*" checked', page_) and "1 of 2 practised" in page_
+    assert c.post("/progress/questions/nope", data={"key": "A1", "done": "1"}).status_code == 404
+    assert c.post("/progress/elsewhere/" + k, data={"key": "A1", "done": "1"}).status_code == 404
+    assert c.post("/progress/questions/..%2F..%2Fconfig", data={"key": "A1", "done": "1"}).status_code == 404
+    for bad in ("../x", "a/b", ""):
+        try:
+            TK.ticks("questions", bad)
+            raise AssertionError(bad)
+        except ValueError:
+            pass
     assert TK.blocks("a\n```sql\nX\n```\nb") == [("text", "a"), ("code", "X"), ("text", "b")]
     cv_line = {"f": "Built a five-stage, 12+ check SQL pipeline that reports daily sales"}
     assert TK.check_quote("built a FIVE stage 12+ check SQL pipeline that reports", cv_line)[0] == "verified"  # case, punctuation
@@ -298,17 +343,26 @@ print("wrote", out)
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxmlformats")
     assert 'filename="Technical-assessment-Northwind' in r.headers["content-disposition"]
     import zipfile
-    zx = zipfile.ZipFile(io.BytesIO(r.content)).read  # a real contents field, a running header, fields refreshed on opening
-    assert b'TOC \\o "2-3"' in zx("word/document.xml") and b"Technical assessment" in zx("word/header1.xml") and b"updateFields" in zx("word/settings.xml")
+    zx = zipfile.ZipFile(io.BytesIO(r.content)).read  # a running header; no field that makes Word ask to update on every opening
+    assert b"TOC" not in zx("word/document.xml") and b"Interview study" in zx("word/header1.xml") and b"updateFields" not in zx("word/settings.xml")
     doc = _Doc(io.BytesIO(r.content))
     text = "\n".join(p.text for p in doc.paragraphs) + "\n".join(c_.text for tb in doc.tables for row in tb.rows for c_ in row.cells)
-    for s in ("Technical Assessment with Answer Key", "Data & Intelligence", "CORE", "NICE-TO-HAVE", "CORE + NICE-TO-HAVE", "Contents",
-              "Section A — Expert SQL", "A1. Fact table design", "JD: Strong SQL", "Verified: Kimball Group", "Q: Design a fact table", "Tests:",
-              "Model answer:", "SELECT 1;", "Learn it:", "Your angle:", "Quote found in your files", "Needs your story", "one row per payment",
-              "Case study: Card portfolio mart", "What a strong answer shows", "Sources", "not the company's actual interview questions"):
+    for s in ("Interview study: technical questions with model answers", "Data & Intelligence", "Progress: 1 of 3 questions practised.",
+              "How to use this", "Practice tracker", "A. Expert SQL", "A1. Fact table design", "From the job description: Strong SQL",
+              "Design a fact table", "What they check:", "SELECT 1;", "one row per payment", "Case study: Card portfolio mart",
+              "What a strong answer shows", "Sources", "not the company's real ones"):
         assert s in text, s
+    heads = [p.text for p in doc.paragraphs if p.style.name.startswith("Heading")]
+    assert "☑  A1. Fact table design" in heads and any(h.startswith("☐  A2.") for h in heads) and "A. Expert SQL" in heads
+    labels = [p.text for p in doc.paragraphs if p.text.isupper()]
+    assert {"QUESTION", "MODEL ANSWER", "LEARN IT", "YOUR ANGLE"} <= set(labels), labels
+    tracker = doc.tables[1] if "Done" not in doc.tables[0].rows[0].cells[0].text else doc.tables[0]
+    assert [c_.text for c_ in tracker.rows[0].cells] == ["Done", "Question", "Priority"]
+    assert [c_.text for c_ in tracker.rows[2].cells][:2] == ["☑", "A1. Fact table design"]
     assert "**" not in text and any(r.bold and r.text == "grain" for p in doc.paragraphs for r in p.runs)
     assert c.get("/study/unknown/export.docx", follow_redirects=False).status_code == 303
+    c.post(f"/study/{k}/generate")  # a new assessment: the old ticks belonged to the old questions
+    assert wait("questions:" + k)["status"] == "done" and TK.ticks("questions", k) == {}
     assert "too short" not in c.post("/study/jd", data={"company": "Acme", "role": "DE", "text": "short"}).text
     assert "paste the whole job description" in c.post("/study/jd", data={"company": "Acme", "role": "DE", "text": "short"}).text
     c.post("/study/jd", data={"company": "Cedar Health", "role": "BI Analyst", "text": "We need SQL and Power BI. " * 20})
@@ -794,9 +848,10 @@ def replies_by_job():
                                                  for d, co, o, su, x in reps) + "\n")
         p = c.get("/replies").text
         # sections in order, newest job first inside each; confirmations folded
-        assert "Needs you · 2" in p and "Decisions · 2" in p and "Confirmations · 2" in p
-        order = [p.index(k) for k in ("Needs you", "<strong>Delta</strong>", "<strong>Acme</strong>", "Decisions",
-                                       "<strong>Zeta</strong>", "<strong>Gamma</strong>", "Confirmations", "<strong>Omega</strong>", "<strong>Beta</strong>")]
+        assert "Needs you · 2" in p and "Didn't arrive · 1" in p and "Confirmations · 2" in p and "1 job is cleared" in p
+        assert "<strong>Gamma</strong>" not in p  # a rejection clears itself
+        order = [p.index(k) for k in ("Needs you", "<strong>Delta</strong>", "<strong>Acme</strong>", "Didn't arrive",
+                                       "<strong>Zeta</strong>", "Confirmations", "<strong>Omega</strong>", "<strong>Beta</strong>")]
         assert order == sorted(order), order
         assert "<details >" in p and "<details open" not in p
         assert p.count('aria-current="true"') == 1 and p.index('aria-current="true"') < p.index("<strong>Delta</strong>")
@@ -812,7 +867,25 @@ def replies_by_job():
         assert acme.index("Interview invite") < acme.index("Thanks for applying to Acme")  # newest first
         beta = c.get("/replies?sel=3").text
         assert "<details open" in beta and "Thanks from Beta" in beta and "Your application was sent to Beta" in beta
-        assert "Went with others" in c.get("/replies?sel=4").text
+        gamma = c.get("/replies?sel=4").text  # a cleared job still opens from a link
+        assert "Went with others" in gamma and "Cleared from the list" in gamma and 'action="/replies/clear"' not in gamma
+        # Done clears a job until a newer email about it arrives
+        assert 'action="/replies/clear"' in c.get("/replies?sel=5").text
+        r = c.post("/replies/clear", data={"sel": 5}, follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"] == "/replies"
+        c.post("/replies/clear", data={"sel": 999})  # unknown: nothing happens
+        p = c.get("/replies").text
+        assert "Quick chat?" not in p.split("</section>")[0] and "Needs you · 1" in p and "2 jobs are cleared" in p
+        assert "Quick chat?" in c.get("/replies?sel=5").text  # still opens from a link
+        assert next(r for r in A.replies() if r["company"] == "Delta")["closed"]  # and leaves Good news on Home and the dashboard
+        assert not next(r for r in A.replies() if r["company"] == "Acme" and r["outcome"] == "interview")["closed"]
+        with open(os.path.join(A.WS, "tracker", "replies.jsonl"), "a") as f:
+            f.write(json.dumps({"date": "2026-12-07", "company": "Delta", "outcome": "recruiter_reply", "subject": "Still keen?"}) + "\n")
+        p = c.get("/replies").text
+        assert "Needs you · 2" in p and "<strong>Delta</strong>" in p and "1 job is cleared" in p
+        write("tracker/replies.jsonl", "\n".join(json.dumps({"date": d, "company": co, "outcome": o, "subject": su, "text": su, **x})
+                                                 for d, co, o, su, x in reps) + "\n")
+        os.remove(os.path.join(A.WS, "tracker", "replies_cleared.txt"))
         assert "Quick chat?" in c.get("/replies?sel=999").text  # unknown: the first job that needs you
         # Interview study: a coming interview pops up first, a rejected job goes to the folded archive
         for n in ("Acme", "Beta", "Gamma"):
@@ -834,7 +907,7 @@ def replies_by_job():
         write("study/jd/kappa-x.json", json.dumps({"company": "Kappa Bank", "role": "Data Modeller"}))
         write("study/jd/payco-x.json", json.dumps({"company": "Payco", "role": "Analytics Engineer"}))
         p = c.get("/replies").text
-        assert "Needs you · 1" in p and "Decisions · 1" in p and p.count("<strong>Kappa Bank (via Hunters)</strong>") + p.count("<strong>Kappa Bank</strong>") == 1
+        assert "Needs you · 1" in p and "1 job is cleared" in p and "<strong>Kappa Bank" not in p  # its rejection cleared it
         assert "Right to represent" not in c.get("/").text and "Right to represent" not in c.get("/dashboard").text
         assert "Let&#39;s talk" in c.get("/").text
         sp = c.get("/study").text
@@ -864,7 +937,7 @@ def replies_by_job():
         new = next(x for x in A.replies() if x["company"] == "Dana Lee")
         assert new["outcome"] == "other" and new["subject"] == "Marked by you: Asked me for a referral at Zenith"
         p = c.get(f"/replies?sel={new['i']}").text
-        assert p.index("Needs you") < p.index("<strong>Dana Lee</strong>") < p.index("Decisions") and "pill s-other" in p
+        assert p.index("Needs you") < p.index("<strong>Dana Lee</strong>") < p.index("cleared:") and "pill s-other" in p
         assert "Dana Lee" not in c.get("/").text  # not shown as good news
         # a message from an unknown company (e.g. a LinkedIn recruiter with no company shown) changes through its thread
         with open(os.path.join(A.WS, "tracker", "replies.jsonl"), "a") as f:
@@ -877,7 +950,8 @@ def replies_by_job():
                    follow_redirects=False)
         assert r.status_code == 303
         p = c.get(f"/replies?sel={anon['i']}").text
-        assert "Marked by you: rejected" in p and "2 emails" in p  # one row: the message and your change
+        detail = p.split('id="detail"')[1]  # one job: the message and your change, and the rejection clears it
+        assert "Marked by you: rejected" in detail and "company not shown" in detail and "Cleared from the list" in detail
         assert "company not shown" not in c.get("/").text  # its good news is closed
         n = len(A.replies())
         c.post("/mark", data={"outcome": "rejected"})  # neither a company nor a thread

@@ -16,7 +16,7 @@ import urllib.request
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.exception_handlers import http_exception_handler
@@ -61,6 +61,7 @@ app.mount("/static", StaticFiles(directory=os.path.join(HERE, "static")), name="
 T = Jinja2Templates(directory=os.path.join(HERE, "templates"))
 T.env.filters["blocks"] = TK.blocks
 T.env.filters["md"] = md
+T.env.filters["tick"] = TK.tick_key
 T.env.filters["when"] = lambda v: when(v)
 T.env.filters["mins"] = lambda n: "within a minute" if n < 1 else f"in {n} min" if n < 60 else f"in {n // 60} h" + (f" {n % 60} min" if n % 60 else "")
 T.env.filters["safe_url"] = lambda u: u if isinstance(u, str) and re.match(r"(?i)^https?://", u) else ""
@@ -433,27 +434,28 @@ def mark(company: str = Form(""), role: str = Form(""), outcome: str = Form(...)
 
 @app.get("/replies", response_class=HTMLResponse)
 def replies(request: Request, sel: int = -1):
-    """One row per job: replies to the same application are grouped, newest first, and the job shows its latest real
-    status. Rows are split into what needs the owner, decisions, and automatic confirmations."""
+    """Rows are split into what needs the owner, decisions, and automatic confirmations. Rejections and jobs the owner
+    marked done are cleared from the list until a newer email comes; a link to one still opens it."""
     rows = A.replies()
-    jobs = []
-    for a in A.match_replies(A.applications(), rows):
-        if a["replies"]:
-            jobs.append({"app": a["i"], "company": a["company"], "role": a["title"], "outcome": a["state"], "replies": a["replies"]})
-    linked = {r["i"] for j in jobs for r in j["replies"]}
-    loose = {}  # replies with no application (recruiters, pasted jobs): one row per company
-    for r in rows:
-        if r["i"] not in linked:
-            loose.setdefault(A.reply_key(r) or r["i"], []).append(r)
-    jobs += [{"company": rs[0]["company"], "role": rs[0]["role"], "replies": rs,
-              "outcome": next((r["outcome"] for r in rs if r["outcome"] != "received"), "received")} for rs in loose.values()]
-    jobs.sort(key=lambda j: j["replies"][0]["at"] or j["replies"][0]["date"], reverse=True)
-    groups = {"needs": [], "decisions": [], "received": []}
+    jobs = A.reply_jobs(rows)
+    groups, cleared = {"needs": [], "decisions": [], "received": []}, 0
     for j in jobs:
-        groups["needs" if j["outcome"] in POSITIVE + ("other",) else "decisions" if j["outcome"] in ("rejected", "bounced") else "received"].append(j)
+        j["cleared"] = j["outcome"] == "rejected" or j["done"]
+        if j["cleared"]:
+            cleared += 1
+            continue
+        groups["needs" if j["outcome"] in POSITIVE + ("other",) else "decisions" if j["outcome"] == "bounced" else "received"].append(j)
     cur = next((j for j in jobs if any(r["i"] == sel for r in j["replies"])), None)
     cur = cur or next(iter(groups["needs"] + groups["decisions"] + groups["received"]), None)
-    return page(request, "replies", groups=groups, cur=cur, total=len(rows))
+    return page(request, "replies", groups=groups, cur=cur, total=len(rows), cleared=cleared)
+
+
+@app.post("/replies/clear")
+def replies_clear(sel: int = Form(...)):
+    job = next((j for j in A.reply_jobs(A.replies()) if any(r["i"] == sel for r in j["replies"])), None)
+    if job:
+        A.clear_reply(job["replies"][0])
+    return back("/replies")
 
 
 @app.get("/waiting", response_class=HTMLResponse)
@@ -473,7 +475,25 @@ def waiting_resolve(date: str = Form(...), job: str = Form(...), state: str = Fo
 def prep(request: Request, slug: str = ""):
     rows = A.preps()
     p = next((x for x in rows if x["slug"] == slug), rows[0] if rows else None)
-    return page(request, "prep", rows=rows, p=p)
+    return page(request, "prep", rows=rows, p=p, ticks=TK.ticks("prep", p["slug"]) if p else {})
+
+
+@app.get("/prep/{slug}/export.docx")
+def prep_word(slug: str):
+    p = next((x for x in A.preps() if x["slug"] == slug), None)
+    if not p:
+        return back("/prep")
+    return word(DX.prep_docx(p, TK.ticks("prep", slug), owner_name()), f"Interview-prep-{p['company']}-{p['role']}")
+
+
+@app.post("/progress/{kind}/{slug}")
+def progress_tick(kind: str, slug: str, key: str = Form(...), done: str = Form("")):
+    """A tick on a question page or a prep pack: saved here, so it follows the owner to any browser and into Word."""
+    known = TK.job(slug) if kind == "questions" else any(x["slug"] == slug for x in A.preps()) if kind == "prep" else None
+    if not known:
+        return JSONResponse({"ok": False}, status_code=404)
+    TK.set_tick(kind, slug, key, bool(done))
+    return {"ok": True}
 
 
 # ---------------------------------------------------------------- guided setup
@@ -593,7 +613,7 @@ def study_word(k: str):
     j, q = TK.job(k), TK.questions(k)
     if not (j and q and q["total"]):
         return back(f"/study/{k}")
-    return word(DX.questions_docx(q, j, owner_name()), f"Technical-assessment-{j['company']}-{j['role']}")
+    return word(DX.questions_docx(q, j, owner_name(), TK.ticks("questions", k)), f"Technical-assessment-{j['company']}-{j['role']}")
 
 
 @app.post("/study/coach")
@@ -632,7 +652,7 @@ def study_job(request: Request, k: str):
     j = TK.job(k)
     if not j:
         return back("/study")
-    return page(request, "questions", j=j, q=TK.questions(k), task=TK.status("questions:" + k))
+    return page(request, "questions", j=j, q=TK.questions(k), task=TK.status("questions:" + k), ticks=TK.ticks("questions", k))
 
 
 @app.post("/study/plan")
