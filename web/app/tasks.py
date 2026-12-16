@@ -119,49 +119,69 @@ def job(k):
 
 # ---------------------------------------------------------------- the tasks
 def prompt_questions(j):
-    return (f"{RULES}\n\nTask: you are a senior interviewer for this field. Write a technical assessment with an answer key for the "
-            f"{j['role']} role at {j['company']}, in the style of a bank's interview pack. The job description is in {j['source']}"
+    return (f"{RULES}\n\nTask: you are an expert interview coach for data roles (Analytics Engineer, Data Engineer, Data Analyst, BI). "
+            f"Write a complete interview study guide for the {j['role']} role at {j['company']}. The job description is in {j['source']}"
             + (" (section '## Job description')" if j["kind"] == "application" else "") + ". "
-            f"Write study/questions/{j['slug']}.json shaped like: "
-            '{"company": "...", "team": "the department or team if the job description names it", "role": "...", "generated": "YYYY-MM-DD", '
-            '"summary": "two lines on what this interview will test", '
-            '"sections": [{"letter": "A", "title": "e.g. Expert SQL", "questions": [{"id": "A1", "title": "short title, e.g. Window functions for running balances", '
-            '"priority": "core|nice|mixed", "jd": "the exact words from the job description this question tests, copied verbatim", '
-            '"q": "the question, as a realistic scenario where it fits", "tests": "what the interviewer is checking, one line", '
-            '"model_answer": "a strong answer: numbered steps or short paragraphs; put code in ```sql (or ```python) fences", '
-            '"table": {"headers": ["..."], "rows": [["..."]]}, '
-            '"diagram": {"kind": "flow or star", "title": "short title", "nodes": ["2 to 8 labels, each under 40 characters"]}, '
-            '"learn_it": "the concept behind the answer, explained so the owner can learn it in a few minutes", '
-            '"your_angle": "first person: how the owner can tie this to their own real experience, or FILL IN: <what story to add>", '
-            '"angle_sources": [{"file": "profile/cv_text/<file>.txt or profile/candidate_profile.md", "quote": "an exact phrase copied verbatim from that file"}], '
-            '"references": [{"title": "Vendor: page name, e.g. Microsoft: UPDATE STATISTICS", "url": "https://official documentation page"}]}]}], '
-            '"case_study": {"title": "...", "brief": "a realistic take-home or whiteboard brief for this role", "model_solution": "...", '
-            '"strong_answer": ["what a strong answer shows"], "exercise": "a short hands-on exercise with its solution"}}. '
-            "Sections: for a senior role, start with a short panel section (60-second intro, why this move, why this company); "
-            "then one lettered section per skill area the job description asks for (most important first), then domain "
-            "knowledge for the industry, data quality or governance if relevant, then behavioural questions in STAR form (model_answer "
-            "as Situation, Task, Action, Result built only from the owner's real experience, or FILL IN). Write 40 to 70 questions in "
-            "total, at least 3 per section, more for the skills the job description stresses. "
-            "priority: core when it maps to a required skill or a named responsibility (must answer well), nice when it maps to a "
-            "desirable skill or an 'advantage' line (concept level is enough), mixed when it combines both. "
-            "Be strict: nice covers anything the job description words as an advantage, preferred, desirable, 'exposure to', "
-            "'where appropriate' or 'contribute to', and topics an interviewer would only probe if time allows. A good pack is about "
-            "75 to 80% core, 15 to 20% nice and about 5% mixed; if almost everything is core, the labels don't help the owner "
-            "decide what to study first. Plain text only: no **bold** or other markdown except ```code``` fences and numbered "
-            "or '- ' lists. "
-            "Add a table only where a comparison helps (e.g. options side by side); omit it otherwise. "
-            "Add a diagram to about one question in five, only where a picture explains the answer better than words: kind flow "
-            "for steps in order (a pipeline, a load process), with the labels in that order; kind star for one thing with the things "
-            "around it (a fact table and its dimensions), with the centre first. Plain short labels, no markdown, no more than 8; "
-            "omit the diagram otherwise. The case study may have one too, shaped the same way. "
-            "Check every model answer against official documentation (vendor docs, standards bodies, regulators): if you can open web "
-            "pages, open each reference and confirm it says what you claim; cite 1 to 3 references per technical question. Where the "
-            "answer is pure logic with no documentation, leave references empty. Never cite a page you have not confirmed or don't know well. "
-            "Validate every your_angle line: each fact about the owner must be backed by a quote in angle_sources, copied character "
-            "for character (the app checks these quotes against the owner's files). Questions are likely-style practice questions, "
-            "not the company's real ones. The file is long: write it in steps. First write the file with everything except "
-            "sections (use \"sections\": []), then add one section at a time with an edit, then the case study. Check the "
-            "file is valid JSON at the end.")
+            "Inputs: the owner's name and background come from the profile and CVs. The interview stage and format: read the "
+            "invitation in tracker/ashford/*.json for this company if there is one; otherwise write that the format is not known. "
+            "The interviewer: only if those files name one; never guess. The SQL dialect and tools: from the job description, "
+            "else 'unknown' (then write portable SQL and note dialect differences). "
+            "Step 1, research the company first (do not skip): what it does, its products, customers, industry, and the data each "
+            "product creates. Use official sources first (website, developer docs, engineering blog, press releases), then reliable "
+            "news. Find the company's own data terms, objects, statuses and reports (for example from their API docs) and use them. "
+            "Accuracy: do not guess or make anything up; leave out what you cannot verify or mark it 'not confirmed'; label company "
+            "claims such as customer results as \"company's own numbers\"; say clearly that the real interview tables are unknown "
+            "and the guide is based on public information. If you cannot open web pages, build it from the job description and "
+            "mark every company fact 'not confirmed'. "
+            f"Step 2. Write study/questions/{j['slug']}.json shaped like: "
+            '{"company": "...", "team": "the team if the job description names it", "role": "...", "generated": "YYYY-MM-DD", '
+            '"summary": "two lines on what this interview will test", "dialect": "BigQuery|Snowflake|Postgres|unknown", '
+            '"sources": [{"title": "every source you used", "url": "https://..."}], '
+            '"not_verified": ["each thing you could not verify"], '
+            '"sections": [{"letter": "1", "title": "What the interview tests", "body": "markdown", "questions": []}]}. '
+            "These 13 sections, in this order, letter \"1\" to \"13\": "
+            "1 What the interview tests: from the invitation and job description; a table of areas and what each means in practice. "
+            "2 The company domain: what the company does in simple words; a table of products, what each does, what data it creates; "
+            "their data model and terms; a key-terms table; grain (what one row means); the main metrics with definitions (two "
+            "versions where it matters, e.g. per-attempt vs per-payment). "
+            "3 How to answer every question: a 6-step method (clarify, state the grain, check the data, build in small CTEs, "
+            "sense-check, state assumptions) plus useful phrases to say out loud. "
+            "4 Check the data before you trust it: a checklist and SQL for row counts, duplicates, nulls, distinct values, ranges, "
+            "test data and orphan rows. "
+            "5 SQL toolkit: CTEs, conditional counts and rates, safe division, dedupe with ROW_NUMBER/QUALIFY, latest row per group, "
+            "any-true per group, LAG, running totals, joins and the fan-out trap (wrong vs right), NULL traps, dates and time zones, "
+            "money/units/currency, normalising messy values, performance tips for the dialect. "
+            "6 Practice dataset in the company's domain: in body, a table of tables (table, grain, columns), the hidden data "
+            "problems to expect, and one shared clean base CTE; then exactly 8 realistic business questions tied to the company's "
+            "products in questions, each shaped like "
+            '{"id": "P1", "title": "short title", "priority": "core|nice", "jd": "the exact job-description words it tests, or empty", '
+            '"q": "the business question", "clarify": "what to clarify first", "model_answer": "the full model SQL in a ```sql fence, '
+            'then any notes", "say_it": "what to say out loud: the reasoning and trade-offs", '
+            '"references": [{"title": "Vendor: page name", "url": "https://official documentation page"}]}. '
+            "7 Code quality checklist. "
+            "8 Tool essentials for the tools in the job description (for dbt: layers staging/intermediate/marts, ref() and source(), "
+            "materializations, tests and severity, incremental models with late data, macros and when not to use them, seeds, "
+            "snapshots, docs, fast CI). "
+            "9 Closing question: how to turn the interview SQL into production models (folder structure, example models, tests in "
+            "YAML) for the company's data, plus a spoken answer. "
+            "10 Short answers to common questions for the tools in the job description (table: question, short answer). "
+            "11 Common mistakes to avoid (table: mistake, fix), including domain-specific traps. "
+            "12 Interview day checklist: before, at the start, for each question, at the end. "
+            "13 About the interviewer, only when the files name one: their role and background, what they will probably focus on, "
+            "how to talk to them, good questions to ask; omit the section otherwise. "
+            "Only section 6 has questions; every other section has \"questions\": []. If the role is not a data role, keep the "
+            "same sections and swap the SQL and dbt content for the role's own core tools. "
+            "Every question anywhere in the guide comes with a full model answer the owner can learn from (in section 6 the "
+            "complete SQL plus why each step is there; elsewhere a clear spoken answer); never a question without its answer. "
+            "Document everything well: say what each SQL block does and why, in a short line before it and comments in the code. "
+            "Writing style: simple, clear English, short sentences, no jargon without a simple explanation; summarised but "
+            "complete, explain why, not just what. All SQL in the dialect above, with readable CTEs and clear names, and correct: "
+            "check the logic carefully. Body markdown: '- ' bullets, '| a | b |' tables with a '|---|---|' line under the header, "
+            "```sql fences, **bold** for a few key words. Add short lines that start with 'Say it:' (what to say out loud), "
+            "'Watch out:' (common traps) or 'Note:' (assumptions and limits); each on its own line. "
+            "Open each reference you cite and confirm it says what you claim; never cite a page you have not confirmed. "
+            "The file is long: write it in steps. First write the file with everything except sections (use \"sections\": []), "
+            "then add one section at a time with an edit. Check the file is valid JSON at the end.")
 
 
 def prompt_coach_questions():
@@ -423,9 +443,9 @@ def blocks(text):
     return [("code" if i % 2 else "text", p.strip("\n")) for i, p in enumerate(parts) if p.strip()]
 
 
-_QUESTIONS = {**_words("company", "team", "role", "generated", "summary"), "sections": [{
-    **_words("letter", "title"), "questions": [{
-        **_words("id", "title", "priority", "jd", "q", "tests", "model_answer", "learn_it", "your_angle"),
+_QUESTIONS = {**_words("company", "team", "role", "generated", "summary", "dialect"), "not_verified": [_s], "sections": [{
+    **_words("letter", "title", "body"), "questions": [{
+        **_words("id", "title", "priority", "jd", "q", "tests", "clarify", "model_answer", "say_it", "learn_it", "your_angle"),
         "angle_sources": [_words("file", "quote")], "references": [_words("title", "url")]}]}]}
 
 
@@ -434,7 +454,11 @@ def validate(q, j):
     texts = owner_files()
     jd = _norm(A.read_report(j["source"]) if j["kind"] == "application" else "\n".join(_files_text([j["source"]]).values()))
     counts, sources, total, core = {k: 0 for k in CHECK}, {}, 0, 0
+    research = [r for r in _shape(q.get("sources"), [_words("title", "url")]) if r["title"]]
     case, q = q.get("case_study"), _shape(q, _QUESTIONS)
+    for r in research:  # what the agent read about the company
+        r["url"] = r["url"] if re.match(r"(?i)^https://", r["url"]) else ""
+        sources.setdefault(r["url"] or r["title"], {**r, "section": "Company research"})
     numbers = lambda t: set(re.findall(r"\d+", t))
     known = numbers(" ".join(texts.values()))
     for s in q["sections"]:
@@ -445,7 +469,9 @@ def validate(q, j):
             for a in srcs:
                 a["status"], a["found_in"] = check_quote(a["quote"], texts)
             base = min((a["status"] for a in srcs), key=["not_found", "partial", "verified"].index) if srcs else None
-            if not x["your_angle"] or ("FILL IN" in x["your_angle"] and not srcs):
+            if not x["your_angle"] and not srcs:  # a practice question with no angle to check
+                x["check"] = ""
+            elif not x["your_angle"] or ("FILL IN" in x["your_angle"] and not srcs):
                 x["check"] = "needs_you"
             elif "FILL IN" in x["your_angle"] and base == "verified":
                 x["check"] = "verified_more"  # backed by the CV, and asks for one concrete example on top
@@ -454,7 +480,7 @@ def validate(q, j):
             # a real quote doesn't cover a number the owner's files never mention
             if x["check"].startswith("verified") and not numbers(x["your_angle"].split("FILL IN")[0]) <= known:
                 x["check"] = "partial"
-            x["check_label"] = CHECK[x["check"]]
+            x["check_label"] = CHECK.get(x["check"], "")
             x["angle_sources"] = srcs
             x["references"] = [r for r in x["references"] if r["title"]]
             for r in x["references"]:
@@ -467,7 +493,8 @@ def validate(q, j):
             x["table"] = ({"headers": [_s(h) for h in t["headers"]], "rows": [[_s(c) for c in r] for r in t["rows"] if isinstance(r, list)]}
                           if isinstance(t, dict) and isinstance(t.get("headers"), list) and isinstance(t.get("rows"), list) else None)
             x["diagram"] = DG.clean(x.get("diagram"))
-            counts[x["check"]] += 1
+            if x["check"]:
+                counts[x["check"]] += 1
             total += 1
             core += x["priority"] != "nice"
     q["counts"], q["total"], q["core"], q["sources"] = counts, total, core, list(sources.values())

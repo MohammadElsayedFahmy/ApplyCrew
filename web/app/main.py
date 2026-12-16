@@ -611,9 +611,9 @@ def study_plan_excel():
 @app.get("/study/{k}/export.docx")
 def study_word(k: str):
     j, q = TK.job(k), TK.questions(k)
-    if not (j and q and q["total"]):
+    if not (j and q and q["sections"]):
         return back(f"/study/{k}")
-    return word(DX.questions_docx(q, j, owner_name(), TK.ticks("questions", k)), f"Technical-assessment-{j['company']}-{j['role']}")
+    return word(DX.questions_docx(q, j, owner_name(), TK.ticks("questions", k)), f"{j['company']}_{j['role']}_Interview_Guide")
 
 
 @app.post("/study/coach")

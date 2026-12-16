@@ -9,7 +9,7 @@ from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_COLOR_INDEX
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from docx.shared import Cm, Pt, RGBColor
+from docx.shared import Cm, Inches, Pt, RGBColor
 
 from .diagram import alt_text, clean as clean_diagram, render as render_diagram
 from .tasks import blocks
@@ -201,7 +201,14 @@ def _box(d, text, fill="EEF2FF", bold_lead=None):
         r = p.add_run(bold_lead + " ")
         r.bold = True
     _runs(p, text)
-    d.add_paragraph()
+    _gap(d)
+
+
+def _gap(d):
+    """The thinnest paragraph Word allows between blocks (two tables in a row would merge without one)."""
+    pf = d.add_paragraph().paragraph_format
+    pf.space_before = pf.space_after = Pt(0)
+    pf.line_spacing = Pt(3)
 
 
 def _table(d, headers, rows, widths):
@@ -214,9 +221,11 @@ def _table(d, headers, rows, widths):
         _shade(c._tc, "1E3A8A")
         r = c.paragraphs[0].add_run(h)
         r.bold, r.font.size, r.font.color.rgb = True, Pt(9), RGBColor(0xFF, 0xFF, 0xFF)
-    for row in rows:
+    for n, row in enumerate(rows):
         cells = t.add_row().cells
         for i, v in enumerate(row):
+            if n % 2:
+                _shade(cells[i]._tc, "F3F6FA")  # light alternating rows
             if isinstance(v, tuple):  # (label key,)
                 _label(cells[i].paragraphs[0], v[0])
             else:
@@ -228,7 +237,7 @@ def _table(d, headers, rows, widths):
     for row in t.rows:
         for i, w in enumerate(widths):
             row.cells[i].width = Cm(w)
-    d.add_paragraph()
+    _gap(d)
     return t
 
 
@@ -271,9 +280,9 @@ def _code(d, text):
         pf.left_indent = Cm(0.3)
         _pshade(p, "F3F4F6")
         r = p.add_run(line or " ")
-        r.font.name, r.font.size = "Consolas", Pt(8.5)
+        r.font.name, r.font.size = "Consolas", Pt(9)
         r._r.get_or_add_rPr().get_or_add_rFonts().set(qn("w:eastAsia"), "Consolas")
-    d.add_paragraph().paragraph_format.space_after = Pt(0)
+    _gap(d)
 
 
 def _rich(d, text, lead=None):
@@ -302,7 +311,9 @@ def _rich(d, text, lead=None):
                     i = j
                     continue
                 lead_here = lead if first and i == 0 else None
-                if m := re.match(r"#{1,4}\s+(.*)", line):
+                if m := re.match(r"\**(Say it|Watch out|Note):\**\s*(.*)", line):
+                    _box(d, m.group(2), fill=CALLOUT[m.group(1)], bold_lead=m.group(1) + ":")
+                elif m := re.match(r"#{1,4}\s+(.*)", line):
                     _para(d, "", bold_lead=m.group(1).replace("**", ""))
                 elif (m := re.match(r"[-*•]\s+(.*)", line)) and not lead_here:
                     _runs(d.add_paragraph(style="List Bullet"), m.group(1))
@@ -314,6 +325,7 @@ def _rich(d, text, lead=None):
         _para(d, "", bold_lead=lead)
 
 
+CALLOUT = {"Say it": "E8F5E9", "Watch out": "FFF4E5", "Note": "EEF2F7"}
 BOX, NO_BOX = "☑", "☐"  # ☑ ☐
 ANGLE_FILL = {"verified": "ECFDF3", "verified_more": "ECFDF3", "partial": "FFF4E5", "not_found": "FEF2F2", "needs_you": "FFF4E5"}
 
@@ -349,7 +361,7 @@ def _ticked(d, text, done, style=None, size=None):
 
 def _label_line(d, text, color=H3_BLUE):
     p = d.add_paragraph()
-    p.paragraph_format.space_before, p.paragraph_format.space_after = Pt(8), Pt(2)
+    p.paragraph_format.space_before, p.paragraph_format.space_after = Pt(5), Pt(1)
     p.paragraph_format.keep_with_next = True
     r = p.add_run(text.upper())
     r.bold, r.font.size, r.font.color.rgb = True, Pt(8.5), color
@@ -370,7 +382,7 @@ def _shaded_rich(d, text, fill):
                 p = c.add_paragraph()
                 p.paragraph_format.space_after = Pt(0)
                 r = p.add_run(line or " ")
-                r.font.name, r.font.size = "Consolas", Pt(8.5)
+                r.font.name, r.font.size = "Consolas", Pt(9)
         else:
             for line in part.strip("\n").split("\n"):
                 m = re.match(r"\s*[-*•]\s+(.*)", line)
@@ -378,62 +390,49 @@ def _shaded_rich(d, text, fill):
                 p.paragraph_format.space_after = Pt(2)
                 _runs(p, m.group(1) if m else line.strip())
     first._p.getparent().remove(first._p)
-    d.add_paragraph().paragraph_format.space_after = Pt(2)
+    _gap(d)
 
 
 def questions_docx(q, j, owner="", ticks=None):
+    """The interview study guide: title and contents on page 1, then every section with no page breaks; sources stay on the page."""
     ticks = ticks or {}
-    d = _doc(f"{j['company']} · Interview study")
+    d = _doc(f"{j['company']} · Interview study guide")
+    sec = d.sections[0]
+    sec.left_margin = sec.right_margin = sec.top_margin = sec.bottom_margin = Inches(0.75)
     st = d.styles
-    st["Title"].font.size, st["Title"].font.color.rgb = Pt(28), TITLE_BLUE
-    st["Heading 1"].font.size, st["Heading 1"].font.color.rgb = Pt(18), TITLE_BLUE
-    st["Heading 2"].font.size, st["Heading 2"].font.color.rgb = Pt(12.5), H3_BLUE
-    st["Heading 2"].paragraph_format.space_before = Pt(16)
-    secs, c = q.get("sections") or [], q.get("counts") or {}
-    every = [x for s in secs for x in s["questions"]]
+    st["Normal"].font.name, st["Normal"].font.size = "Arial", Pt(11)
+    st["Normal"].paragraph_format.space_after, st["Normal"].paragraph_format.line_spacing = Pt(3), 1.05
+    st["List Bullet"].paragraph_format.space_after = Pt(1)
+    for name, size, before in (("Title", 24, 0), ("Heading 1", 15, 10), ("Heading 2", 12, 8)):
+        s_ = st[name]
+        s_.font.name, s_.font.size, s_.font.color.rgb = "Arial", Pt(size), TITLE_BLUE if name != "Heading 2" else H3_BLUE
+        s_.paragraph_format.space_before, s_.paragraph_format.space_after = Pt(before), Pt(3)
+    secs = q.get("sections") or []
+    every = [x for s_ in secs for x in s_["questions"]]
     done = sum(1 for x in every if ticks.get(x.get("id")))
-    d.sections[0].top_margin = d.sections[0].bottom_margin = Cm(2.0)
-    _running_header(d, " · ".join(x for x in (j.get("company"), j.get("role")) if x) + " · Interview study")
+    title = lambda s_: f"{s_.get('letter', '')}. {s_.get('title', '')}".strip(". ")  # noqa: E731
 
-    # page 1: what this is and how to use it
+    # page 1: title and contents
     _cover(d, " · ".join(x for x in (j["company"], q.get("team", "")) if x), j["role"] or "Interview preparation",
-           "Interview study: technical questions with model answers", owner)
+           "Interview study guide", owner)
     if q.get("summary"):
         _box(d, q["summary"], fill="EEF2F7", bold_lead="What this interview will test:")
-    _progress(d, done, len(every), "questions practised")
-    d.add_heading("How to use this", level=1)
-    _bullets(d, [f"Start with the **core** questions ({q.get('core', 0)} of {q.get('total', len(every))}): they map to what the job requires. "
-                 "Nice-to-have ones only need the concept.",
-                 "Read the question, answer it out loud, then check the model answer. Tick the box once you can answer without looking.",
-                 "**Your angle** ties each answer to your own work. Boxes marked FILL IN need a real story from you"
-                 + (f" ({c.get('needs_you', 0) + c.get('not_found', 0) + c.get('partial', 0) + c.get('verified_more', 0)} questions)." if c else "."),
-                 "These are likely-style practice questions written from the job description, not the company's real ones. "
-                 "Sources the AI cited are listed at the end: check what matters."])
+    _box(d, "Based on public information and the job description. The real interview tables and questions are unknown.",
+         fill=CALLOUT["Note"], bold_lead="Note:")
+    if every:
+        _progress(d, done, len(every), "practice questions done")
+    d.add_heading("Contents", level=1)
+    for s_ in secs:
+        p = d.add_paragraph(title(s_))
+        p.paragraph_format.space_after = Pt(1)
+    if q.get("case_study"):
+        d.add_paragraph("Case study").paragraph_format.space_after = Pt(1)
 
-    # page 2: every question, to tick off; it's the contents too
-    d.add_page_break()
-    d.add_heading("Practice tracker", level=1)
-    rows, heads = [], []
-    for s in secs:
-        heads.append(len(rows))
-        rows.append(("", f"{s.get('letter', '')}. {s.get('title', '')}", ""))
-        rows += [(BOX if ticks.get(x.get("id")) else NO_BOX, f"{x.get('id', '')}. {x.get('title') or x.get('q', '')[:80]}",
-                  {"core": "Core", "nice": "Nice to have", "mixed": "Core + nice"}.get(x.get("priority"), "")) for x in s["questions"]]
-    t = _table(d, ["Done", "Question", "Priority"], rows, [1.4, 12.6, 3.0])
-    for i in heads:
-        for cell in t.rows[i + 1].cells:
-            _shade(cell._tc, "EEF2F7")
-            for r in cell.paragraphs[0].runs:
-                r.bold = True
-    for row in t.rows[1:]:
-        row.cells[0].paragraphs[0].alignment = 1
-        for r in row.cells[0].paragraphs[0].runs:
-            r.font.size = Pt(12)
-
-    for s in secs:
-        d.add_page_break()
-        d.add_heading(f"{s.get('letter', '')}. {s.get('title', '')}", level=1)
-        for x in s["questions"]:
+    for s_ in secs:
+        d.add_heading(title(s_), level=1)
+        if s_.get("body"):
+            _rich(d, s_["body"])
+        for x in s_["questions"]:
             h = d.add_heading(level=2)
             r = h.add_run((BOX if ticks.get(x.get("id")) else NO_BOX) + "  ")
             r.font.color.rgb = RGBColor.from_string("15803D" if ticks.get(x.get("id")) else "556070")
@@ -446,6 +445,9 @@ def questions_docx(q, j, owner="", ticks=None):
             _rich(d, x.get("q", ""))
             if x.get("tests"):
                 _para(d, x["tests"].replace("**", ""), bold_lead="What they check:", italic=True, color=MUTED, size=9.5)
+            if x.get("clarify"):
+                _label_line(d, "Clarify first")
+                _rich(d, x["clarify"])
             _label_line(d, "Model answer", color=RGBColor(0x15, 0x80, 0x3D))
             _rich(d, x.get("model_answer", ""))
             tb = x.get("table")
@@ -454,9 +456,13 @@ def questions_docx(q, j, owner="", ticks=None):
                 _table(d, [str(v) for v in tb["headers"]],
                        [[str(v) for v in (list(r) + [""] * n)[:n]] for r in tb["rows"] if isinstance(r, list)], [17.0 / n] * n)
             _diagram(d, x.get("diagram"))
+            if x.get("say_it"):
+                _box(d, x["say_it"], fill=CALLOUT["Say it"], bold_lead="Say it:")
             if x.get("learn_it"):
                 _label_line(d, "Learn it")
                 _shaded_rich(d, x["learn_it"], "F3F6FA")
+            if not x.get("check"):  # no angle asked for: a practice question
+                continue
             _label_line(d, "Your angle", color=RGBColor(0x9A, 0x34, 0x12) if x.get("check") in ("needs_you", "not_found", "partial") else H3_BLUE)
             _shaded_rich(d, x.get("your_angle", "") or "FILL IN: a real example from your work", ANGLE_FILL.get(x.get("check"), "FFF4E5"))
             found = [a for a in x.get("angle_sources") or [] if isinstance(a, dict)]
@@ -471,22 +477,13 @@ def questions_docx(q, j, owner="", ticks=None):
                                                             if found[i + 1].get("status") != "not_found" else "not found in your files")
                     r = p.add_run(f"  “{a.get('quote', '')}”" + (f" ({where})" if last and where else ""))
                     r.italic, r.font.size, r.font.color.rgb = True, Pt(8.5), MUTED
-            if x.get("references"):
-                p = d.add_paragraph()
-                r = p.add_run("Docs: ")
-                r.bold, r.font.size = True, Pt(9)
-                for i, ref in enumerate(x["references"]):
-                    if i:
-                        p.add_run(" · ")
-                    _hyperlink(p, ref["title"], ref.get("url", ""))
 
-    cs = q.get("case_study")
+    cs = q.get("case_study")  # older assessments have one; the study guide doesn't
     if cs:
-        d.add_page_break()
         d.add_heading(f"Case study: {cs.get('title', '')}", level=1)
-        for key, title in (("brief", "The brief"), ("model_solution", "Model solution")):
+        for key, head in (("brief", "The brief"), ("model_solution", "Model solution")):
             if cs.get(key):
-                d.add_heading(title, level=2)
+                d.add_heading(head, level=2)
                 _rich(d, cs[key])
         _diagram(d, cs.get("diagram"))
         if cs.get("strong_answer"):
@@ -495,22 +492,6 @@ def questions_docx(q, j, owner="", ticks=None):
         if cs.get("exercise"):
             d.add_heading("Take-home style exercise", level=2)
             _rich(d, cs["exercise"])
-
-    if q.get("sources"):
-        d.add_page_break()
-        d.add_heading("Sources", level=1)
-        _para(d, "Documentation cited in the model answers.", color=MUTED, size=9)
-        last = None
-        for ref in q["sources"]:
-            if ref.get("section") != last:
-                last = ref.get("section")
-                d.add_heading(last or "General", level=2)
-            p = d.add_paragraph(style="List Bullet")
-            p.paragraph_format.space_after = Pt(0)
-            _hyperlink(p, ref["title"], ref.get("url", ""))
-            if ref.get("url"):
-                r = p.add_run("  " + ref["url"])
-                r.font.size, r.font.color.rgb = Pt(7.5), MUTED
     return _bytes(d)
 
 
