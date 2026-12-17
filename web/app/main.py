@@ -556,9 +556,12 @@ def study(request: Request, msg: str = ""):
     groups, past = {"next": [], "open": [], "archive": []}, past_interviews()
     for j in newest_first(one_per_role(jobs)):
         s = states.get(key(j["company"], j["role"])) or by_company.get(A.company_key(j["company"]), "")
-        groups["next" if s in ("interview", "assessment", "offer") else "archive" if s in ("rejected", "bounced") else "open"].append(
-            j | {"state": s, "was": past.get(A.company_key(j["company"]), "") if s in ("interview", "assessment") else ""})
-    return page(request, "study", jobs=groups["open"], upcoming=groups["next"], archive=groups["archive"], plan=TK.plan(), plan_task=TK.status("plan"), progress=TK.plan_progress(), msg=msg,
+        # only invited jobs, ones pasted by hand, and ones with an assessment already made: a bare application isn't worth practising for yet
+        kept = j["kind"] == "pasted" or j["ready"] or j["task"].get("status") == "running"
+        g = "next" if s in ("interview", "assessment", "offer") else "archive" if s in ("rejected", "bounced") else "open" if kept else ""
+        if g:
+            groups[g].append(j | {"state": s, "was": past.get(A.company_key(j["company"]), "") if s in ("interview", "assessment") else ""})
+    return page(request, "study", jobs=groups["next"] + groups["open"], invited=len(groups["next"]), archive=groups["archive"], plan=TK.plan(), plan_task=TK.status("plan"), progress=TK.plan_progress(), msg=msg,
                 review=TK.review(), review_task=TK.status("review"), coach=TK.coach(), coach_task=TK.status("coach"),
                 answers=(TK.coach_answers().get("answers") or {}), cvs=A.files("cv"))
 
@@ -836,34 +839,6 @@ def ask_clear():
 @app.get("/api/ask")
 def ask_state():
     return {"busy": _asking.locked(), "n": len(ask_history())}
-
-
-# ---------------------------------------------------------------- Instinct: open a chat with the owner's own assistant
-def instinct_link(text=""):
-    """A link that opens the owner's chat with Instinct (WhatsApp or Messages), the text typed in but not sent. "" if not set up."""
-    i = A.state().get("instinct") or {}
-    n = str(i.get("number") or "")
-    if not re.fullmatch(r"\+?\d{6,15}", n):
-        return ""
-    body = urllib.parse.quote(str(text)[:1000])
-    if i.get("via") == "messages":
-        return f"sms:{n}" + (f"?body={body}" if text else "")
-    return f"https://wa.me/{n.lstrip('+')}" + (f"?text={body}" if text else "")
-
-
-T.env.globals["instinct_link"] = instinct_link
-
-
-@app.post("/settings/instinct")
-def instinct_save(via: str = Form("whatsapp"), number: str = Form("")):
-    digits = re.sub(r"[\s\-().]", "", number)
-    if via == "off" or not digits:
-        A.save_state(instinct=None)
-        return back("/settings?note=" + urllib.parse.quote("Instinct shortcuts are off.") + "#instinct")
-    if not re.fullmatch(r"\+?\d{6,15}", digits):
-        return back("/settings?note=" + urllib.parse.quote("That doesn't look like a phone number. Use digits, with the country code.") + "#instinct")
-    A.save_state(instinct={"via": "messages" if via == "messages" else "whatsapp", "number": digits})
-    return back("/settings?note=" + urllib.parse.quote("Saved. Chat with Instinct is now in the menu.") + "#instinct")
 
 
 @app.post("/settings")

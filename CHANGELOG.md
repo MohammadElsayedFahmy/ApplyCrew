@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.36 (17 December 2026)
+
+- **Interview study** lists only jobs where an employer invited you to the next step: an HR call, a technical interview, a test or an offer. Jobs you only applied to stay off the list until you hear back. A label shows how many invitations you have. Jobs you pasted yourself, and jobs you already prepared a study guide for, stay too. **Coming up** is now part of this list, not a separate box.
+- **Instinct** is gone: the **Chat with Instinct** menu link, the **Ask Instinct** buttons on replies and prep packs, and its section in Settings, since Instinct is no longer on WhatsApp.
+
 ## 1.35 (16 December 2026)
 
 - **Interview study** now writes a full study guide for the role, not a long list of questions. The AI researches the company first, using official sources, and never guesses: anything it can't check is marked "not confirmed". The guide has 13 parts: what the interview tests, the company's products and data, a method for answering, data checks, a SQL toolkit, a practice dataset with 8 business questions, a code checklist, tool essentials (such as dbt), turning the answer into production models, short answers, common mistakes, an interview-day checklist and, when known, the interviewer. Every question comes with a full model answer and a "Say it" line to say out loud.

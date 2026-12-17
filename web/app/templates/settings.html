@@ -99,30 +99,6 @@
       <form method="post" action="/agents/{{ key }}/test"><button class="btn" {% if not status[key] or s.running %}disabled{% endif %} onclick="this.textContent='Testing…'">Test</button></form></div>
   </div>{% endfor %}
 </section>
-<section class="card stack" id="instinct">
-  {% set ins = s.instinct or {} %}
-  <div class="row between"><h2>Instinct</h2>
-    <span class="pill {{ 's-applied' if ins.number else '' }}">{{ ('On: opens ' ~ ('Messages' if ins.via == 'messages' else 'WhatsApp')) if ins.number else 'Off' }}</span></div>
-  <p class="small body">Instinct is a personal AI assistant you chat with on WhatsApp or Messages. It can't run inside this app, so the app opens your chat with it, with a message already typed. <strong>Nothing is sent until you press Send</strong>, and only what you see is shared.</p>
-  <ul class="small body" style="margin:0;padding-left:20px;line-height:1.8">
-    <li><strong>Chat with Instinct</strong> in the menu</li>
-    <li><strong>Ask Instinct about this</strong> on interview, test and recruiter replies</li>
-    <li><strong>Ask Instinct to help me prepare</strong> on interview prep packs</li>
-  </ul>
-  <form method="post" action="/settings/instinct" id="instinctForm" class="grid" style="--min:220px;max-width:640px">
-    <label class="field">Chat on
-      <select name="via"><option value="whatsapp" {% if ins.via != 'messages' %}selected{% endif %}>WhatsApp</option>
-        <option value="messages" {% if ins.via == 'messages' %}selected{% endif %}>Messages (iMessage or SMS)</option></select></label>
-    <label class="field">Instinct's number
-      <input type="tel" name="number" autocomplete="off" placeholder="+1 555 010 0000" value="{{ ins.number or '' }}" aria-describedby="instinctHint"></label>
-    <p class="hint" id="instinctHint" style="grid-column:1/-1;margin:0">Enter the number with its country code, as it appears in your chat with Instinct.</p>
-  </form>
-  <div class="row">
-    <button class="btn primary" form="instinctForm">{{ 'Save changes' if ins.number else 'Turn on' }}</button>
-    {% if ins.number %}<a class="btn" href="{{ instinct_link() }}" target="_blank" rel="noopener noreferrer">Open the chat ↗</a>
-    <form method="post" action="/settings/instinct"><input type="hidden" name="via" value="off"><button class="btn">Turn off</button></form>{% endif %}
-  </div>
-</section>
 <section class="card stack" id="phone">
   <div class="row between"><h2>Phone alerts</h2>
     <span class="pill {{ 's-applied' if phone.tested and s.agent == 'claude' else '' }}">{{ 'On' if phone.tested and s.agent == 'claude' else 'Off: alerts go by email' }}</span></div>

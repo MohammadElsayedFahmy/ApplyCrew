@@ -114,7 +114,7 @@ System font stack (`system-ui, -apple-system, "Segoe UI", Roboto, …`). Base 15
 
 **Menu groups** (in `shell.html`): *Overview* (Home, Dashboard, Assistant) · *Job search* (Replies, Waiting on you,
 Accounts) · *Prepare* (Interview prep, Interview study, Resume) · *Settings* (Setup, Schedule and agent, Agent activity).
-Then tools that open elsewhere (Terminal, Crew's browser, Chat with Instinct, Send feedback), marked ↗, then the rounds
+Then tools that open elsewhere (Terminal, Crew's browser, Send feedback), marked ↗, then the rounds
 card. A new page goes into one of the four groups; don't add a fifth without a reason.
 
 ---
@@ -140,7 +140,7 @@ card. A new page goes into one of the four groups; don't add a fifth without a r
 - `.card` with an `h2`. When the section has a status or link, put it on the right:
   `<div class="row between"><h2>…</h2><span class="pill …">…</span></div>`.
 - Then one short paragraph (`.small .body`), then the content, then the section's buttons in a `.row` at the bottom.
-- Settings-style sections: intro → list of what it does → compact form (max 640px) → buttons. (See Instinct, Phone alerts.)
+- Settings-style sections: intro → list of what it does → compact form (max 640px) → buttons. (See Phone alerts.)
 - Don't show an empty card: hide it, or show one line saying what will appear there.
 
 ### Buttons
@@ -216,7 +216,7 @@ Status messages use `role="status"`; failures use `role="alert"`. Alerts go righ
 | Waiting on the AI | Say what it's doing and roughly how long; poll and refresh by itself; never a bare spinner |
 | Errors | Say what failed in plain words, then where to see more ("See why" → Agent activity) |
 | Destructive or costly actions | `confirm()` with the consequence ("Replace this assessment? It uses your AI plan.") |
-| Sending anything | The owner sends it: email via their own email program, Instinct via WhatsApp or Messages with text typed in |
+| Sending anything | The owner sends it: email via their own email program |
 | Settings saved | Redirect back to the section (`#anchor`) with an `.alert.ok` |
 | Setup steps | Before setup: numbered steps on Home. After: folded under "Setup and accounts", opening by themselves if something needs fixing |
 | External links | ↗ at the end; never open the app's own pages in a new tab |
