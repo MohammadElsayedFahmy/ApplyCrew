@@ -610,6 +610,7 @@ print("wrote", out)
     assistant()
     linkedin_messages()
     replies_by_job()
+    interview_stages()
     fixes_130()
     review_fixes()
     security()
@@ -1203,6 +1204,55 @@ def own_chrome_lock():
         A.command = real
         os.environ.pop("APP_PASSWORD")
         A.save_state(browser=before)
+
+
+def interview_stages():
+    """A job's rounds come in date order, each with its result; two roles at one company stay apart."""
+    import datetime as dt
+    day = lambda n: (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=n)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rep = lambda o, n, subject="", stage="", when="": {"outcome": o, "subject": subject, "at": day(n), "date": day(n)[:10], "stage": stage, "when": when}
+    pack = lambda role, stage, n: {"company": "Zeta GmbH", "role": role, "stage": stage, "deadline": day(n), "updated": ""}
+    apps = [{"company": "Zeta", "title": "Senior Analytics Engineer"}, {"company": "Zeta", "title": "Senior Data Engineer"}]
+    packs = [pack("Senior Analytics Engineer", "screening", -9), pack("Senior Analytics Engineer", "behavioral", -4),
+             pack("Senior Analytics Engineer", "technical", 1), pack("Senior Data Engineer", "technical", -3)]
+    res = lambda rs: [(r["stage"], r["result"]) for r in rs]
+    # hiring manager before technical: date order, not a fixed one; a later round means the earlier ones passed
+    reps = [rep("interview", -2, "Next steps"), rep("interview", -10, "Let's talk")]  # newest first
+    assert res(A.pipeline("Zeta", "Senior Analytics Engineer", reps, packs, apps)) == [
+        ("hr", "passed"), ("hiring_manager", "passed"), ("technical", "upcoming")]
+    # its date passed and nothing newer came: waiting; a rejection after it: not passed
+    assert res(A.pipeline("Zeta", "Senior Data Engineer", [rep("interview", -6)], packs, apps)) == [("technical", "waiting")]
+    assert res(A.pipeline("Zeta", "Senior Data Engineer", [rep("rejected", -1), rep("interview", -6)], packs, apps)) == [("technical", "rejected")]
+    # rejected before a round's date: that round is not passed, not upcoming
+    assert res(A.pipeline("Zeta", "Senior Analytics Engineer", [rep("rejected", -1), rep("interview", -10)], packs, apps))[-1] == ("technical", "rejected")
+    # a plain "next steps" after every known round is a new round, so the one before it passed; before them it adds nothing
+    reps = [rep("interview", -1, "Next steps"), rep("interview", -12, "Call with our recruiter")]
+    assert res(A.pipeline("Zeta", "Senior Analytics Engineer", reps, packs[:1], apps[:1])) == [("hr", "passed"), ("interview", "invited")]
+    assert res(A.pipeline("Zeta", "Senior Data Engineer", [rep("interview", -12, "Let's talk"), rep("interview", -11, "Call with our recruiter")][::-1], [], [])) == [("hr", "invited")]
+    # no prep packs: the stage comes from the reply, named or guessed from its subject; an offer passes them all
+    reps = [rep("offer", -1), rep("interview", -3, "Marked by you", "hiring_manager", day(-2)[:16]), rep("interview", -8, "Call with our recruiter")]
+    assert res(A.pipeline("Eta", "Analyst", reps, [], [])) == [("hr", "passed"), ("hiring_manager", "passed"), ("offer", "offer")]
+    assert res(A.pipeline("Eta", "Analyst", [rep("interview", -1, "Let's talk")], [], [])) == [("interview", "invited")]
+    # the owner records a stage and its date: kept on the reply; an unknown stage or a bad date is dropped
+    c = TestClient(main.app)
+    c.post("/mark", data={"company": "Theta", "role": "BI Analyst", "outcome": "interview", "stage": "technical", "when": "2026-01-05T10:00", "tz": "-120"})
+    c.post("/mark", data={"company": "Theta", "role": "BI Analyst", "outcome": "interview", "stage": "boss", "when": "soon"})
+    a, b = sorted([r for r in A.replies() if r["company"] == "Theta"], key=lambda r: r["i"])[:2]
+    assert (a["stage"], a["when"], a["subject"]) == ("technical", "2026-01-05T10:00+02:00", "Marked by you: interview (Technical)"), a
+    assert (b["stage"], b["when"]) == ("", ""), b
+    p = c.get("/replies?sel=%d" % a["i"]).text
+    assert "Interview stages" in p and "Passed" in p and "Invited, no date yet" in p and 'name="stage"' in p and 'type="datetime-local"' in p
+    # rejected after it: not passed, on Replies and on the archived Interview study card
+    time.sleep(1.1)  # marks are timed to the second
+    c.post("/mark", data={"company": "Theta", "role": "BI Analyst", "outcome": "rejected"})
+    write("study/jd/theta-x.json", json.dumps({"company": "Theta", "role": "BI Analyst"}))
+    assert "Not passed" in c.get("/replies?sel=%d" % a["i"]).text
+    sp = c.get("/study").text
+    assert sp.index("Archive ·") < sp.index("<strong>Theta</strong>") < sp.index("Not passed")
+    os.remove(os.path.join(A.WS, "study", "jd", "theta-x.json"))
+    path = os.path.join(A.WS, "tracker", "replies.jsonl")
+    keep = [line for line in open(path, encoding="utf-8") if '"Theta"' not in line]
+    open(path, "w", encoding="utf-8").writelines(keep)
 
 
 def dotted_phones():

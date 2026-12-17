@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.37 (17 December 2026)
+
+- **Interview stages.** Each job you're invited to shows its rounds (HR, Technical, Hiring manager) and the offer, in the order they happened, each with its result: **Passed**, **Not passed**, **Upcoming**, **Waiting for the result** (the date has passed and you haven't heard back) or **Invited, no date yet**. You'll find them on the job's card in Interview study and on Replies. Rejected jobs in the Archive show which stage they stopped at.
+- The stages come from your interview prep packs and the employer's emails. When an email doesn't name the stage, the app guesses from its subject.
+- **Change the status** has a **Stage** and a **date**. Had an interview but no answer yet? Choose Interview, its stage and the date it was: it shows as waiting for the result. The date keeps your time zone.
+- The inbox check records the stage and the date when an email gives them.
+
 ## 1.36 (17 December 2026)
 
 - **Interview study** lists only jobs where an employer invited you to the next step: an HR call, a technical interview, a test or an offer. Jobs you only applied to stay off the list until you hear back. A label shows how many invitations you have. Jobs you pasted yourself, and jobs you already prepared a study guide for, stay too. **Coming up** is now part of this list, not a separate box.

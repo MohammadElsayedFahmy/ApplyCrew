@@ -21,10 +21,24 @@
       <label class="field">Job <span class="hint">Optional</span><input type="text" name="role" maxlength="160"></label></div>{% endif %}
     <label class="field">{{ 'New status' if company or thread else 'What it is' }}<select name="outcome" required>
       {% for o in ('interview', 'assessment', 'offer', 'rejected', 'recruiter_reply', 'other') %}<option value="{{ o }}" {% if o == 'other' and not (company or thread) %}selected{% endif %}>{{ 'Other (say what in the note)' if o == 'other' else o|replace('_', ' ')|capitalize }}</option>{% endfor %}</select></label>
-    <label class="field">Note <span class="hint">e.g. "Asked me for a referral", the reason, or the interview date</span><input type="text" name="note" maxlength="300"></label>
+    {% if company or thread %}<div class="grid" style="--min:200px">
+      <label class="field">Stage <span class="hint">For an interview or a test</span><select name="stage"><option value="">Not sure</option>
+        {% for k, v in (('hr', 'HR'), ('technical', 'Technical'), ('hiring_manager', 'Hiring manager')) %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label class="field">Its date <span class="hint">Optional</span><input type="datetime-local" name="when"></label>
+      <input type="hidden" name="tz"><script>document.currentScript.previousElementSibling.value = new Date().getTimezoneOffset()</script></div>
+    <span class="hint">Had the interview but no answer yet? Choose Interview, its stage and the date it was: it shows as waiting for the result.</span>{% endif %}
+    <label class="field">Note <span class="hint">e.g. "Asked me for a referral", or the reason</span><input type="text" name="note" maxlength="300"></label>
     <div><button class="btn primary">Save</button></div>
   </form>
 </details>
+{%- endmacro %}
+
+{# A job's interview rounds in date order, each with its result. #}
+{% macro rounds(rs) -%}
+<ol class="stack" style="list-style:none;margin:0;padding:0;--gap:6px">{% for r in rs %}
+  <li class="row" style="flex-wrap:nowrap;--gap:8px"><span class="pill s-{{ {'passed': 'applied', 'rejected': 'rejected', 'waiting': 'recruiter_reply', 'offer': 'offer'}.get(r.result, 'interview') }}" style="flex:none">{{ r.label }}</span>
+    <span class="small body">{{ {'passed': 'Passed', 'rejected': 'Not passed', 'upcoming': 'Upcoming', 'waiting': 'Waiting for the result', 'invited': 'Invited, no date yet', 'offer': 'Offer received'}[r.result] }}{% if r.when %} · {{ r.when|when }}{% endif %}</span></li>{% endfor %}
+</ol>
 {%- endmacro %}
 
 {# Progress you tick off: a count and a bar. Pair with tick_script(), which saves each tick and keeps them up to date. #}
