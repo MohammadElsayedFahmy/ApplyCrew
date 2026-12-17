@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.35 (16 December 2026)
+
+- **Interview study** now writes a full study guide for the role, not a long list of questions. The AI researches the company first, using official sources, and never guesses: anything it can't check is marked "not confirmed". The guide has 13 parts: what the interview tests, the company's products and data, a method for answering, data checks, a SQL toolkit, a practice dataset with 8 business questions, a code checklist, tool essentials (such as dbt), turning the answer into production models, short answers, common mistakes, an interview-day checklist and, when known, the interviewer. Every question comes with a full model answer and a "Say it" line to say out loud.
+- The page lists the sources the AI used and anything it couldn't verify.
+- Its **Word copy** is compact and easy to print: A4, Arial 11, code in Consolas on grey, the title and contents on page 1, no page breaks, and "Say it", "Watch out" and "Note" boxes. The file is named after the company and role, for example `Payco_Analytics-Engineer_Interview_Guide.docx`.
+- All Word copies (Interview study, Interview prep, Career plan) use tighter spacing and striped table rows.
+
 ## 1.34 (12 December 2026)
 
 - **Word copies** of Interview study and Interview prep open normally in Word, not in Compatibility Mode.

@@ -239,7 +239,13 @@ os.makedirs(os.path.dirname(out), exist_ok=True)
 data = {"generated": "2026-11-29"}
 if "questions/" in out:
     data.update(company="Northwind", team="Data & Intelligence", role="SAE", summary="SQL and modelling",
-                sections=[{"letter": "A", "title": "Expert SQL", "questions": [
+                sources=[{"title": "Northwind API docs", "url": "https://docs.northwind.example/api"}], not_verified=["Team size"],
+                sections=[{"letter": "1", "title": "What the interview tests", "questions": [],
+                           "body": "| Area | In practice |\n|---|---|\n| SQL | joins at the right grain |\n| dbt | tests and layers |\nSay it: I'll state the grain first.\nWatch out: fan-out joins."},
+                          {"letter": "6", "title": "Practice dataset", "body": "- payments: one row per attempt", "questions": [
+                    {"id": "P1", "title": "Approval rate", "priority": "core", "q": "Approval rate by day?", "clarify": "Per attempt or per payment?",
+                     "model_answer": "```sql\nSELECT 3;\n```", "say_it": "I count per payment, not per attempt."}]},
+                          {"letter": "A", "title": "Expert SQL", "questions": [
                     {"id": "A1", "title": "Fact table design", "priority": "core", "jd": "Strong SQL and dimensional modelling",
                      "q": "Design a fact table for payments", "tests": "grain first", "model_answer": "1. Pick the **grain**.\n```sql\nSELECT 1;\n```\nThen add keys.",
                      "table": {"headers": ["Type", "Grain"], "rows": [["Transaction", "one row per payment"]]},
@@ -305,15 +311,17 @@ print("wrote", out)
     assert by["A2"]["check"] == "not_found" and by["A2"]["priority"] == "nice" and not by["A2"]["requirement_found"]
     assert by["A2"]["verified_by"] == "not checked: confirm it yourself"
     assert by["K1"]["check"] == "needs_you" and by["K1"]["tag"] == "CORE + NICE-TO-HAVE"
-    assert q["counts"] == {"verified": 1, "verified_more": 0, "partial": 0, "not_found": 1, "needs_you": 1} and q["core"] == 2 and q["total"] == 3
+    assert q["counts"] == {"verified": 1, "verified_more": 0, "partial": 0, "not_found": 1, "needs_you": 1} and q["core"] == 3 and q["total"] == 4
+    assert by["P1"]["check"] == "" and q["sources"][0]["section"] == "Company research" and q["not_verified"] == ["Team size"]
     one = lambda angle, srcs: TK.validate({"sections": [{"letter": "Z", "questions": [{"id": "Z1", "your_angle": angle, "angle_sources": srcs}]}]},
                                           TK.job(k))["sections"][0]["questions"][0]["check"]  # noqa: E731
     cvq = [{"file": "profile/cv_text/cv.txt", "quote": "Built a five-stage, 12+ check SQL pipeline that reports daily sales"}]
     assert one("I built it. FILL IN: one example", cvq) == "verified_more"  # backed by the CV, plus one example to add
     assert one("FILL IN: a story", []) == "needs_you" and one("", cvq) == "needs_you" and one("I did it", []) == "not_found"
     assert "<strong>grain</strong>" in page_ and "**grain**" not in page_
-    assert len(q["sources"]) == 2 and q["case_study"]["title"] == "Card portfolio mart"
-    assert "0 of 3 practised" in page_ and "How to read this" in page_ and "1 found, 1 not found" in page_ and "Not found: check it" in page_
+    assert len(q["sources"]) == 3 and q["case_study"]["title"] == "Card portfolio mart"
+    assert "0 of 4 practised" in page_ and "joins at the right grain" in page_ and "Clarify first:" in page_ and "Could not verify" in page_
+    assert "0 of 4 practised" in page_ and "How to read this" in page_ and "1 found, 1 not found" in page_ and "Not found: check it" in page_
     assert "Core only" in page_ and "Not practised yet" in page_ and "Card portfolio mart" in page_ and "localStorage" not in page_
     # ticks: saved on the server per job, shown on the page and in Word; never a path, never another kind
     assert c.post(f"/progress/questions/{k}", data={"key": "A1", "done": "1"}).json() == {"ok": True}
@@ -321,7 +329,7 @@ print("wrote", out)
     c.post(f"/progress/questions/{k}", data={"key": "K1", "done": ""})
     assert TK.ticks("questions", k) == {"A1": True}
     page_ = c.get(f"/study/{k}").text
-    assert "1 of 3 practised" in page_ and re.search(r'data-key="A1" aria-label="Practised: A1\.[^"]*" checked', page_) and "1 of 2 practised" in page_
+    assert "1 of 4 practised" in page_ and re.search(r'data-key="A1" aria-label="Practised: A1\.[^"]*" checked', page_) and "1 of 2 practised" in page_
     assert c.post("/progress/questions/nope", data={"key": "A1", "done": "1"}).status_code == 404
     assert c.post("/progress/elsewhere/" + k, data={"key": "A1", "done": "1"}).status_code == 404
     assert c.post("/progress/questions/..%2F..%2Fconfig", data={"key": "A1", "done": "1"}).status_code == 404
@@ -337,30 +345,37 @@ print("wrote", out)
     assert TK.check_quote("built a five stage 12 check SQL pipeline that reports", cv_line)[0] == "partial"  # 12+ became 12
     assert TK.check_quote("Built a ten-layer pipeline with Kafka and Flink in Rust", cv_line)[0] == "not_found"
     assert TK.check_quote("SQL", cv_line)[0] == "not_found"  # too short to prove anything
-    # Word export: opens in python-docx, has the labels, checks, answers and sources
+    # Word export: the study guide in Word, laid out as asked; opens in python-docx
     from docx import Document as _Doc
+    from docx.oxml.ns import qn
+    from docx.shared import Inches, Pt
     r = c.get(f"/study/{k}/export.docx")
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/vnd.openxmlformats")
-    assert 'filename="Technical-assessment-Northwind' in r.headers["content-disposition"]
+    assert 'filename="Northwind_Senior-Analytics-Engineer_Interview_Guide.docx"' in r.headers["content-disposition"]
     import zipfile
     zx = zipfile.ZipFile(io.BytesIO(r.content)).read  # a running header; no field that makes Word ask to update on every opening
-    assert b"TOC" not in zx("word/document.xml") and b"Interview study" in zx("word/header1.xml") and b"updateFields" not in zx("word/settings.xml")
+    assert b"TOC" not in zx("word/document.xml") and b"Interview study guide" in zx("word/footer1.xml") and b"updateFields" not in zx("word/settings.xml")
+    assert b"<w:br w:type=\"page\"/>" not in zx("word/document.xml")  # no page breaks
     assert b'w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"' in zx("word/settings.xml")  # not "Compatibility Mode"
-    assert b"<w:tblHeader/>" in zx("word/document.xml")  # the tracker's header row repeats on each page
+    assert b"<w:tblHeader/>" in zx("word/document.xml")  # a table's header row repeats on each page
     doc = _Doc(io.BytesIO(r.content))
     text = "\n".join(p.text for p in doc.paragraphs) + "\n".join(c_.text for tb in doc.tables for row in tb.rows for c_ in row.cells)
-    for s in ("Interview study: technical questions with model answers", "Data & Intelligence", "Progress: 1 of 3 questions practised.",
-              "How to use this", "Practice tracker", "A. Expert SQL", "A1. Fact table design", "From the job description: Strong SQL",
+    for s in ("Interview study guide", "Data & Intelligence", "Progress: 1 of 4 practice questions done.", "Contents",
+              "1. What the interview tests", "joins at the right grain", "Say it: I'll state the grain first.", "Watch out: fan-out joins.",
+              "Approval rate by day?", "Per attempt or per payment?", "SELECT 3;", "Say it: I count per payment, not per attempt.", "A. Expert SQL", "A1. Fact table design", "From the job description: Strong SQL",
               "Design a fact table", "What they check:", "SELECT 1;", "one row per payment", "Case study: Card portfolio mart",
-              "What a strong answer shows", "Sources", "not the company's real ones"):
+              "What a strong answer shows"):
         assert s in text, s
+    assert "The real interview tables and questions are unknown." in text
+    striped = [t for t in doc.tables if t.rows[0].cells[0].text == "Area"][0].rows[2].cells[0]._tc  # the second body row
+    assert striped.tcPr.find(qn("w:shd")).get(qn("w:fill")) == "F3F6FA"
+    assert "Northwind API docs" not in text and "kimballgroup" not in text  # sources stay on the page, out of the Word file
+    assert doc.sections[0].left_margin == Inches(0.75) and doc.styles["Normal"].font.name == "Arial" and doc.styles["Normal"].font.size == Pt(11)
+    assert any(r.font.name == "Consolas" and r.font.size == Pt(9) for p in doc.paragraphs for r in p.runs)
     heads = [p.text for p in doc.paragraphs if p.style.name.startswith("Heading")]
     assert "☑  A1. Fact table design" in heads and any(h.startswith("☐  A2.") for h in heads) and "A. Expert SQL" in heads
     labels = [p.text for p in doc.paragraphs if p.text.isupper()]
-    assert {"QUESTION", "MODEL ANSWER", "LEARN IT", "YOUR ANGLE"} <= set(labels), labels
-    tracker = doc.tables[1] if "Done" not in doc.tables[0].rows[0].cells[0].text else doc.tables[0]
-    assert [c_.text for c_ in tracker.rows[0].cells] == ["Done", "Question", "Priority"]
-    assert [c_.text for c_ in tracker.rows[2].cells][:2] == ["☑", "A1. Fact table design"]
+    assert {"QUESTION", "CLARIFY FIRST", "MODEL ANSWER", "LEARN IT", "YOUR ANGLE"} <= set(labels), labels
     assert "**" not in text and any(r.bold and r.text == "grain" for p in doc.paragraphs for r in p.runs)
     assert "“Built a five-stage, 12+ check SQL pipeline that reports daily sales” (cv)" in text and "cv_text/" not in text  # file named once, plainly
     assert c.get("/study/unknown/export.docx", follow_redirects=False).status_code == 303

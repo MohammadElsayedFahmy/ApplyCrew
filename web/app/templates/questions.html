@@ -13,7 +13,7 @@
   .cmp{border-collapse:collapse;font-size:13px;min-width:480px}.cmp th{background:#1F3A5F;color:#fff;text-align:left;padding:6px 8px}
   .cmp td{border-bottom:1px solid var(--soft);padding:6px 8px;vertical-align:top}
 </style>
-{% set title %}{{ j.role or j.company }}{% endset %}{% set lead %}{{ j.company }}{% if q and q.team %} · {{ q.team }}{% endif %} · Technical assessment with answer key{% endset %}
+{% set title %}{{ j.role or j.company }}{% endset %}{% set lead %}{{ j.company }}{% if q and q.team %} · {{ q.team }}{% endif %} · Interview study guide{% endset %}
 {% call head(title, lead, '/study', 'Interview study') %}
   <form method="post" action="/study/{{ j.slug }}/generate"><button class="btn" {% if q %}onclick="return confirm('Replace this assessment? A new one takes 15 to 40 minutes and uses your AI plan.')"{% endif %} {% if task.status == 'running' or not writer_ok %}disabled{% endif %}>{{ 'Write a new assessment' if q else 'Prepare the assessment' }}</button></form>
     {% if q %}<a class="btn primary" href="/study/{{ j.slug }}/export.docx">Download as Word</a>{% endif %}
@@ -43,7 +43,7 @@
 <details class="q card toc" style="padding:0"><summary>Contents · {{ q.sections|length }} sections</summary>
   <div class="ans grid" style="--min:260px;--gap:10px">
     {% for sec in q.sections %}{% set sids = sec.questions|map(attribute='id')|list %}<div class="stack" style="--gap:2px"><a href="#sec-{{ sec.letter }}"><strong>{{ sec.letter }}. {{ sec.title }}</strong></a>
-      <span class="small muted" data-sec="{{ sec.letter }}">{{ sids|select('in', ticks)|list|length }} of {{ sids|length }} practised</span></div>{% endfor %}
+      {% if sids %}<span class="small muted" data-sec="{{ sec.letter }}">{{ sids|select('in', ticks)|list|length }} of {{ sids|length }} practised</span>{% endif %}</div>{% endfor %}
     {% if q.case_study %}<a href="#case"><strong>Case study</strong></a>{% endif %}
     {% if q.sources %}<a href="#sources"><strong>Sources</strong></a>{% endif %}
   </div>
@@ -60,8 +60,9 @@
 {% for s in q.sections %}
 <section class="stack" style="--gap:10px" id="sec-{{ s.letter }}">
   <h2>{{ s.letter }}. {{ s.title }}</h2>
+  {% if s.body %}<div class="card md body qa">{{ s.body|md }}</div>{% endif %}
   {% for x in s.questions %}
-  <div class="tickrow" data-core="{{ 'y' if x.priority != 'nice' }}" data-needs="{{ 'y' if x.check != 'verified' }}" data-sec="{{ s.letter }}">
+  <div class="tickrow" data-core="{{ 'y' if x.priority != 'nice' }}" data-needs="{{ 'y' if x.check and x.check != 'verified' }}" data-sec="{{ s.letter }}">
   <input type="checkbox" class="tick" data-key="{{ x.id }}" aria-label="Practised: {{ x.id }}. {{ x.title or x.q }}" {% if ticks.get(x.id) %}checked{% endif %}>
   <details class="q card" style="padding:0">
     <summary><span><strong>{{ x.id }}. {{ x.title or x.q }}</strong>{% if x.priority != 'core' %}
@@ -69,16 +70,18 @@
     <div class="ans stack qa" style="--gap:10px">
       <div class="stack" style="--gap:6px">{% for kind, part in x.q|blocks %}{% if kind == 'code' %}<pre class="code">{{ part }}</pre>{% else %}<div class="md">{% if loop.first %}<span class="lead">Q:</span>{% endif %}{{ part|md }}</div>{% endif %}{% endfor %}</div>
       {% if x.tests %}<p class="small muted"><span class="lead">Tests:</span>{{ x.tests|replace('**', '') }}</p>{% endif %}
+      {% if x.clarify %}<div class="md"><span class="lead">Clarify first:</span>{{ x.clarify|md }}</div>{% endif %}
       <div class="answer stack" style="--gap:10px">
         <div class="stack" style="--gap:6px"><span class="lead">Model answer:</span>
           {% for kind, part in x.model_answer|blocks %}{% if kind == 'code' %}<pre class="code">{{ part }}</pre>{% else %}<div class="md body">{{ part|md }}</div>{% endif %}{% endfor %}</div>
         {% if x.table and x.table.headers %}<div class="scroll"><table class="cmp"><thead><tr>{% for h in x.table.headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
           <tbody>{% for r in x.table.rows %}{% if r is iterable and r is not string %}<tr>{% for v in r %}<td>{{ v }}</td>{% endfor %}</tr>{% endif %}{% endfor %}</tbody></table></div>{% endif %}
+        {% if x.say_it %}<div class="md" style="background:#E8F5E9;border-radius:10px;padding:10px 12px"><span class="lead">Say it:</span>{{ x.say_it|md }}</div>{% endif %}
         {% if x.learn_it %}<div class="stack" style="--gap:6px;background:#F8FAFC;border-radius:10px;padding:10px 12px"><span class="lead">Learn it:</span>
           {% for kind, part in x.learn_it|blocks %}{% if kind == 'code' %}<pre class="code">{{ part }}</pre>{% else %}<div class="md body">{{ part|md }}</div>{% endif %}{% endfor %}</div>{% endif %}
-        <div class="stack {{ 'fillin' if x.check == 'needs_you' }}" style="--gap:4px;{{ '' if x.check == 'needs_you' else 'padding:0' }}"><div class="md"><span class="lead">Your angle:</span>{{ (x.your_angle or 'FILL IN: a real example from your work')|md }}</div>
+        {% if x.check %}<div class="stack {{ 'fillin' if x.check == 'needs_you' }}" style="--gap:4px;{{ '' if x.check == 'needs_you' else 'padding:0' }}"><div class="md"><span class="lead">Your angle:</span>{{ (x.your_angle or 'FILL IN: a real example from your work')|md }}</div>
           <span><span class="pill {{ {'verified':'s-applied','verified_more':'s-applied','partial':'s-needs_you','not_found':'s-skipped','needs_you':'s-needs_you'}[x.check] }}">{{ x.check_label }}</span>
-          {% for a in x.angle_sources %}<span class="small muted"> “{{ a.quote }}” · {{ a.found_in or a.file }} ({{ {'verified':'found','partial':'partly found','not_found':'not found'}[a.status] }})</span>{% endfor %}</span></div>
+          {% for a in x.angle_sources %}<span class="small muted"> “{{ a.quote }}” · {{ a.found_in or a.file }} ({{ {'verified':'found','partial':'partly found','not_found':'not found'}[a.status] }})</span>{% endfor %}</span></div>{% endif %}
       </div>
       <span class="small muted">{{ x.tag }}{% if x.jd %} · From the job description: {{ x.jd }}{% if not x.requirement_found %} (not word for word){% endif %}{% endif %}{% if x.verified_by %} · Verified: {{ x.verified_by }}{% endif %}</span>
       {% if x.references %}<span class="small"><strong>Docs:</strong> {% for r in x.references %}{% if r.url %}<a href="{{ r.url }}" target="_blank" rel="noopener noreferrer">{{ r.title }} ↗</a>{% else %}{{ r.title }}{% endif %}{{ ' · ' if not loop.last }}{% endfor %}</span>{% endif %}
@@ -99,10 +102,12 @@
 </section>{% endif %}
 
 {% if q.sources %}
-<section class="card stack" id="sources" style="--gap:6px"><h2>Sources</h2><span class="small muted">Official documentation cited in the model answers.</span>
+<section class="card stack" id="sources" style="--gap:6px"><h2>Sources</h2><span class="small muted">What the AI read about the company, and the documentation cited in the model answers. Kept out of the Word file.</span>
   {% for g in q.sources|groupby('section') %}<strong class="small" style="margin-top:6px">{{ g.grouper or 'General' }}</strong>
     {% for r in g.list %}<span class="small">{% if r.url %}<a href="{{ r.url }}" target="_blank" rel="noopener noreferrer">{{ r.title }} ↗</a>{% else %}{{ r.title }}{% endif %}</span>{% endfor %}{% endfor %}
 </section>{% endif %}
+{% if q.not_verified %}<section class="card stack" style="--gap:4px"><h2>Could not verify</h2>
+  <ul style="margin:0;padding-left:20px">{% for v in q.not_verified %}<li class="body">{{ v }}</li>{% endfor %}</ul></section>{% endif %}
 <p class="hint">Lines marked FILL IN need a real story from you. Made {{ q.generated|when }}.</p>
 {{ tick_script('/progress/questions/' ~ j.slug) }}
 <script>
