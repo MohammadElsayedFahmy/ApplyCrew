@@ -2,19 +2,58 @@
 {% block title %}Agent activity · ApplyCrew{% endblock %}
 {% block content %}
 {% from "_ui.html" import head %}
-{% set title %}Agent activity{% endset %}{% set lead %}What the agent wrote during each scheduled or manual run.{% if s.running %} This page refreshes by itself while a run is going.{% endif %}{% endset %}
+{% set title %}Agent activity{% endset %}{% set lead %}What each run did and how it ended. Pick a run to read the agent's full report.{% if s.running %} This page refreshes by itself while a run is going.{% endif %}{% endset %}
 {% call head(title, lead) %}
-  <a class="btn" href="/logs">Refresh</a>
+  <a class="btn" href="/logs?f={{ f }}">Refresh</a>
 {% endcall %}{% if s.running %}<script>setTimeout(() => location.reload(), 5000);</script>{% endif %}
+{% set pill = {'done': ('s-applied', 'Done'), 'failed': ('s-rejected', 'Failed'), 'unfinished': ('s-recruiter_reply', "Didn't finish"), 'stopped': ('s-received', 'Stopped by you'), 'running': ('s-interview', 'Running')} %}
+
+<div class="grid" style="--min:220px">
+  {% for k, label in (('round', 'Last application round'), ('inbox', 'Last inbox check')) %}{% set r = last[k] %}
+  <a class="card stack" href="{{ '/logs?name=' ~ r.name ~ '#detail' if r else '/logs' }}" style="padding:16px;--gap:6px;text-decoration:none;color:inherit">
+    <span class="small muted">{{ label }}</span>
+    {% if r %}<div class="row between"><strong>{{ r.at|when }}</strong><span class="pill {{ pill[r.status][0] }}">{{ pill[r.status][1] }}</span></div>
+    <span class="small body" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ r.line }}</span>
+    {% else %}<strong>Not yet</strong>{% endif %}
+  </a>{% endfor %}
+  <a class="card stack" href="/logs?f=problems" style="padding:16px;--gap:6px;text-decoration:none;color:inherit">
+    <span class="small muted">Problems in the last 7 days</span>
+    <strong class="display" style="font-size:28px;color:{{ 'var(--red-ink)' if problems else 'var(--green-ink)' }}">{{ problems }}</strong>
+    <span class="small body">{{ 'Runs that failed or stopped early. See them.' if problems else 'Every run finished.' }}</span>
+  </a>
+</div>
+
+<div class="row" style="--gap:8px" role="group" aria-label="Show">
+  {% for k, label in (('all', 'All'), ('round', 'Application rounds'), ('inbox', 'Inbox checks'), ('other', 'Other tasks'), ('problems', 'Problems')) %}
+  <a class="chip {{ 'on' if f == k }}" href="/logs?f={{ k }}" {% if f == k %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+</div>
+
 <div class="row" style="align-items:flex-start;--gap:16px">
-  <nav class="card flush" style="flex:1 1 260px;min-width:0" aria-label="Runs">
-    {% for n in names %}{% set job = n[16:-4].rsplit('-', 1) %}<a class="listbtn" href="/logs?name={{ n }}#detail" {% if n == name %}aria-current="true"{% endif %}><time class="small" datetime="{{ n[:4] }}-{{ n[4:6] }}-{{ n[6:8] }}T{{ n[9:11] }}:{{ n[11:13] }}:00Z">{{ (n[:4] ~ '-' ~ n[4:6] ~ '-' ~ n[6:8] ~ 'T' ~ n[9:11] ~ ':' ~ n[11:13] ~ 'Z')|when }}</time><strong class="small">{{ {'round':'Application round','inbox':'Inbox check','task-questions':'Interview assessment','task-plan':'Learning plan','task-coach':'Coach questions','task-review':'CV review','task-tailor':'CV tailoring'}.get(job[0], job[0]|replace('task-check-','Second opinion: ')) }} · {{ agents[job[-1]].label if job[-1] in agents else job[-1] }}</strong></a>
-    {% else %}<p class="muted" style="padding:20px">No runs yet.</p>{% endfor %}
+  <nav class="card flush" style="flex:1 1 300px;min-width:0;max-height:75vh;overflow:auto" aria-label="Runs">
+    {% set ns = namespace(day='') %}
+    {% for r in runs %}
+    {% if r.at[:10] != ns.day %}{% set ns.day = r.at[:10] %}<div class="small muted" style="padding:10px 18px 6px;font-weight:600;background:#F8FAFC;position:sticky;top:0">{{ ns.day|when }}</div>{% endif %}
+    <a class="listbtn" href="/logs?name={{ r.name }}&f={{ f }}#detail" {% if cur and r.name == cur.name %}aria-current="true"{% endif %} style="gap:4px;padding:12px 18px">
+      <div class="row between" style="flex-wrap:nowrap;--gap:8px"><strong class="small">{{ r.label }}</strong>
+        <span class="small muted" style="flex:none">{{ r.at[11:16] }} UTC <span class="pill {{ pill[r.status][0] }}" style="margin-left:6px">{{ pill[r.status][1] }}</span></span></div>
+      <span class="small body" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ r.line }}</span>
+    </a>
+    {% else %}<p class="muted" style="padding:20px">{{ 'No runs yet.' if f == 'all' else 'Nothing here.' }}</p>{% endfor %}
+    {% if hidden %}<a class="listbtn small" href="/logs?f={{ f }}&more=1" style="align-items:center">Show {{ hidden }} older run{{ '' if hidden == 1 else 's' }}</a>{% endif %}
   </nav>
-  <section class="card" id="detail" style="flex:3 1 520px;min-width:0">
-    {% if text %}<pre style="margin:0;white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.55;max-height:70vh;overflow:auto">{{ text }}</pre>
+  <section class="card stack" id="detail" style="flex:3 1 520px;min-width:0;--gap:12px">
+    {% if cur %}
+    <div class="row between" style="align-items:flex-start">
+      <div class="stack" style="--gap:4px"><h2>{{ cur.label }}</h2>
+        <span class="small muted">{{ cur.at|when }} · {{ agents[cur.agent].label if cur.agent in agents else cur.agent }}{% if cur.status != 'running' %} · took {{ cur.mins }} min{% endif %}</span></div>
+      <span class="pill {{ pill[cur.status][0] }}">{{ pill[cur.status][1] }}</span>
+    </div>
+    {% if cur.status == 'failed' %}<div class="alert err" role="alert">{{ cur.line }}</div>
+    {% elif cur.status == 'unfinished' %}<div class="alert warn">This run stopped before it finished, for example because the app restarted. The next run picks up where it left off.</div>{% endif %}
+    {% if cur.body %}<div class="body md" style="max-height:65vh;overflow:auto">{{ cur.body|md }}</div>
+    {% else %}<p class="muted">{{ 'Working… the report appears here when it finishes.' if cur.status == 'running' else 'The agent wrote nothing.' }}</p>{% endif %}
+    <a class="small" href="/logs/raw/{{ cur.name }}" target="_blank" rel="noopener">Raw log ↗</a>
     {% else %}<p class="muted">Pick a run.</p>{% endif %}
   </section>
 </div>
-
 {% endblock %}
