@@ -723,8 +723,7 @@ def edition():
 
 
 def assistant():
-    """The Assistant answers in the background with a read-only agent; Instinct links open a chat with the text typed in."""
-    import re
+    """The Assistant answers in the background with a read-only agent."""
     import sys
     c = TestClient(main.app)
     bindir = tempfile.mkdtemp()
@@ -773,21 +772,10 @@ def assistant():
         assert main.ask_history() == []
     finally:
         os.environ["PATH"] = old_path
-    # Instinct: off until a real number is saved; WhatsApp or Messages links; the typed text is encoded, never sent
-    assert "Chat with Instinct" not in c.get("/").text and main.instinct_link() == ""
-    assert "doesn" in c.post("/settings/instinct", data={"via": "whatsapp", "number": "call me"}, follow_redirects=True).text
-    c.post("/settings/instinct", data={"via": "whatsapp", "number": "+971 50-123 4567"})
-    assert main.instinct_link() == "https://wa.me/971501234567" and 'href="https://wa.me/971501234567"' in c.get("/").text
-    assert "Ask Instinct instead" not in c.get("/ask").text  # removed from the Assistant page: it didn't work well
-    st = c.get("/settings").text
-    assert "On: opens WhatsApp" in st and "Open the chat" in st and "Turn off" in st and 'form="instinctForm"' in st
-    assert main.instinct_link("Hi & bye") == "https://wa.me/971501234567?text=Hi%20%26%20bye"
-    rep = c.get("/replies").text
-    assert re.search(r'href="https://wa\.me/971501234567\?text=Help%20me%20with%20my%20interview%20from%20Northwind', rep), "Ask Instinct on an interview reply"
-    c.post("/settings/instinct", data={"via": "messages", "number": "+971501234567"})
-    assert main.instinct_link("x") == "sms:+971501234567?body=x"
-    c.post("/settings/instinct", data={"via": "off", "number": ""})
-    assert main.instinct_link() == "" and "Chat with Instinct" not in c.get("/").text
+    # Instinct is gone: no menu link, no buttons, no settings, no route
+    pages = c.get("/").text + c.get("/settings").text + c.get("/replies").text + c.get("/ask").text
+    assert "Instinct" not in pages and not hasattr(main, "instinct_link")
+    assert c.post("/settings/instinct", data={"via": "whatsapp", "number": "+971501234567"}).status_code in (404, 405)
 
 
 def linkedin_messages():
@@ -909,14 +897,14 @@ def replies_by_job():
         for n in ("Acme", "Beta", "Gamma"):
             write(f"applications/t_{n}/report.md", f"# {n}\n## Job description\nSQL.\n")
         sp = c.get("/study").text
-        order = [sp.index(k) for k in ("Coming up · 1", "<strong>Acme</strong>", "Practise for a job", "<strong>Beta</strong>",
-                                        "Archive · 1", "<strong>Gamma</strong>")]
+        order = [sp.index(k) for k in ("Practise for a job", "1 invited", "<strong>Acme</strong>", "Archive · 1", "<strong>Gamma</strong>")]
         assert order == sorted(order) and sp.count("<strong>Acme</strong>") == 1, order
+        assert "<strong>Beta</strong>" not in sp  # applied, not invited yet: nothing to practise for
         for n in ("Acme", "Beta", "Gamma"):
             shutil.rmtree(os.path.join(A.WS, "applications", f"t_{n}"))
         write("tracker/replies.jsonl", "")
         sp = c.get("/study").text
-        assert "Coming up" not in sp and "Archive ·" not in sp
+        assert "invited</span>" not in sp and "Archive ·" not in sp
         # a recruiter's job with no application, rejected later (by phone): its old good news closes everywhere
         write("tracker/replies.jsonl", "\n".join(json.dumps(x) for x in (
             {"date": "2026-12-07", "company": "Kappa Bank (via Hunters)", "outcome": "recruiter_reply", "subject": "Right to represent"},
@@ -929,7 +917,7 @@ def replies_by_job():
         assert "Right to represent" not in c.get("/").text and "Right to represent" not in c.get("/dashboard").text
         assert "Let&#39;s talk" in c.get("/").text
         sp = c.get("/study").text
-        assert sp.index("Coming up · 1") < sp.index("<strong>Payco</strong>") < sp.index("Practise for a job")
+        assert sp.index("1 invited") < sp.index("<strong>Payco</strong>") < sp.index("Archive ·")
         assert sp.index("Archive ·") < sp.index("<strong>Kappa Bank</strong>")
         for n in ("kappa-x", "payco-x"):
             os.remove(os.path.join(A.WS, "study", "jd", f"{n}.json"))

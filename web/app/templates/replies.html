@@ -36,10 +36,8 @@
     {% if cur.outcome == 'rejected' %}<div class="alert" style="background:#F8FAFC"><span><strong>Reason, in their words:</strong> {{ cur.replies|selectattr('outcome', 'equalto', 'rejected')|map(attribute='reason')|first or 'No reason given' }}</span></div>
     {% elif cur.outcome in ('interview','assessment','offer') %}<div class="alert info">A real next step. The crew emailed you an alert and, if Ashford is on, wrote a prep pack under Interview prep.</div>
     {% elif cur.outcome == 'recruiter_reply' %}<div class="alert warn">A recruiter is waiting on an answer only you should give. The crew never replies for you{{ ': check the draft below, then send it yourself' if cur.replies|selectattr('draft')|list else '' }}.</div>{% endif %}
-    {% if cur.app is defined or (cur.outcome in ('interview','assessment','offer','recruiter_reply') and instinct_link()) %}<div class="row">
-      {% if cur.app is defined %}<a class="btn" href="/application/{{ cur.app }}">Open application</a>{% endif %}
-      {% if cur.outcome in ('interview','assessment','offer','recruiter_reply') and instinct_link() %}<a class="btn" target="_blank" rel="noopener noreferrer"
-        href="{{ instinct_link('Help me with my ' ~ (cur.outcome|replace('_',' ')) ~ ' from ' ~ (cur.company or 'a company') ~ (' for the ' ~ cur.role ~ ' role' if cur.role else '') ~ '.') }}">Ask Instinct about this ↗</a>{% endif %}</div>{% endif %}
+    {% if cur.app is defined %}<div class="row">
+      <a class="btn" href="/application/{{ cur.app }}">Open application</a></div>{% endif %}
     {{ mark(cur.company, cur.role or '', '/replies?sel=' ~ cur.replies[0].i ~ '#detail', thread=cur.replies[0].thread if not cur.company else '') }}
     {% for r in cur.replies %}
     <article class="stack" style="--gap:6px;{{ 'border-top:1px solid var(--soft);padding-top:14px' if not loop.first }}">

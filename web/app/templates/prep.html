@@ -11,8 +11,6 @@
   {% if p.status %}<span class="pill s-{{ 'ready' if p.status == 'upcoming' else 'rejected' if p.status == 'rejected' else 'recruiter_reply' if p.status == 'past' else 'applied' }}">{{ 'Was ' ~ (p.deadline|when) if p.status == 'past' else p.status }}</span>{% endif %}
   {% if rows|length > 1 %}{% for r in rows if r.slug != p.slug %}<a class="chip" href="/prep?slug={{ r.slug }}">{{ r.company }}</a>{% endfor %}{% endif %}
   <a class="btn primary" href="/prep/{{ p.slug }}/export.docx">Download as Word</a>
-  {% if instinct_link() %}<a class="btn" target="_blank" rel="noopener noreferrer"
-    href="{{ instinct_link('Help me prepare for my ' ~ (p.stage or 'next') ~ ' interview with ' ~ p.company ~ (' for the ' ~ p.role ~ ' role' if p.role else '') ~ '.') }}">Ask Instinct to help me prepare ↗</a>{% endif %}
 {% endcall %}
 {% if p.status == 'past' %}<div class="alert warn">This was {{ p.deadline|when }}. How did it go? <a href="/replies">Change the status on Replies</a> (interview, offer, rejected or other), and every page follows.</div>{% endif %}
 {% if p.invitation %}<div class="alert info">{{ p.invitation }}</div>{% endif %}
