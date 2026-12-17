@@ -899,15 +899,54 @@ def run_now(kind: str):
     return back("/logs")
 
 
+RUN_KINDS = {"round": "Application round", "inbox": "Inbox check", "task-questions": "Interview study guide", "task-plan": "Learning plan",
+             "task-coach": "Coach questions", "task-review": "CV review", "task-tailor": "CV tailoring", "task-prep": "Interview prep"}
+RUN_SHOW = {"all": None, "round": ("round",), "inbox": ("inbox",), "other": (), "problems": ()}
+
+
+def run_info(name, running):
+    """One run's log as a row: what it was, when, how it ended, and its first line, which is the agent's own summary."""
+    m = re.fullmatch(r"(\d{8})-(\d{6})-(.+)-([a-z]+)\.log", name)
+    if not m:
+        return None
+    path = os.path.join(A.LOGS, name)
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        text = fh.read()[-60000:]
+    body, end = text.split(" UTC\n", 1)[-1], ""
+    if "\n[finished: " in body:
+        body, end = body.rsplit("\n[finished: ", 1)
+        end = end.split("]")[0]
+    body = body.strip()
+    status = ("running" if name == running else "done" if end == "0" else "stopped" if end == "stopped by you"
+              else "failed" if end else "unfinished")
+    if status == "failed":
+        line = A.why(body)
+    else:
+        lines = (re.sub(r"[*`]", "", x).strip(" -#") for x in body.splitlines() if x.strip() and not x.lstrip().startswith("#"))
+        line = re.split(r"(?<=[.!?])\s", next(lines, ""), maxsplit=1)[0]
+    at = dt.datetime.strptime(m[1] + m[2], "%Y%m%d%H%M%S").replace(tzinfo=dt.timezone.utc)
+    kind = m[3]
+    return {"name": name, "at": at.isoformat(), "kind": kind, "agent": m[4], "body": body, "status": status,
+            "label": RUN_KINDS.get(kind) or kind.replace("task-check-", "Second opinion: ").replace("task-", "").replace("-", " ").capitalize(),
+            "line": line[:200] or {"running": "Running now…", "unfinished": "Stopped before it finished, for example when the app restarted."}.get(status, "No output."),
+            "mins": max(0, round((os.path.getmtime(path) - at.timestamp()) / 60))}
+
+
 @app.get("/logs", response_class=HTMLResponse)
-def logs(request: Request, name: str = ""):
+def logs(request: Request, name: str = "", f: str = "all", more: int = 0):
+    """Runs newest first, a day at a time, each with how it ended and its summary; the chosen one in full.
+    ponytail: reads every log it lists on each visit; they're a few KB each, so a cache only if this gets slow"""
     names = sorted((n for n in os.listdir(A.LOGS) if os.path.isfile(os.path.join(A.LOGS, n))), reverse=True) if os.path.isdir(A.LOGS) else []
-    name = name if name in names else (names[0] if names else "")
-    text = ""
-    if name:
-        with open(os.path.join(A.LOGS, name), encoding="utf-8", errors="replace") as fh:
-            text = fh.read()[-60000:]
-    return page(request, "logs", names=names[:120], name=name, text=text)
+    running = (A.state().get("running") or {}).get("log", "")
+    runs = [r for r in (run_info(n, running) for n in names[:400]) if r]
+    f = f if f in RUN_SHOW else "all"
+    shown = [r for r in runs if f == "all" or (f == "problems" and r["status"] in ("failed", "unfinished"))
+             or (f == "other" and r["kind"] not in ("round", "inbox")) or r["kind"] in (RUN_SHOW[f] or ())]
+    cur = next((r for r in runs if r["name"] == name), None) or next(iter(shown), None)
+    week = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=7)).isoformat()
+    last = {k: next((r for r in runs if r["kind"] == k and r["status"] != "running"), None) for k in ("round", "inbox")}
+    return page(request, "logs", runs=shown[:None if more else 30], hidden=max(0, len(shown) - 30) if not more else 0, cur=cur, f=f,
+                last=last, problems=sum(1 for r in runs if r["status"] in ("failed", "unfinished") and r["at"] >= week))
 
 
 @app.get("/logs/raw/{name}", response_class=PlainTextResponse)

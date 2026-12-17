@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.39 (17 December 2026)
+
+- **Agent activity** is easier to use. At the top: your last application round and last inbox check, each with how it ended and what it found, and how many runs had a problem in the last 7 days.
+- Runs are grouped by day. Each one shows its result (Done, Failed, Didn't finish, Stopped by you or Running) and the agent's own one-line summary. Filter by application rounds, inbox checks, other tasks or problems. The newest 30 show first, and **Show older runs** lists the rest.
+- Pick a run to read the agent's report, now formatted with headings, lists and bold text, plus how long the run took. A failed run shows why at the top. The raw log is one click away.
+
 ## 1.38 (17 December 2026)
 
 - **Rescheduled interviews** update the app. When an employer moves an interview or a test to a new day or time, the inbox check records the new time, even when the email is a reply in a thread it has already seen, and sends you an alert. The job's stage shows the new date, and so does its prep pack under Interview prep. The newest email wins, whether the interview moved earlier or later.
