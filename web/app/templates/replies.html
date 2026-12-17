@@ -1,7 +1,7 @@
 {% extends "shell.html" %}
 {% block title %}Replies · ApplyCrew{% endblock %}
 {% block content %}
-{% from "_ui.html" import head, mark %}
+{% from "_ui.html" import head, mark, rounds %}
 {% set title %}Replies{% endset %}{% set lead %}Employer emails and recruiter messages, one row per job, in their own words. What needs you comes first. Rejections clear themselves; press Done on anything else you've dealt with.{% endset %}
 {{ head(title, lead) }}
 {% macro row(j) %}{% set r = j.replies[0] %}
@@ -36,6 +36,7 @@
     {% if cur.outcome == 'rejected' %}<div class="alert" style="background:#F8FAFC"><span><strong>Reason, in their words:</strong> {{ cur.replies|selectattr('outcome', 'equalto', 'rejected')|map(attribute='reason')|first or 'No reason given' }}</span></div>
     {% elif cur.outcome in ('interview','assessment','offer') %}<div class="alert info">A real next step. The crew emailed you an alert and, if Ashford is on, wrote a prep pack under Interview prep.</div>
     {% elif cur.outcome == 'recruiter_reply' %}<div class="alert warn">A recruiter is waiting on an answer only you should give. The crew never replies for you{{ ': check the draft below, then send it yourself' if cur.replies|selectattr('draft')|list else '' }}.</div>{% endif %}
+    {% if cur.rounds %}<div class="stack" style="--gap:8px"><strong class="small">Interview stages</strong>{{ rounds(cur.rounds) }}</div>{% endif %}
     {% if cur.app is defined %}<div class="row">
       <a class="btn" href="/application/{{ cur.app }}">Open application</a></div>{% endif %}
     {{ mark(cur.company, cur.role or '', '/replies?sel=' ~ cur.replies[0].i ~ '#detail', thread=cur.replies[0].thread if not cur.company else '') }}

@@ -686,7 +686,7 @@ def _text(r, keys):
 
 
 APP_KEYS = ("date", "at", "company", "title", "location", "url", "channel", "cv", "salary_given", "report", "status")
-REPLY_KEYS = ("date", "at", "company", "role", "inbox", "outcome", "subject", "reason", "text", "gmail", "thread", "link", "draft")
+REPLY_KEYS = ("date", "at", "company", "role", "inbox", "outcome", "subject", "reason", "text", "gmail", "thread", "link", "draft", "stage", "when")
 
 
 def applications():
@@ -782,19 +782,95 @@ def decisions(reps=None):
 MARKS = ("interview", "assessment", "offer", "rejected", "recruiter_reply", "other")
 
 
-def mark(company, role, outcome, note="", thread=""):
+def mark(company, role, outcome, note="", thread="", stage="", when="", tz=""):
     """The owner's own news, from a phone call or a meeting: saved as a reply, so every page that reads replies agrees.
-    A message from an unknown company is changed through its thread instead."""
+    A message from an unknown company is changed through its thread instead. An interview or a test can name its stage
+    and its date; a date already passed with no newer news shows as waiting for the result."""
     if outcome not in MARKS or not (company.strip() or thread.strip()):
         return False
+    stage = stage if stage in STAGES and stage != "interview" and outcome in ("interview", "assessment") else ""
+    when = when if re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d", when or "") and outcome in ("interview", "assessment") else ""
+    if when and re.fullmatch(r"-?\d{1,3}", tz or "") and abs(int(tz)) <= 840:  # the browser's offset: the app may run in UTC
+        when += "%s%02d:%02d" % ("-" if int(tz) > 0 else "+", abs(int(tz)) // 60, abs(int(tz)) % 60)
     now = dt.datetime.now(dt.timezone.utc)
+    what = note.strip()[:80] if outcome == "other" and note.strip() else outcome.replace("_", " ") + (f" ({STAGES[stage]})" if stage else "")
     row = {"date": now.strftime("%Y-%m-%d"), "at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "company": company.strip()[:120],
-           "role": role.strip()[:160], "inbox": "You", "outcome": outcome, "subject": "Marked by you: " + (note.strip()[:80] if outcome == "other" and note.strip() else outcome.replace("_", " ")),
+           "role": role.strip()[:160], "inbox": "You", "outcome": outcome, "subject": "Marked by you: " + what, "stage": stage, "when": when,
            "text": note.strip()[:2000], "reason": note.strip()[:300] if outcome == "rejected" else "", "thread": "" if company.strip() else thread.strip()[:200]}
     os.makedirs(os.path.join(WS, "tracker"), exist_ok=True)
     with open(os.path.join(WS, "tracker", "replies.jsonl"), "a", encoding="utf-8") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
     return True
+
+
+STAGES = {"hr": "HR", "technical": "Technical", "hiring_manager": "Hiring manager", "interview": "Interview"}
+PREP_STAGES = {"screening": "hr", "video": "hr", "technical": "technical", "assessment": "technical", "behavioral": "hiring_manager", "final": "hiring_manager"}
+# ponytail: a guess from the subject when nobody named the stage; the owner corrects it with Change the status
+STAGE_WORDS = (("technical", ("technical", "coding", "assessment", "case study", "take-home", "take home", "test")),
+               ("hiring_manager", ("hiring manager", "team lead", "final", "behavioral", "behavioural")),
+               ("hr", ("recruiter", "hr ", "screening", "phone screen", "intro call", "talent")))
+
+
+def _ts(v):
+    """An ISO date or time as an aware datetime (a time without a zone is the owner's local time), else None."""
+    try:
+        t = dt.datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else t.astimezone()
+
+
+def reply_stage(r):
+    if r.get("stage") in STAGES:
+        return r["stage"]
+    if r["outcome"] == "assessment":
+        return "technical"
+    t = " " + r["subject"].lower() + " "
+    return next((k for k, ws in STAGE_WORDS if any(w in t for w in ws)), "interview")
+
+
+def pipeline(company, role, reps, packs, apps):
+    """One job's interview rounds, in date order (employers don't all run HR, technical and hiring manager in that order),
+    each with its result: passed (a later round or an offer came), rejected, upcoming, waiting (its date passed and
+    nothing newer came) or invited (no date yet). The rounds come from the job's prep packs and its replies (newest first)."""
+    words = lambda t: set(re.findall(r"\w+", (t or "").lower()))
+    ck = company_key(company)
+    titles = {a["title"] for a in apps if company_key(a["company"]) == ck} | {role}
+    rounds = {}
+
+    def add(stage, when, seen):
+        r = rounds.setdefault(stage, {"stage": stage, "label": STAGES[stage], "when": "", "seen": seen})
+        if when and (not r["when"] or (_ts(when) or now()) > (_ts(r["when"]) or now())):
+            r["when"] = when  # a later date for the same stage: rescheduled, or a second round of it
+        r["seen"] = min(r["seen"], seen)
+    for p in packs:  # a pack belongs to the role at that company its title fits best
+        best = max(titles, key=lambda t: len(words(p["role"]) & words(t)))
+        if company_key(p["company"]) == ck and len(words(p["role"]) & words(role)) >= len(words(p["role"]) & words(best)):
+            add(PREP_STAGES.get(p["stage"].lower(), "interview"), p["deadline"], p["deadline"] or p["updated"])
+    for r in reversed(reps):  # oldest first
+        if r["outcome"] in ("interview", "assessment"):
+            st, seen = reply_stage(r), r["at"] or r["date"]
+            if st != "interview":
+                add(st, r["when"], seen)
+                continue
+            # a plain "next steps" is a new round only once every known round is dated and behind it; else it schedules one of them
+            dated = [_ts(x["when"]) for x in rounds.values()]
+            if not rounds or (all(dated) and (_ts(r["when"] or seen) or now()) > max(dated)):
+                key = f"interview{len(rounds)}"
+                rounds[key] = {"stage": "interview", "label": STAGES["interview"], "when": r["when"], "seen": seen}
+    out = sorted(rounds.values(), key=lambda r: (_ts(r["when"] or r["seen"]) or now()))
+    named = [i for i, r in enumerate(out) if r["stage"] != "interview"]  # an undated plain invite before a named round was that round
+    out = [r for i, r in enumerate(out) if r["stage"] != "interview" or r["when"] or not any(n > i for n in named)]
+    offer = next((r for r in reps if r["outcome"] == "offer"), None)
+    no = next((r["outcome"] for r in reps if r["outcome"] not in ("received", "recruiter_reply", "other")), "") == "rejected"
+    soon = now() - dt.timedelta(hours=2)
+    for i, r in enumerate(out):
+        t = _ts(r["when"])
+        r["result"] = ("passed" if i < len(out) - 1 or offer else "rejected" if no else
+                       "upcoming" if t and t > soon else "waiting" if t else "invited")
+    if offer:
+        out.append({"stage": "offer", "label": "Offer", "when": "", "result": "offer"})
+    return out
 
 
 def reply_key(r):

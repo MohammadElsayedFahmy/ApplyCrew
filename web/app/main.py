@@ -427,8 +427,8 @@ def application(request: Request, i: int):
 
 @app.post("/mark")
 def mark(company: str = Form(""), role: str = Form(""), outcome: str = Form(...), note: str = Form(""), thread: str = Form(""),
-         to: str = Form("/replies")):
-    A.mark(company, role, outcome, note, thread)
+         stage: str = Form(""), when: str = Form(""), tz: str = Form(""), to: str = Form("/replies")):
+    A.mark(company, role, outcome, note, thread, stage, when, tz)
     return back(to if re.fullmatch(r"/[\w/?=&#.-]*", to) and not to.startswith("//") else "/replies")
 
 
@@ -447,6 +447,8 @@ def replies(request: Request, sel: int = -1):
         groups["needs" if j["outcome"] in POSITIVE + ("other",) else "decisions" if j["outcome"] == "bounced" else "received"].append(j)
     cur = next((j for j in jobs if any(r["i"] == sel for r in j["replies"])), None)
     cur = cur or next(iter(groups["needs"] + groups["decisions"] + groups["received"]), None)
+    if cur and cur["outcome"] in ("interview", "assessment", "offer", "rejected"):
+        cur["rounds"] = A.pipeline(cur["company"], cur["role"], cur["replies"], A.preps(), A.applications())
     return page(request, "replies", groups=groups, cur=cur, total=len(rows), cleared=cleared)
 
 
@@ -551,16 +553,22 @@ def study(request: Request, msg: str = ""):
     key = lambda co, role: (" ".join(co.lower().split()), " ".join((role or "").lower().split()))
     states, reps = {}, A.replies()
     by_company = A.decisions(reps)  # pasted jobs and recruiter roles have no application: their company's latest answer
-    for a in A.match_replies(A.applications(), reps):  # newest application first
+    apps, packs, byjob = A.match_replies(A.applications(), reps), A.preps(), {}
+    for a in apps:  # newest application first
         states.setdefault(key(a["company"], a["title"]), a["state"])
-    groups, past = {"next": [], "open": [], "archive": []}, past_interviews()
+        byjob.setdefault(key(a["company"], a["title"]), a)
+    groups = {"next": [], "open": [], "archive": []}
     for j in newest_first(one_per_role(jobs)):
         s = states.get(key(j["company"], j["role"])) or by_company.get(A.company_key(j["company"]), "")
         # only invited jobs, ones pasted by hand, and ones with an assessment already made: a bare application isn't worth practising for yet
         kept = j["kind"] == "pasted" or j["ready"] or j["task"].get("status") == "running"
         g = "next" if s in ("interview", "assessment", "offer") else "archive" if s in ("rejected", "bounced") else "open" if kept else ""
+        if g in ("next", "archive"):
+            a = byjob.get(key(j["company"], j["role"]))
+            jr = a["replies"] if a else [r for r in reps if A.company_key(r["company"]) == A.company_key(j["company"])]
+            j = j | {"rounds": A.pipeline(j["company"], j["role"], jr, packs, apps)}
         if g:
-            groups[g].append(j | {"state": s, "was": past.get(A.company_key(j["company"]), "") if s in ("interview", "assessment") else ""})
+            groups[g].append(j | {"state": s})
     return page(request, "study", jobs=groups["next"] + groups["open"], invited=len(groups["next"]), archive=groups["archive"], plan=TK.plan(), plan_task=TK.status("plan"), progress=TK.plan_progress(), msg=msg,
                 review=TK.review(), review_task=TK.status("review"), coach=TK.coach(), coach_task=TK.status("coach"),
                 answers=(TK.coach_answers().get("answers") or {}), cvs=A.files("cv"))

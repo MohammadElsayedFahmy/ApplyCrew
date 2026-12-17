@@ -1,7 +1,7 @@
 {% extends "shell.html" %}
 {% block title %}Interview study · ApplyCrew{% endblock %}
 {% block content %}
-{% from "_ui.html" import head %}
+{% from "_ui.html" import head, rounds %}
 {% set title %}Interview study{% endset %}{% set lead %}Questions to practise for a specific job, and a learning plan for the skills your target jobs keep asking for. Your AI agent writes them from the job description and your real experience.{% endset %}
 {{ head(title, lead) }}
 {% if msg %}<div class="alert err" role="alert">{{ msg }}</div>{% endif %}
@@ -11,9 +11,10 @@
       <div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><strong>{{ j.company }}</strong>
         <span class="pill {{ 's-' ~ j.state if j.state in ('interview','assessment','offer','rejected','bounced') else 's-applied' if j.ready else ('s-ready' if j.task.status == 'running' else '') }}">{{ j.state|replace('_',' ') if j.state in ('interview','assessment','offer','rejected','bounced') else 'Ready' if j.ready else ('Writing…' if j.task.status == 'running' else ('Pasted' if j.kind == 'pasted' else 'Applied')) }}</span></div>
       <span class="small muted">{{ j.role }}</span>
+      {% if j.rounds %}{{ rounds(j.rounds) }}{% endif %}
       {% if j.ready %}<a class="btn" href="/study/{{ j.slug }}" style="align-self:flex-start">Open assessment</a>
       {% else %}<form method="post" action="/study/{{ j.slug }}/generate"><button class="btn" {% if j.task.status == 'running' or not writer_ok %}disabled{% endif %}>Prepare the assessment</button></form>{% endif %}
-      {% if j.was %}<span class="small" style="color:var(--orange-ink);font-weight:600">Was {{ j.was|when }}. How did it go? <a href="/replies">Change the status on Replies</a>.</span>{% endif %}
+      {% if j.rounds and j.rounds[-1].result == 'waiting' %}<span class="small" style="color:var(--orange-ink);font-weight:600">Heard back? <a href="/replies">Change the status on Replies</a>.</span>{% endif %}
     </div>{% endmacro %}
 
 <section class="card stack" id="practise">
