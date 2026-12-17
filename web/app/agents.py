@@ -803,7 +803,7 @@ def mark(company, role, outcome, note="", thread="", stage="", when="", tz=""):
     return True
 
 
-STAGES = {"hr": "HR", "technical": "Technical", "hiring_manager": "Hiring manager", "interview": "Interview"}
+STAGES = {"hr": "HR", "technical": "Technical", "hiring_manager": "Hiring Manager", "interview": "Interview"}
 PREP_STAGES = {"screening": "hr", "video": "hr", "technical": "technical", "assessment": "technical", "behavioral": "hiring_manager", "final": "hiring_manager"}
 # ponytail: a guess from the subject when nobody named the stage; the owner corrects it with Change the status
 STAGE_WORDS = (("technical", ("technical", "coding", "assessment", "case study", "take-home", "take home", "test")),
@@ -838,20 +838,20 @@ def pipeline(company, role, reps, packs, apps):
     titles = {a["title"] for a in apps if company_key(a["company"]) == ck} | {role}
     rounds = {}
 
-    def add(stage, when, seen):
-        r = rounds.setdefault(stage, {"stage": stage, "label": STAGES[stage], "when": "", "seen": seen})
-        if when and (not r["when"] or (_ts(when) or now()) > (_ts(r["when"]) or now())):
-            r["when"] = when  # a later date for the same stage: rescheduled, or a second round of it
+    def add(stage, when, seen, told):
+        r = rounds.setdefault(stage, {"stage": stage, "label": STAGES[stage], "when": "", "seen": seen, "told": ""})
+        if when and told >= r["told"]:
+            r["when"], r["told"] = when, told  # the newest news wins: a moved interview, earlier or later
         r["seen"] = min(r["seen"], seen)
     for p in packs:  # a pack belongs to the role at that company its title fits best
         best = max(titles, key=lambda t: len(words(p["role"]) & words(t)))
         if company_key(p["company"]) == ck and len(words(p["role"]) & words(role)) >= len(words(p["role"]) & words(best)):
-            add(PREP_STAGES.get(p["stage"].lower(), "interview"), p["deadline"], p["deadline"] or p["updated"])
+            add(PREP_STAGES.get(p["stage"].lower(), "interview"), p["deadline"], p["deadline"] or p["updated"], p["updated"])
     for r in reversed(reps):  # oldest first
         if r["outcome"] in ("interview", "assessment"):
             st, seen = reply_stage(r), r["at"] or r["date"]
             if st != "interview":
-                add(st, r["when"], seen)
+                add(st, r["when"], seen, seen)
                 continue
             # a plain "next steps" is a new round only once every known round is dated and behind it; else it schedules one of them
             dated = [_ts(x["when"]) for x in rounds.values()]

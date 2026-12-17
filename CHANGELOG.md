@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.38 (17 December 2026)
+
+- **Rescheduled interviews** update the app. When an employer moves an interview or a test to a new day or time, the inbox check records the new time, even when the email is a reply in a thread it has already seen, and sends you an alert. The job's stage shows the new date, and so does its prep pack under Interview prep. The newest email wins, whether the interview moved earlier or later.
+- The stage is now spelled **Hiring Manager**.
+
 ## 1.37 (17 December 2026)
 
 - **Interview stages.** Each job you're invited to shows its rounds (HR, Technical, Hiring manager) and the offer, in the order they happened, each with its result: **Passed**, **Not passed**, **Upcoming**, **Waiting for the result** (the date has passed and you haven't heard back) or **Invited, no date yet**. You'll find them on the job's card in Interview study and on Replies. Rejected jobs in the Archive show which stage they stopped at.

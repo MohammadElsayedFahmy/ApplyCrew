@@ -23,7 +23,7 @@
       {% for o in ('interview', 'assessment', 'offer', 'rejected', 'recruiter_reply', 'other') %}<option value="{{ o }}" {% if o == 'other' and not (company or thread) %}selected{% endif %}>{{ 'Other (say what in the note)' if o == 'other' else o|replace('_', ' ')|capitalize }}</option>{% endfor %}</select></label>
     {% if company or thread %}<div class="grid" style="--min:200px">
       <label class="field">Stage <span class="hint">For an interview or a test</span><select name="stage"><option value="">Not sure</option>
-        {% for k, v in (('hr', 'HR'), ('technical', 'Technical'), ('hiring_manager', 'Hiring manager')) %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+        {% for k, v in (('hr', 'HR'), ('technical', 'Technical'), ('hiring_manager', 'Hiring Manager')) %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
       <label class="field">Its date <span class="hint">Optional</span><input type="datetime-local" name="when"></label>
       <input type="hidden" name="tz"><script>document.currentScript.previousElementSibling.value = new Date().getTimezoneOffset()</script></div>
     <span class="hint">Had the interview but no answer yet? Choose Interview, its stage and the date it was: it shows as waiting for the result.</span>{% endif %}
