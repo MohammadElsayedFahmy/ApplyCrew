@@ -1225,6 +1225,12 @@ def interview_stages():
     assert res(A.pipeline("Zeta", "Senior Data Engineer", [rep("rejected", -1), rep("interview", -6)], packs, apps)) == [("technical", "rejected")]
     # rejected before a round's date: that round is not passed, not upcoming
     assert res(A.pipeline("Zeta", "Senior Analytics Engineer", [rep("rejected", -1), rep("interview", -10)], packs, apps))[-1] == ("technical", "rejected")
+    # rescheduled by a newer email, earlier or later, past its old date: the new date counts
+    old = {**pack("Senior Analytics Engineer", "technical", -1), "updated": day(-5)[:10]}
+    for n, result in ((2, "upcoming"), (-3, "waiting")):
+        moved = [rep("interview", -2, "New time for your interview", "technical", day(n)[:16] + "+00:00")]
+        rs = A.pipeline("Zeta", "Senior Analytics Engineer", moved, [old], apps)
+        assert [(r["stage"], r["result"], r["when"]) for r in rs] == [("technical", result, day(n)[:16] + "+00:00")], rs
     # a plain "next steps" after every known round is a new round, so the one before it passed; before them it adds nothing
     reps = [rep("interview", -1, "Next steps"), rep("interview", -12, "Call with our recruiter")]
     assert res(A.pipeline("Zeta", "Senior Analytics Engineer", reps, packs[:1], apps[:1])) == [("hr", "passed"), ("interview", "invited")]
