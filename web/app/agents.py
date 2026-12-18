@@ -365,12 +365,25 @@ def _run(kind, agent, timeout, prompt):
     with open(path, "w", encoding="utf-8") as log:
         log.write(f"$ {agent} ({kind}) started {now():%Y-%m-%d %H:%M} UTC\n\n")
         log.flush()
-        try:
-            code = _exec(command(agent, prompt), timeout, track=True, stdout=log, stderr=subprocess.STDOUT)[0]
-        except subprocess.TimeoutExpired:
-            code = "timeout"
-        except FileNotFoundError:
-            code = "agent program not found"
+        for attempt in (1, 2):  # ponytail: one retry, for a short internet or DNS drop before the agent did anything
+            start = log.tell()
+            try:
+                code = _exec(command(agent, prompt), timeout, track=True, stdout=log, stderr=subprocess.STDOUT)[0]
+            except subprocess.TimeoutExpired:
+                code = "timeout"
+            except FileNotFoundError:
+                code = "agent program not found"
+            if attempt == 2 or code in (0, "timeout") or _stopped.is_set():
+                break
+            with open(path, encoding="utf-8", errors="replace") as f:
+                f.seek(start)
+                said = f.read()
+            if not re.search(NET, said) or len(said) > 2000:
+                break
+            log.write("\nCouldn't reach the AI service. Trying again in 2 minutes.\n\n")
+            log.flush()
+            if _stopped.wait(120):
+                break
         if _stopped.is_set():
             code = "stopped by you"
         log.write(f"\n\n[finished: {code}]\n")
@@ -393,6 +406,10 @@ def _run(kind, agent, timeout, prompt):
             waits.pop(agent, None)
         elif reason and re.search(LIMIT, reason):
             waits[agent] = limit_until(reason).isoformat()
+    with open(path, encoding="utf-8", errors="replace") as f:
+        ends = re.search(r"sign-in ends between (\d{4}-\d\d-\d\d)", f.read(3000))
+    if ends or code == 0:  # Claude warns when its sign-in is a week from ending; a clean run without it means renewed
+        save_state(**{f"signin_ends_{agent}": ends and ends.group(1)})
     save_state(update=record, running=None, last_msg=msg, last_log=name, last_ok=code in (0, "stopped by you"),
                **({"linkedin_inbox_at": linkedin_at} if linkedin_at and code == 0 else {}))
     prune_logs()

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.45 (18 December 2026)
+
+- **Runs try again after a network drop.** If a round or inbox check can't reach the AI service (an internet or DNS blip) before it has done anything, it waits 2 minutes and tries once more, instead of failing until the next scheduled run.
+- **Sign-in reminder.** When your AI agent's sign-in is about a week from ending, **What needs you** on Today says the date, with a **Sign in** button. It goes away after you sign in again.
+
 ## 1.44 (18 December 2026)
 
 - **No guessed numbers on forms.** The crew only gives a number about you (years with a tool or task, team size, data volumes, percentages) when your CV or profile states it for that exact thing. It never adds up dates or estimates one: an optional field stays blank, and a required one is logged in What needs you for you to answer.

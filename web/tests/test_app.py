@@ -1185,6 +1185,7 @@ def security():
     assert nginx.count("if (-f /data/terminals.closed)") == 3
     home_reset()
     own_chrome_lock()
+    network_retry_and_signin_end()
     dotted_phones()
 
 
@@ -1236,6 +1237,33 @@ def own_chrome_lock():
         A.command = real
         os.environ.pop("APP_PASSWORD")
         A.save_state(browser=before)
+
+
+def network_retry_and_signin_end():
+    """A run that can't reach the AI service tries once more; Claude's sign-in warning reaches Today until a clean run without it."""
+    import sys, tempfile
+    c = TestClient(main.app)
+    real, wait = A.command, A._stopped.wait
+    mark = os.path.join(tempfile.mkdtemp(), "tried")
+    code = (f"import os,sys; first=not os.path.exists({mark!r}); open({mark!r},'w').close(); "
+            "print('Warning: this sign-in ends between 2026-12-25 and 2026-12-28 (in 7 days at the earliest).'); "
+            "print('API Error: Can\\'t reach the API server (ENOTFOUND)' if first else 'done'); sys.exit(1 if first else 0)")
+    try:
+        A._stopped.wait = lambda t: False
+        A.command = lambda *_: [sys.executable, "-c", code]
+        assert "(ok)" in A.run("round", agent="claude"), A.state().get("last_msg")
+        log = open(os.path.join(A.LOGS, A.state()["last_log"])).read()
+        assert "Trying again in 2 minutes" in log and log.count("ENOTFOUND") == 1
+        assert A.state()["signin_ends_claude"] == "2026-12-25"
+        assert "sign-in ends on 25 Dec" in c.get("/").text
+        A.command = lambda *_: [sys.executable, "-c", "import sys; print('API Error: ENOTFOUND'); sys.exit(1)"]
+        assert "network error" in A.run("round", agent="claude")  # fails twice: no third try
+        assert open(os.path.join(A.LOGS, A.state()["last_log"])).read().count("ENOTFOUND") == 2
+        A.command = lambda *_: [sys.executable, "-c", "print('done')"]
+        A.run("round", agent="claude")
+        assert not A.state()["signin_ends_claude"] and "sign-in ends on" not in c.get("/").text
+    finally:
+        A.command, A._stopped.wait = real, wait
 
 
 def interview_stages():
