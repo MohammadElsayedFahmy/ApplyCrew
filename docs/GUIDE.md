@@ -149,7 +149,7 @@ Every employer email from your inbox and spam, and recruiter messages on LinkedI
 
 **Open application** takes you from a reply to the application it answers.
 
-**Change the status** is for news that never came by email, such as a phone call: pick interview, test, offer, rejected or recruiter reply and add a note. It's saved like a reply, so Today, Replies and Interviews all show it. A rejection also closes that company's prep pack. The same form is on each application page.
+**Change the status** is for news that never came by email, such as a phone call: pick interview, test, offer, rejected, on hold or recruiter reply and add a note. Use **On hold** when an employer pauses the role; the inbox check does the same when their email says so. It's saved like a reply, so Today, Replies and Interviews all show it. A rejection also closes that company's prep pack. The same form is on each application page.
 
 ![Replies](guide/screenshots/07-replies.png)
 

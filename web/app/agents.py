@@ -716,11 +716,11 @@ def replies():
     decided = set()  # a later rejection from the same company (or thread, when the company is unknown) closes its good news
     for r in rows:  # newest first
         r["closed"] = reply_key(r) in decided
-        if r["outcome"] in ("rejected", "bounced") and reply_key(r):
+        if r["outcome"] in ("rejected", "bounced", "on_hold") and reply_key(r):  # on hold closes it too, until newer news
             decided.add(reply_key(r))
     for a in match_replies(applications(), rows):  # two roles at one company: one's rejection doesn't close the other's news
         for r in a["replies"]:
-            r["closed"] = a["state"] in ("rejected", "bounced")
+            r["closed"] = a["state"] in ("rejected", "bounced", "on_hold")
     for j in reply_jobs(rows) if cleared_replies() else []:  # a job marked done leaves Good news too
         if j["done"]:
             for r in j["replies"]:
@@ -789,7 +789,7 @@ def decisions(reps=None):
     return out
 
 
-MARKS = ("interview", "assessment", "offer", "rejected", "recruiter_reply", "other")
+MARKS = ("interview", "assessment", "offer", "rejected", "on_hold", "recruiter_reply", "other")
 
 
 def mark(company, role, outcome, note="", thread="", stage="", when="", tz=""):
@@ -879,11 +879,12 @@ def pipeline(company, role, reps, packs, apps):
     named = [i for i, r in enumerate(out) if r["stage"] != "interview"]  # an undated plain invite before a named round was that round
     out = [r for i, r in enumerate(out) if r["stage"] != "interview" or r["when"] or not any(n > i for n in named)]
     offer = next((r for r in reps if r["outcome"] == "offer"), None)
-    no = next((r["outcome"] for r in reps if r["outcome"] not in ("received", "recruiter_reply", "other")), "") == "rejected"
+    latest = next((r["outcome"] for r in reps if r["outcome"] not in ("received", "recruiter_reply", "other")), "")
+    no, hold = latest == "rejected", latest == "on_hold"
     soon = now() - dt.timedelta(hours=2)
     for i, r in enumerate(out):
         t = _ts(r["when"])
-        r["result"] = ("passed" if i < len(out) - 1 or offer else "rejected" if no else
+        r["result"] = ("passed" if i < len(out) - 1 or offer else "rejected" if no else "on_hold" if hold else
                        "upcoming" if t and t > soon else "waiting" if t else "invited")
     if offer:
         out.append({"stage": "offer", "label": "Offer", "when": "", "result": "offer"})

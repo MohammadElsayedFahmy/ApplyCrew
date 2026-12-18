@@ -275,7 +275,7 @@ def dashboard(f: str = "all"):
     return back("/" + (f"?f={urllib.parse.quote(f)}#apps" if f != "all" else ""))
 
 
-PERSON = ("recruiter_reply", "interview", "assessment", "offer", "rejected")  # a person answered, not a robot's receipt
+PERSON = ("recruiter_reply", "interview", "assessment", "offer", "rejected", "on_hold")  # a person answered, not a robot's receipt
 
 
 def performance(apps):
@@ -527,10 +527,10 @@ def replies(request: Request, sel: int = -1):
         if j["cleared"]:
             cleared += 1
             continue
-        groups["needs" if j["outcome"] in POSITIVE + ("other",) else "decisions" if j["outcome"] == "bounced" else "received"].append(j)
+        groups["needs" if j["outcome"] in POSITIVE + ("other", "on_hold") else "decisions" if j["outcome"] == "bounced" else "received"].append(j)
     cur = next((j for j in jobs if any(r["i"] == sel for r in j["replies"])), None)
     cur = cur or next(iter(groups["needs"] + groups["decisions"] + groups["received"]), None)
-    if cur and cur["outcome"] in ("interview", "assessment", "offer", "rejected"):
+    if cur and cur["outcome"] in ("interview", "assessment", "offer", "rejected", "on_hold"):
         cur["rounds"] = A.pipeline(cur["company"], cur["role"], cur["replies"], A.preps(), A.applications())
     return page(request, "replies", groups=groups, cur=cur, total=len(rows), cleared=cleared)
 
@@ -660,7 +660,7 @@ def study(request: Request, msg: str = ""):
         s = states.get(key(j["company"], j["role"])) or by_company.get(A.company_key(j["company"]), "")
         # only invited jobs, ones pasted by hand, and ones with an assessment already made: a bare application isn't worth practising for yet
         kept = j["kind"] == "pasted" or j["ready"] or j["task"].get("status") == "running"
-        g = "next" if s in ("interview", "assessment", "offer") else "archive" if s in ("rejected", "bounced") else "open" if kept else ""
+        g = "next" if s in ("interview", "assessment", "offer") else "archive" if s in ("rejected", "bounced", "on_hold") else "open" if kept else ""
         if g in ("next", "archive"):
             j = j | {"rounds": job_rounds(j, reps, apps, packs)}
         if g:
