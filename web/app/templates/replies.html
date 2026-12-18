@@ -19,13 +19,17 @@
     {% if not total %}<p class="muted" style="padding:20px">No replies yet. The crew checks your inbox on the schedule you set.</p>{% else %}
     <h2 class="small" style="padding:14px 18px 6px">Open · {{ groups.needs|length }} <span class="muted" style="font-weight:400">(press Done when you've dealt with one)</span></h2>
     {% for j in groups.needs %}{{ row(j) }}{% else %}<p class="small muted" style="padding:0 18px 14px">Nothing needs you right now.</p>{% endfor %}
+    {% if groups.fyi %}<details {% if cur in groups.fyi %}open{% endif %}>
+      <summary class="small" style="padding:14px 18px;cursor:pointer;font-weight:700">Nothing to do · {{ groups.fyi|length }} <span class="muted" style="font-weight:400">(you already answered, or nothing was asked)</span></summary>
+      {% for j in groups.fyi %}{{ row(j) }}{% endfor %}
+    </details>{% endif %}
     {% if groups.decisions %}<h2 class="small" style="padding:14px 18px 6px">Didn't arrive · {{ groups.decisions|length }}</h2>
     {% for j in groups.decisions %}{{ row(j) }}{% endfor %}{% endif %}
     {% if groups.received %}<details {% if cur in groups.received %}open{% endif %}>
       <summary class="small" style="padding:14px 18px;cursor:pointer;font-weight:700">Confirmations · {{ groups.received|length }} <span class="muted" style="font-weight:400">(automatic "we got your application" emails)</span></summary>
       {% for j in groups.received %}{{ row(j) }}{% endfor %}
     </details>{% endif %}
-    {% if cleared %}<p class="small muted" style="padding:14px 18px">{{ cleared }} {{ 'job is' if cleared == 1 else 'jobs are' }} cleared: rejections and ones you marked done. A new email brings a job back.</p>{% endif %}{% endif %}
+    {% if cleared %}<p class="small muted" style="padding:14px 18px">{{ cleared }} {{ 'job is' if cleared == 1 else 'jobs are' }} cleared: rejections, roles on hold and ones you marked done. A new email brings a job back.</p>{% endif %}{% endif %}
   </section>
   {% if cur %}
   <section class="card stack" id="detail" style="flex:2 1 460px;min-width:0">
@@ -36,9 +40,10 @@
         {% if not cur.cleared %}<form method="post" action="/replies/clear"><input type="hidden" name="sel" value="{{ cur.replies[0].i }}"><button class="btn">Done</button></form>
         {% else %}<span class="small muted">Cleared from the list</span>{% endif %}</div>
     </div>
+    {% if cur.act %}<div class="alert {{ 'ok' if cur.act.action == 'none' else 'warn' }}"><span><strong>{{ 'Nothing to do' if cur.act.action == 'none' else 'What to do' }}:</strong> {{ cur.act.note or ('You already replied.' if cur.act.replied else '') }} <span class="muted">· checked {{ cur.act.at|when }}</span></span></div>{% endif %}
     {% if cur.outcome == 'rejected' %}<div class="alert" style="background:#F8FAFC"><span><strong>Reason, in their words:</strong> {{ cur.replies|selectattr('outcome', 'equalto', 'rejected')|map(attribute='reason')|first or 'No reason given' }}</span></div>
     {% elif cur.outcome in ('interview','assessment','offer') %}<div class="alert info">A real next step. The crew emailed you an alert and, if Ashford is on, wrote a prep pack under <a href="/study">Interviews</a>.</div>
-    {% elif cur.outcome == 'recruiter_reply' %}<div class="alert warn">A recruiter is waiting on an answer only you should give. The crew never replies for you{{ ': check the draft below, then send it yourself' if cur.replies|selectattr('draft')|list else '' }}.</div>{% endif %}
+    {% elif cur.outcome == 'recruiter_reply' and not cur.act %}<div class="alert warn">A recruiter is waiting on an answer only you should give. The crew never replies for you{{ ': check the draft below, then send it yourself' if cur.replies|selectattr('draft')|list else '' }}.</div>{% endif %}
     {% if cur.rounds %}<div class="stack" style="--gap:8px"><strong class="small">Interview stages</strong>{{ rounds(cur.rounds) }}</div>{% endif %}
     {% if cur.app is defined %}<div class="row">
       <a class="btn" href="/application/{{ cur.app }}">Open application</a></div>{% endif %}

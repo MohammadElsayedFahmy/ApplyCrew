@@ -89,7 +89,7 @@ keep setup ttyd -i /tmp/setup.sock -W -O -a ${APP_PASSWORD:+-c "crew:$APP_PASSWO
 # A service that hangs without exiting is ended (its loop starts it again); long logs are cut back
 keep watchdog sh -c 'ok() { curl -s -m 10 -o /dev/null "$@" || { sleep 20; curl -s -m 10 -o /dev/null "$@"; }; }
   while sleep 60; do
-    ok http://127.0.0.1:9222/json/version || pkill -9 -o -x chromium
+    ok http://127.0.0.1:9222/json/version || { c=$(pgrep -o -x chromium) && kill -INT $c && sleep 20 && kill -0 $c 2>/dev/null && kill -9 $c; } # INT saves sign-ins first
     ok http://127.0.0.1:16080/ || pkill -9 -x Xvnc
     for n in terminal signin setup; do ok --unix-socket /tmp/$n.sock http://localhost/ || pkill -9 -f "^ttyd -i /tmp/$n.sock "; done
     for f in /data/logs/services/*.log; do [ "$(wc -c < "$f")" -gt 1000000 ] && cp "$f" "$f.1" && : > "$f"; done
@@ -101,7 +101,7 @@ APP=$!
 stop() {
   kill -KILL $LOOPS 2>/dev/null || true
   c=$(pgrep -o -x chromium) && kill -INT "$c" 2>/dev/null || true  # INT writes cookies to disk; TERM was seen not to
-  n=0; while [ -n "$c" ] && kill -0 "$c" 2>/dev/null && [ $n -lt 70 ]; do sleep 0.1; n=$((n+1)); done
+  n=0; while [ -n "$c" ] && kill -0 "$c" 2>/dev/null && [ $n -lt 300 ]; do sleep 0.1; n=$((n+1)); done  # up to 30 s: Google signs out a session whose cookies weren't saved
   kill -TERM $APP 2>/dev/null || true; wait $APP || true; exit 0
 }
 trap stop TERM INT

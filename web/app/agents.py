@@ -728,6 +728,21 @@ def replies():
     return rows
 
 
+ACTIONS = ("reply", "call", "schedule", "send", "prepare", "none")
+
+
+def reply_actions():
+    """What each reply needs from the owner, as the inbox check judged it: thread -> its newest line."""
+    out = {}
+    for r in _jsonl("tracker/reply_actions.jsonl"):
+        if isinstance(r, dict) and r.get("thread") and r.get("action") in ACTIONS:
+            t = str(r["thread"])
+            if str(r.get("at") or "") >= out.get(t, {}).get("at", ""):
+                out[t] = {"at": str(r.get("at") or ""), "action": r["action"], "note": str(r.get("note") or "")[:300],
+                          "replied": r.get("replied") is True}
+    return out
+
+
 def reply_jobs(rows):
     """One row per job: replies to the same application are grouped, newest first, and the job shows its latest real status."""
     jobs = []
@@ -742,9 +757,13 @@ def reply_jobs(rows):
     jobs += [{"company": rs[0]["company"], "role": rs[0]["role"], "replies": rs,
               "outcome": next((r["outcome"] for r in rs if r["outcome"] != "received"), "received")} for rs in loose.values()]
     jobs.sort(key=lambda j: j["replies"][0]["at"] or j["replies"][0]["date"], reverse=True)
-    done = cleared_replies()
+    done, acts = cleared_replies(), reply_actions()
     for j in jobs:  # the owner pressed Done on Replies, up to this newest email
         j["done"] = reply_sig(j["replies"][0]) in done
+        act = acts.get(j["replies"][0]["thread"])  # judged for the newest email; a newer one isn't judged yet
+        j["act"] = act if act and act["at"] >= (j["replies"][0]["at"] or j["replies"][0]["date"]) else None
+        if j["act"] and j["act"]["replied"]:
+            j["act"]["action"] = "none"
     return jobs
 
 

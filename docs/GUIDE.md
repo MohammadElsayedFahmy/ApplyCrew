@@ -143,7 +143,8 @@ The posting, every question the form asked, exactly what was answered, and any r
 
 ### Replies
 Every employer email from your inbox and spam, and recruiter messages on LinkedIn, in the employer's own words. Emails about the same job share **one row**, showing its latest real status and how many emails it has; the row opens all of them, newest first. Rows come in three groups:
-- **Open**: interviews, tests, offers and recruiters waiting on an answer. A recruiter message may come with a draft reply to check and send yourself.
+- **Open**: interviews, tests, offers and recruiter messages. The inbox check says at the top of each what you need to do (answer, call back, pick a time, send a CV) or that nothing is needed, and notices when you already replied. A recruiter message may come with a draft reply to check and send yourself.
+- **Nothing to do**: replies you already answered or that ask nothing, folded away.
 - **Decisions**: rejections, with the employer's reason in their own words, and emails that weren't delivered.
 - **Confirmations**: automatic "we got your application" emails, folded away.
 
