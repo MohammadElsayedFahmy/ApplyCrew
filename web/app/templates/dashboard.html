@@ -1,13 +1,20 @@
 {% extends "shell.html" %}
-{% block title %}Dashboard · ApplyCrew{% endblock %}
+{% block title %}Today · ApplyCrew{% endblock %}
 {% block content %}
-{% from "_ui.html" import head %}
-{% set title %}Dashboard{% endset %}{% set lead %}{{ total }} application{{ '' if total == 1 else 's' }} sent · {{ good }} interview{{ '' if good == 1 else 's' }}, tests or recruiter replies · {{ waiting_n }} waiting on you{% endset %}
+{% from "_ui.html" import head, rounds %}
+{% set title %}Today{% endset %}{% set lead %}What needs you first, then how your search is going.{% endset %}
 {% call head(title, lead) %}
   <form method="post" action="/run/round"><button class="btn primary" {% if s.running or not agent_ok or not setup_done %}disabled title="{{ 'A run is going' if s.running else ('Sign in to an AI agent first' if not agent_ok else 'Finish setup first') }}"{% endif %}>{{ 'A run is going…' if s.running else 'Run a round now' }}</button></form>
 {% endcall %}{% if not setup_done %}<div class="alert warn">Setup isn't finished yet. <a href="/setup">Finish it on the Setup page</a>, then the crew can start sending.</div>
-{% elif not agent_ok %}<div class="alert warn">Your AI agent isn't signed in, so no round can run. <a href="/">Sign in on Home</a>.</div>{% endif %}
+{% elif not agent_ok and needs is not defined %}<div class="alert warn">Your AI agent isn't signed in, so no round can run. <a href="/#steps">Sign in</a>.</div>{% endif %}
 {% if setup_done %}{% include "_rounds.html" %}{% endif %}
+{% if needs is defined %}<section class="card stack" style="--gap:10px;{{ 'border-color:#FED7AA' if needs }}" aria-label="What needs you">
+  <div class="row between"><h2>What needs you</h2><span class="pill {{ 's-needs_you' if needs else 's-applied' }}">{{ needs|length or 'Nothing' }}</span></div>
+  {% for text, href, cta in needs %}<div class="row between" style="flex-wrap:nowrap;border-top:1px solid var(--line);padding-top:10px">
+    <span class="body small" style="min-width:0">{{ text }}</span><a class="btn" href="{{ href }}" style="flex:none">{{ cta }}</a></div>
+  {% else %}<p class="small muted" style="margin:0">Nothing right now. The crew keeps applying and checking your inbox.</p>{% endfor %}
+  <a class="small" href="/waiting" style="align-self:flex-start">Jobs only you can finish, and the ones you finished or skipped</a>
+</section>{% endif %}
 
 {% if not total %}
 <section class="card stack" style="align-items:flex-start;padding:32px">
@@ -16,43 +23,95 @@
     {% elif not agent_ok %}Sign in to your AI agent, then run the first round.
     {% elif next_due %}The first round starts by itself {{ next_due.round|mins }}. You can also start it now with <strong>Run a round now</strong>.
     {% else %}Press <strong>Run a round now</strong>, or turn on automatic rounds. Applications, replies and charts appear here as soon as the crew sends one.{% endif %}</p>
-  <div class="row">{% if not setup_done %}<a class="btn primary" href="/setup">Open Setup</a>{% elif not agent_ok %}<a class="btn primary" href="/">Sign in on Home</a>
+  <div class="row">{% if not setup_done %}<a class="btn primary" href="/setup">Open Setup</a>{% elif not agent_ok %}<a class="btn primary" href="/#steps">Sign in</a>
     {% elif not next_due %}<a class="btn" href="/settings#pace">Turn on automatic rounds</a>{% endif %}</div>
 </section>
 {% else %}
 
-<div class="grid kpis" style="--min:170px">
-  {% for label, n, note, color in [('Waiting on you', waiting_n, 'only you can finish', 'var(--orange-ink)'), ('Applications sent', total, 'all time', ''), ('This week', week, 'last 7 days', ''),
-                                   ('Replies', replies, 'from employers', ''), ('Interviews and tests', good, 'and recruiter replies', 'var(--blue-ink)')] %}
-  <div class="card kpi stack" style="--gap:4px;padding:18px"><span class="small muted" style="font-weight:600">{{ label }}</span>
-    <span class="n" style="color:{{ color or 'var(--ink)' }}">{{ n }}</span><span class="small muted">{{ note }}</span></div>
+<div class="grid kpis" style="--min:190px">
+  {% for label, n, note, color, href in [('Applications sent', total, 'all time', '', ''),
+                                   ('This week', week, 'last 7 days', '', ''), ('Heard back', heard, ((heard / total * 100)|round|int ~ '% of applications') if total else '', '', '/replies'),
+                                   ('In interviews', invited|length, 'jobs right now', 'var(--blue-ink)', '/study')] %}
+  <{{ 'a' if href else 'div' }} class="card kpi stack" {% if href %}href="{{ href }}" style="--gap:4px;padding:18px;text-decoration:none;color:inherit"{% else %}style="--gap:4px;padding:18px"{% endif %}><span class="small muted" style="font-weight:600">{{ label }}</span>
+    <span class="n" style="color:{{ color or 'var(--ink)' }}">{{ n }}</span><span class="small muted">{{ note }}</span></{{ 'a' if href else 'div' }}>
   {% endfor %}
 </div>
 
-<div class="row" style="align-items:stretch;--gap:16px">
+<div class="row" style="align-items:flex-start;--gap:16px">
   <section class="card stack" style="flex:2 1 460px;min-width:0">
     <h2>Applications per day, last 14 days</h2>
-    <div class="bars" role="img" aria-label="Applications sent per day over the last 14 days">
-      {% for d, n in bars %}<div style="height:{{ (n / bar_max * 100)|round }}%" title="{{ n }} on the {{ d }}">{% if n %}<span class="bar-n">{{ n }}</span>{% endif %}</div>{% endfor %}
+    <div class="bars" role="img" aria-label="Applications sent per day over the last 14 days: {% for d, n in bars %}{{ d }}: {{ n }}{{ ', ' if not loop.last }}{% endfor %}">
+      {% for d, n in bars %}<div style="height:{{ (n / bar_max * 100)|round }}%" title="{{ n }} application{{ '' if n == 1 else 's' }} on the {{ d }}">{% if n %}<span class="bar-n">{{ n }}</span>{% endif %}</div>{% endfor %}
     </div>
     <div class="bar-labels">{% for d, n in bars %}<span>{{ d }}</span>{% endfor %}</div>
   </section>
-  <section class="card stack" style="flex:1 1 280px;min-width:0;--gap:12px">
-    <div class="row between"><h2>Good news</h2><a class="small" href="/replies">All replies</a></div>
-    {% for r in hot %}
-      <a class="card stack" href="/replies?sel={{ r.i }}#detail" style="padding:14px;--gap:4px;text-decoration:none;color:inherit">
-        <strong>{{ r.company or 'Unknown company' }}</strong><span class="pill s-{{ r.outcome }}" style="align-self:flex-start">{{ (r.outcome or '')|replace('_',' ') }}</span>
-        <span class="small body">{{ r.subject }}</span>{% if r.was %}<span class="small" style="color:var(--orange-ink);font-weight:600">Was {{ r.was|when }}. How did it go? Change the status.</span>{% endif %}</a>
-    {% else %}<p class="muted small">Interviews, tests and recruiter replies show up here.</p>{% endfor %}
+  <section class="card stack" style="flex:1 1 300px;min-width:0;--gap:12px">
+    <div class="row between"><h2>Your interviews</h2><a class="small" href="/study">All interviews</a></div>
+    {% for a in invited %}
+      <a class="card stack" href="{{ a.href }}" style="padding:14px;--gap:8px;text-decoration:none;color:inherit">
+        <div class="stack" style="--gap:2px"><strong>{{ a.company }}</strong><span class="small muted">{{ a.title }}</span></div>
+        {% if a.rounds %}{{ rounds(a.rounds) }}{% else %}<span class="pill s-{{ a.state }}" style="align-self:flex-start">{{ a.state|state }}</span>{% endif %}</a>
+    {% else %}<p class="muted small">When an employer invites you to an interview or a test, it shows up here with its stages.</p>{% endfor %}
+    {% if good %}<div class="stack" style="--gap:8px;border-top:1px solid var(--line);padding-top:12px"><strong class="small">Latest good news</strong>
+      {% for r in good %}<a class="stack" href="/replies?sel={{ r.i }}#detail" style="--gap:2px;text-decoration:none;color:inherit">
+        <span class="row" style="--gap:8px"><strong class="small">{{ r.company or 'A recruiter' }}</strong><span class="pill s-{{ r.outcome }}">{{ r.outcome|state }}</span></span>
+        <span class="small muted">{{ r.subject }} · {{ r.date|when }}</span>{% if r.was %}<span class="small" style="color:var(--orange-ink);font-weight:600">Was {{ r.was|when }}. How did it go? Change the status.</span>{% endif %}</a>{% endfor %}</div>{% endif %}
+    {% if recruiters and needs is not defined %}<a class="small" href="/replies" style="font-weight:600">{{ recruiters }} recruiter{{ '' if recruiters == 1 else 's' }} waiting on an answer →</a>{% endif %}
   </section>
 </div>
 
-<section class="card flush">
+{% set pa = perf.all %}
+<div class="row" style="align-items:flex-start;--gap:16px">
+  <section class="card stack" style="flex:1 1 360px;min-width:0;--gap:12px" aria-labelledby="funnelH">
+    <div class="stack" style="--gap:2px"><h2 id="funnelH">How far your applications get</h2><span class="small muted">Out of {{ pa.sent }} sent. An interview counts even if a rejection came later.</span></div>
+    {% for label, n, tip in [('Sent', pa.sent, ''), ('Confirmed by the employer', pa.confirmed, 'a receipt or any reply'), ('A person replied', pa.replied, 'a recruiter, an invitation or a rejection'),
+                             ('Interview or test', pa.interviews, ''), ('Offer', pa.offers, '')] %}
+    <div class="stack" style="--gap:4px">
+      <div class="row between" style="flex-wrap:nowrap"><span class="small" style="font-weight:600">{{ label }}{% if tip %} <span class="muted" style="font-weight:400">· {{ tip }}</span>{% endif %}</span>
+        <span class="small" style="white-space:nowrap"><strong>{{ n }}</strong> <span class="muted">{{ (n / pa.sent * 100)|round|int if pa.sent else 0 }}%</span></span></div>
+      <div class="meter" aria-hidden="true"><div style="width:{{ (n / pa.sent * 100)|round if pa.sent else 0 }}%;background:var(--blue)"></div></div></div>
+    {% endfor %}
+    <p class="small muted" style="margin:0">{{ pa.silent }} still have no reply from a person · {{ pa.rejected }} rejected.</p>
+  </section>
+  <section class="card flush" style="flex:1.4 1 440px;min-width:0" aria-labelledby="chanH">
+    <div class="stack" style="--gap:2px;padding:16px 20px 8px"><h2 id="chanH">Which channels work</h2>
+      {% set best = perf.channels|selectattr('sent', 'ge', 3)|sort(attribute='rate', reverse=true)|first %}
+      <span class="small muted">{% set busiest = perf.channels|first %}{% if busiest %}Most applications: <strong>{{ busiest.channel|channel if busiest.channel else 'Not recorded' }}</strong>, {{ busiest.sent }}. {% endif %}{% if best %}Best reply rate with 3 or more sent: <strong>{{ best.channel|channel }}</strong>, {{ best.rate }}%.{% else %}Reply rates show once a channel has 3 or more applications.{% endif %}</span></div>
+    <div class="scroll"><table>
+      <thead><tr><th style="padding-left:20px">Channel</th><th>Sent</th><th title="A person replied">Replies</th><th>Interviews</th><th style="width:30%">Reply rate</th></tr></thead>
+      <tbody>{% for c in perf.channels %}<tr>
+        <td style="padding-left:20px;white-space:nowrap" class="body">{{ c.channel|channel if c.channel else 'Not recorded' }}</td><td class="body">{{ c.sent }}</td><td class="body">{{ c.replied }}</td><td class="body">{{ c.interviews }}</td>
+        <td><div class="row" style="--gap:8px;flex-wrap:nowrap"><div class="meter nophone" style="flex:1;min-width:32px" aria-hidden="true"><div style="width:{{ c.rate }}%;background:var(--blue)"></div></div><span class="small" style="width:36px;text-align:right">{{ c.rate }}%</span></div></td>
+      </tr>{% endfor %}</tbody></table></div>
+  </section>
+</div>
+
+{% if market and market.skills %}{% set top = market.skills[:15] %}{% set gaps = top|selectattr('in_cv', 'false')|map(attribute='skill')|list %}
+<section class="card stack" id="skills" style="--gap:14px" aria-labelledby="skillsH">
+  <div class="row between" style="align-items:flex-start"><div class="stack" style="--gap:2px"><h2 id="skillsH">What the market asks for</h2>
+    <span class="small muted">Skills named in the {{ market.jds }} job descriptions you applied to or pasted, and whether your CV names them.</span></div>
+    <a class="btn" href="/resume">Work on your CV</a></div>
+  {% if gaps %}<div class="alert warn small" style="margin:0"><span><strong>Often asked for, not in your CV:</strong> {{ gaps|join(', ') }}. Add the ones that are true for you, or learn them with the <a href="/study#plan">career learning plan</a>.</span></div>{% endif %}
+  <div class="scroll"><table>
+    <thead><tr><th style="width:40px">#</th><th>Skill</th><th style="width:45%">Asked for in</th><th>In your CV</th></tr></thead>
+    <tbody>{% for x in market.skills %}<tr class="skill-row"{% if loop.index > 15 %} hidden{% endif %}>
+      <td class="small muted" style="white-space:nowrap">{{ loop.index }}</td>
+      <td class="body" style="font-weight:600;overflow-wrap:normal;word-break:normal;hyphens:none">{{ x.skill }}</td>
+      <td><div class="row" style="--gap:8px;flex-wrap:nowrap"><div class="meter nophone" style="flex:1;min-width:40px" aria-hidden="true"><div style="width:{{ x.share }}%;background:{{ 'var(--orange)' if x.in_cv == false else 'var(--blue)' }}"></div></div>
+        <span class="small" style="white-space:nowrap">{{ x.share }}% <span class="muted">· {{ x.n }} of {{ market.jds }}</span></span></div></td>
+      <td>{% if x.in_cv == false %}<span class="pill s-needs_you">No</span>{% elif x.in_cv %}<span class="pill s-applied">✓ Yes</span>{% else %}<span class="small muted">No CV</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody></table></div>
+  {% if market.skills|length > 15 %}<div><button class="btn" type="button" id="skillsMore">Show all {{ market.skills|length }} skills</button></div>
+  <script>(function () { const b = document.getElementById('skillsMore'); b.addEventListener('click', () => { document.querySelectorAll('tr.skill-row').forEach((r) => r.hidden = false); b.remove(); }); })();</script>{% endif %}
+  <p class="hint" style="margin:0">Counted by matching a list of common data, cloud and analytics skills; a job counts once per skill. "In your CV" checks the text of your uploaded CVs.</p>
+</section>{% endif %}
+
+<section class="card flush" id="apps">
   <div class="row between" style="padding:16px 20px;border-bottom:1px solid var(--line)">
     <h2>Applications</h2>
     <nav class="row" aria-label="Filter" style="--gap:6px">
-      {% for k, label in [('all','All'),('applied','No reply yet'),('received','Received'),('recruiter_reply','Recruiter reply'),('interview','Interview'),('assessment','Assessment'),('offer','Offer'),('rejected','Rejected'),('bounced','Not delivered')] %}
-      <a class="chip {{ 'on' if f == k }}" href="/dashboard?f={{ k }}" {% if f == k %}aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}
+      {% for k in ['all', 'applied', 'received', 'recruiter_reply', 'interview', 'assessment', 'offer', 'rejected', 'bounced'] %}{% if k == 'all' or counts.get(k) or f == k %}
+      <a class="chip {{ 'on' if f == k }}" href="/?f={{ k }}#apps" {% if f == k %}aria-current="true"{% endif %}>{{ 'All' if k == 'all' else k|state }} · {{ total if k == 'all' else counts.get(k, 0) }}</a>{% endif %}{% endfor %}
     </nav>
     {% if apps|length > 8 %}<input type="search" id="appSearch" placeholder="Search company, role or place" aria-label="Search applications" style="flex:1 1 220px;max-width:320px;min-height:38px">{% endif %}
   </div>
@@ -61,14 +120,14 @@
     <tbody>
     {% for a in apps %}
       <tr class="app-row"><td style="padding-left:20px"><a href="/application/{{ a.i }}" class="rowlink">{{ a.company }}</a><div class="small muted">{{ a.title }}</div></td>
-        <td class="body">{{ a.location }}</td><td class="body">{{ a.channel }}</td><td class="body" style="white-space:nowrap">{{ a.date|when }}</td>
-        <td><span class="pill s-{{ a.state }}">{{ a.state|replace('_',' ') }}</span></td></tr>
+        <td class="body">{{ a.location }}</td><td class="body">{{ a.channel|channel }}</td><td class="body" style="white-space:nowrap">{{ a.date|when }}</td>
+        <td><span class="pill s-{{ 'received' if a.state == 'applied' else a.state }}">{{ a.state|state }}</span></td></tr>
     {% else %}
       <tr><td colspan="5" class="muted" style="padding:28px 20px">{{ 'No application matches this filter.' if total else 'No applications yet. They appear here as soon as the crew sends one.' }}</td></tr>
     {% endfor %}
     </tbody>
   </table></div>
-  <div class="row" style="padding:12px 20px" id="moreBox" hidden><button class="btn" type="button" id="moreBtn"></button><span class="small muted" id="noMatch" hidden>No application matches.</span></div>
+  <div class="row" style="padding:12px 20px" id="moreBox" hidden><button class="btn" type="button" id="moreBtn">Show more</button><span class="small muted" id="noMatch" hidden>No application matches.</span></div>
 </section>
 <script>
   (function () {
@@ -90,5 +149,13 @@
     show();
   })();
 </script>
+{% endif %}
+{% if needs is defined %}
+<details class="q card setupbox" id="steps" style="padding:0" {% if steps_fix or msg %}open{% endif %}>
+  <summary><span>Setup, CVs and AI sign-in {% if steps_fix %}<span class="pill s-needs_you">Needs you</span>{% endif %}</span></summary>
+  <div class="ans stack">{% if msg %}<div class="alert {{ 'ok' if msg.startswith(('Saved', 'Removed', 'Signed in')) else 'err' }}" role="status">{{ msg }}</div>{% endif %}
+    {% include "_steps.html" %}</div>
+</details>
+<script>(() => { const o = () => { if (location.hash === '#steps') document.getElementById('steps').open = true; }; addEventListener('hashchange', o); o(); })();</script>
 {% endif %}
 {% endblock %}

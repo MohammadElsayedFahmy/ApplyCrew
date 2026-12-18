@@ -1,7 +1,7 @@
 {% extends "shell.html" %}
-{% block title %}Assessment: {{ j.company }} · ApplyCrew{% endblock %}
+{% block title %}{{ j.company }} · Interviews · ApplyCrew{% endblock %}
 {% block content %}
-{% from "_ui.html" import head, meter, tick_script %}
+{% from "_ui.html" import head, meter, tick_script, rounds as stages %}
 <style>
   .tag{display:block;padding:6px 10px;border-radius:6px;font-size:12.5px;line-height:1.45}
   .tag b{letter-spacing:.02em}
@@ -13,12 +13,29 @@
   .cmp{border-collapse:collapse;font-size:13px;min-width:480px}.cmp th{background:#1F3A5F;color:#fff;text-align:left;padding:6px 8px}
   .cmp td{border-bottom:1px solid var(--soft);padding:6px 8px;vertical-align:top}
 </style>
-{% set title %}{{ j.role or j.company }}{% endset %}{% set lead %}{{ j.company }}{% if q and q.team %} · {{ q.team }}{% endif %} · Interview study guide{% endset %}
-{% call head(title, lead, '/study', 'Interview study') %}
-  <form method="post" action="/study/{{ j.slug }}/generate"><button class="btn" {% if q %}onclick="return confirm('Replace this assessment? A new one takes 15 to 40 minutes and uses your AI plan.')"{% endif %} {% if task.status == 'running' or not writer_ok %}disabled{% endif %}>{{ 'Write a new assessment' if q else 'Prepare the assessment' }}</button></form>
-    {% if q %}<a class="btn primary" href="/study/{{ j.slug }}/export.docx">Download as Word</a>{% endif %}
+{% set title %}{{ j.company }}{% endset %}{% set lead %}{{ j.role }}{% if q and q.team %} · {{ q.team }}{% endif %}{% endset %}
+{% call head(title, lead, '/study', 'Interviews') %}
+  <form method="post" action="/study/{{ j.slug }}/generate"><button class="btn" {% if q %}onclick="return confirm('Replace this study guide? A new one takes 15 to 40 minutes and uses your AI plan.')"{% endif %} {% if task.status == 'running' or not writer_ok %}disabled{% endif %}>{{ 'Write a new study guide' if q else 'Write the study guide' }}</button></form>
 {% endcall %}
-{% if not writer_ok %}<div class="alert warn">Sign in to an AI agent on <a href="/">Home</a> first: it does the writing here.</div>{% endif %}
+{% if rounds or packs %}
+<section class="card stack" style="--gap:12px">
+  {% if rounds %}<div class="row between" style="align-items:flex-start"><div class="stack" style="--gap:8px"><strong class="small">Interview stages</strong>{{ stages(rounds) }}</div>
+    {% if rounds[-1].result == 'waiting' %}<span class="small" style="color:var(--orange-ink);font-weight:600;max-width:260px">Heard back? <a href="/replies">Change the status on Replies</a>.</span>{% endif %}</div>{% endif %}
+  <nav class="row" style="--gap:8px" aria-label="On this page">
+    {% if p %}<a class="chip" href="#prep">{{ {'screening':'HR','video':'HR','technical':'Technical','assessment':'Technical','behavioral':'Hiring Manager','final':'Hiring Manager'}.get(p.stage|lower, 'Interview') }} prep{% if p.deadline %} · {{ p.deadline|when }}{% endif %}</a>{% endif %}
+    <a class="chip" href="#guide">Study guide{% if q and q.total %} · {{ q.total }} questions{% endif %}</a>
+    {% for x in packs if not p or x.slug != p.slug %}<a class="chip" href="/study/{{ j.slug }}?show={{ x.slug|urlencode }}#prep" title="Show this round's prep pack instead">{{ {'screening':'HR','video':'HR','technical':'Technical','assessment':'Technical','behavioral':'Hiring Manager','final':'Hiring Manager'}.get(x.stage|lower, 'Interview') }} prep{% if x.deadline %} · {{ x.deadline|when }}{% endif %} (past)</a>{% endfor %}
+  </nav>
+</section>{% endif %}
+{% if p %}
+<div class="row between" style="margin-top:8px"><h2 style="font-size:22px">{{ {'screening':'HR','video':'HR','technical':'Technical','assessment':'Technical','behavioral':'Hiring Manager','final':'Hiring Manager'}.get(p.stage|lower, 'Interview') }} prep{% if p.deadline %} · {{ p.deadline|when }}{% endif %}</h2>
+  <a class="btn" href="/prep/{{ p.slug }}/export.docx">Download prep as Word</a></div>
+{% include "_prep_pack.html" %}
+{% endif %}
+<div class="stack" id="guide" style="--gap:18px">
+<div class="row between" style="margin-top:8px"><h2 style="font-size:22px">Study guide</h2>
+  {% if q and q.sections %}<a class="btn {{ '' if p else 'primary' }}" href="/study/{{ j.slug }}/export.docx">Download guide as Word</a>{% endif %}</div>
+{% if not writer_ok %}<div class="alert warn"><a href="/#steps">Sign in to an AI agent</a> first: it does the writing here.</div>{% endif %}
 {% with name='questions:' ~ j.slug, task=task %}{% include "_task.html" %}{% endwith %}
 
 {% if q and q.sections %}
@@ -109,16 +126,16 @@
 {% if q.not_verified %}<section class="card stack" style="--gap:4px"><h2>Could not verify</h2>
   <ul style="margin:0;padding-left:20px">{% for v in q.not_verified %}<li class="body">{{ v }}</li>{% endfor %}</ul></section>{% endif %}
 <p class="hint">Lines marked FILL IN need a real story from you. Made {{ q.generated|when }}.</p>
-{{ tick_script('/progress/questions/' ~ j.slug) }}
+{{ tick_script('/progress/questions/' ~ j.slug, 'tick', '#guide') }}
 <script>
   const chips = document.querySelectorAll('#filters [data-f]');
   let f = '';
-  const filter = () => document.querySelectorAll('section .tickrow').forEach((r) =>
+  const filter = () => document.querySelectorAll('#guide section .tickrow').forEach((r) =>
     r.hidden = f === 'todo' ? r.querySelector('.tick').checked : !!f && r.dataset[f] !== 'y');
   chips.forEach((b) => b.onclick = () => { f = b.dataset.f; chips.forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); filter(); });
   document.addEventListener('ticked', () => {
     filter();
-    document.querySelectorAll('.toc [data-sec]').forEach((el) => { const rows = document.querySelectorAll(`section .tickrow[data-sec="${el.dataset.sec}"]`);
+    document.querySelectorAll('.toc [data-sec]').forEach((el) => { const rows = document.querySelectorAll(`#guide section .tickrow[data-sec="${el.dataset.sec}"]`);
       el.textContent = [...rows].filter((r) => r.querySelector('.tick').checked).length + ' of ' + rows.length + ' practised'; });
   });
   const hide = document.getElementById('hideAns');
@@ -130,8 +147,9 @@
       r.onclick = () => { a.hidden = false; r.remove(); }; a.before(r); }); };
 </script>
 {% elif q %}
-<section class="card stack"><p class="body">This assessment was written in an older format. Press <strong>Write a new assessment</strong> to get the full answer key.</p></section>
+<section class="card stack"><p class="body">This study guide was written in an older format. Press <strong>Write a new study guide</strong> to get the full answer key.</p></section>
 {% elif task.status != 'running' %}
-<section class="card stack"><p class="body">No assessment yet. Press <strong>Prepare the assessment</strong>: your AI agent reads the job description and your profile, then writes 40 to 70 questions in lettered sections. Each has a model answer with the documentation it cites, a short lesson, and how to tie it to your own experience. This can take 15 to 40 minutes.</p></section>
+<section class="card stack"><p class="body">No study guide yet. Press <strong>Write the study guide</strong>: your AI agent reads the job description and your profile, then writes 40 to 70 questions in lettered sections. Each has a model answer with the documentation it cites, a short lesson, and how to tie it to your own experience. This can take 15 to 40 minutes.</p></section>
 {% endif %}
+</div>
 {% endblock %}

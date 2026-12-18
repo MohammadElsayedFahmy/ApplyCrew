@@ -17,12 +17,12 @@ A crew of AI agents that does the repetitive part of a job search. It finds new 
 | | |
 |---|---|
 | **Applies for you.** Finds fresh jobs on the boards you choose and fills in each form with facts from your CV and your answers. | **Reads every reply.** One row per job, with what needs you on top: interviews, tests, offers and recruiters. Automatic "we got your application" emails are folded away. |
-| **Gets you ready.** When an employer invites you, the job pops up under **Coming up**, with a practice assessment and, if you switch it on, a prep pack. Rejected jobs move to an archive. | **Keeps you in charge.** Heard back by phone? **Change the status** yourself and every page agrees. The crew never replies to employers for you. |
+| **Gets you ready.** When an employer invites you, the job gets its own page under **Interviews**: its stages, a prep pack for each round and a study guide. Rejected jobs move to an archive. | **Keeps you in charge.** Heard back by phone? **Change the status** yourself and every page agrees. The crew never replies to employers for you. |
 
 <table>
   <tr>
     <td width="50%"><img src="docs/guide/screenshots/07-replies.png" alt="Replies, one row per job"><br><sub><b>Replies</b>: what needs you, decisions, then confirmations</sub></td>
-    <td width="50%"><img src="docs/guide/screenshots/28-interview-study.png" alt="Interview study with Coming up and Archive"><br><sub><b>Interview study</b>: coming interviews on top, rejected jobs archived</sub></td>
+    <td width="50%"><img src="docs/guide/screenshots/28-interview-study.png" alt="Interviews, with each invited job and an Archive"><br><sub><b>Interviews</b>: invited jobs on top, rejected jobs archived</sub></td>
   </tr>
 </table>
 

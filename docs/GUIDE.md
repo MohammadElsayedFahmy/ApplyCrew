@@ -82,7 +82,7 @@ To watch the crew work at any time, click **Crew's browser** in the sidebar.
 
 ![The crew's browser](guide/screenshots/04-crew-browser.png)
 
-When setup is done, the Home page becomes your **Today** page (see below), and these four steps fold away under **Setup and accounts**. They open by themselves if something needs fixing, such as your agent signing out.
+When setup is done, the Home page becomes your **Today** page (see below), and these four steps fold away at its bottom under **Setup, CVs and AI sign-in**. They open by themselves if something needs fixing, such as your agent signing out.
 
 ### Optional: use your own Chrome instead
 
@@ -122,13 +122,19 @@ Good to know:
 
 <p><img src="guide/screenshots/25-phone.png" alt="ApplyCrew on a phone" width="260"> <img src="guide/screenshots/26-phone-menu.png" alt="The menu on a phone" width="260"></p>
 
-### Home: Today
-After setup, Home answers "what happened, and what needs me?": what's **waiting on you**, **good news** (interviews, tests, recruiter replies), and how many applications went out this week. A bar at the top says whether **automatic rounds** are on and when the next round and inbox check run, with **Pause rounds** or **Turn on** next to it. Dates read *Today*, *Yesterday* or *3 Dec*.
+### Today
+After setup, the start page becomes **Today**. It answers "what needs me, and how is my search going?":
+- **What needs you**: things only you can do, each with a button, such as signing in again, saying how an interview went or answering a recruiter.
+- Four numbers: applications sent, this week, heard back and in interviews, then the last 14 days.
+- **Your interviews**, each with its stages.
+- **How far your applications get**: how many were confirmed by the employer, got a reply from a person, reached an interview or test, or an offer.
+- **Which channels work**: applications, replies, interviews and reply rate for each channel, with the busiest one and the best reply rate named.
+- **What the market asks for**: the skills named in the job descriptions you applied to or pasted, how often each appears, and whether your CV names it. The list covers data, cloud and analytics skills.
+- Every application, with filters. Click one to see its full record.
 
-### Dashboard
-Everything the crew sent, replies, good news, and what's waiting on you, with the same rounds bar as Home. Click any application to see its full record. Before the first application, it shows one message with the next step instead.
+The side panel says whether **automatic rounds** are on and when the next round and inbox check run, with **Pause rounds**. A bar shows on the page only when rounds are paused, blocked or off. Dates read *Today*, *Yesterday* or *3 Dec*, with times in your own time zone.
 
-![Dashboard](guide/screenshots/05-dashboard.png)
+![Today](guide/screenshots/05-dashboard.png)
 
 ### One application
 The posting, every question the form asked, exactly what was answered, and any replies.
@@ -137,29 +143,27 @@ The posting, every question the form asked, exactly what was answered, and any r
 
 ### Replies
 Every employer email from your inbox and spam, and recruiter messages on LinkedIn, in the employer's own words. Emails about the same job share **one row**, showing its latest real status and how many emails it has; the row opens all of them, newest first. Rows come in three groups:
-- **Needs you**: interviews, tests, offers and recruiters waiting on an answer. A recruiter message may come with a draft reply to check and send yourself.
+- **Open**: interviews, tests, offers and recruiters waiting on an answer. A recruiter message may come with a draft reply to check and send yourself.
 - **Decisions**: rejections, with the employer's reason in their own words, and emails that weren't delivered.
 - **Confirmations**: automatic "we got your application" emails, folded away.
 
 **Open application** takes you from a reply to the application it answers.
 
-**Change the status** is for news that never came by email, such as a phone call: pick interview, test, offer, rejected or recruiter reply and add a note. It's saved like a reply, so Home, the dashboard, Replies, Interview study and Interview prep all show it. A rejection also closes that company's prep pack. The same form is on each application page and each Interview study card.
+**Change the status** is for news that never came by email, such as a phone call: pick interview, test, offer, rejected or recruiter reply and add a note. It's saved like a reply, so Today, Replies and Interviews all show it. A rejection also closes that company's prep pack. The same form is on each application page.
 
 ![Replies](guide/screenshots/07-replies.png)
 
 ### Waiting on you
-Jobs only you can finish: an account to create, a CAPTCHA, a form that asks you to certify you wrote it yourself, or a question the crew can't answer truthfully.
+Linked from **What needs you** on Today. Jobs only you can finish: an account to create, a CAPTCHA, a form that asks you to certify you wrote it yourself, or a question the crew can't answer truthfully.
 
 ![Waiting on you](guide/screenshots/08-waiting.png)
 
-### Interview prep
-When an employer invites you to an interview or a test, the crew writes a prep pack: a cheat sheet, the company, your fit against the role, likely questions with draft answers, and a checklist. Answers it has no real story for are marked **FILL IN** for you.
+### Interviews
+Every job where an employer invited you to an interview, a test or an offer, with its stages. Jobs that were rejected or closed move to a folded **Archive** at the bottom.
 
-### Interview study
+Open a job to see everything for it on one page: its stages, a **prep pack** for each round, and the **study guide**. When an employer invites you, the crew writes the prep pack: a cheat sheet, the company, your fit against the role, likely questions with draft answers, and a checklist. Answers it has no real story for are marked **FILL IN** for you. Tick each question and checklist step once you've practised it.
 
-**Coming up**, at the top, holds every job where an employer invited you to an interview, a test or an offer, so you can practise first. Jobs that were rejected or closed move to a folded **Archive** at the bottom.
-
-![Interview study](guide/screenshots/28-interview-study.png)
+![Interviews](guide/screenshots/28-interview-study.png)
 
 Get ready for a specific job. Pick any application, or paste any job description (if you paste one for a job you already applied to, it shows as one card), and press **Prepare the assessment**. Your AI agent writes a **technical assessment with an answer key**, laid out like a bank's interview pack: 40 to 70 questions in lettered sections (for example A. Expert SQL, B. Dimensional modelling, H. Banking domain, K. Behavioural), a case study, and a list of sources. Allow 15 to 40 minutes.
 
@@ -206,7 +210,7 @@ Press **Print or save as PDF** for a clean two-page CV.
 
 ### Using more than one agent
 
-If you have plans for two agents, ApplyCrew can combine them. Sign in to both on **Home**, then open **Schedule and agent**:
+If you have plans for two agents, ApplyCrew can combine them. Sign in to both under **Setup, CVs and AI sign-in** on Today, then open **Schedule and agent**:
 
 1. Press **Test** for each under **Check your agents**. It asks the agent to write a small file, so "Working" means more than "signed in".
 2. Choose who does what:
@@ -239,7 +243,7 @@ What the agent did in each run, in its own words.
 
 ![Agent activity](guide/screenshots/11-activity.png)
 
-**Pause rounds**, in the bar at the top of Home and the Dashboard and at the bottom left of every page (in **Menu** on a phone), stops new automatic rounds until you press **Resume rounds**. A round that's already running finishes first. The same card shows whether rounds are on, paused, running, or can't run (for example, when no AI agent is signed in).
+**Pause rounds**, at the bottom left of every page (in **Menu** on a phone), stops new automatic rounds until you press **Resume rounds**. A round that's already running finishes first. The same card shows whether rounds are on, paused, running, or can't run (for example, when no AI agent is signed in).
 
 ### Send feedback
 
@@ -344,5 +348,5 @@ Your CVs, answers, sign-ins and history live in the Docker volume `applycrew_app
 | Google says "This browser or app may not be secure" | Google sometimes blocks sign-ins from browsers it can't recognize. Try again later, or sign in with a passkey or your phone prompt instead of a password. If it keeps blocking, sign in from another network |
 | A site keeps asking you to sign in again | Tick "stay signed in" or "remember me". Some sites expire sign-ins after a few weeks; sign in again from Accounts |
 | A run failed | Open **Agent activity** to read the reason |
-| Automatic rounds don't start | Setup must be complete, automatic rounds switched on, the agent signed in, and rounds not paused. The bar at the top of Home says which one is missing |
+| Automatic rounds don't start | Setup must be complete, automatic rounds switched on, the agent signed in, and rounds not paused. The side panel, and a bar at the top of Today, say which one is missing |
 | Gemini test fails: "no longer supported for Gemini Code Assist for individuals" | Google stopped letting Gemini CLI use personal Google accounts. Signing in again won't help: add `GEMINI_API_KEY=...` to `.env` and run `docker compose up -d`, or use Claude Code |

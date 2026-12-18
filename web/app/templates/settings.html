@@ -2,35 +2,52 @@
 {% block title %}Schedule and agent · ApplyCrew{% endblock %}
 {% block content %}
 {% from "_ui.html" import head %}
-{% set title %}Schedule and agent{% endset %}{% set lead %}Which AI agents do the work, and how often. What it may do alone was decided during setup; to change it, tell your agent on <a href="/setup">Setup</a>.{% endset %}
-{{ head(title, lead) }}
+{% set title %}Schedule and agent{% endset %}{% set lead %}Which AI agents do the work, and how often. What they may do alone was decided during setup; to change it, tell your agent on <a href="/setup">Setup</a>.{% endset %}
+{% call head(title, lead) %}
+  <form method="post" action="/run/inbox"><button class="btn" {% if not agent_ok or not setup_done or s.running %}disabled title="{{ 'A run is going' if s.running else ('Sign in to an AI agent first' if not agent_ok else 'Finish setup first') }}"{% endif %}>Check inbox now</button></form>
+  <form method="post" action="/run/round"><button class="btn" {% if not agent_ok or not setup_done or s.running %}disabled title="{{ 'A run is going' if s.running else ('Sign in to an AI agent first' if not agent_ok else 'Finish setup first') }}"{% endif %}>{{ 'A run is going…' if s.running else 'Run a round now' }}</button></form>
+{% endcall %}
 {% if saved %}<div class="alert ok" role="status">Saved.</div>{% endif %}
 {% if note %}<div class="alert {{ 'ok' if note.startswith('Restored') else 'warn' }}" role="status">{{ note }}</div>{% endif %}
-{% if not setup_done %}<div class="alert warn">Automatic rounds start only after setup is complete.</div>{% endif %}
+{% if not setup_done %}<div class="alert warn">Automatic rounds start only after <a href="/setup">setup</a> is complete.</div>{% else %}{% include "_rounds.html" %}{% endif %}
+<nav class="row" style="--gap:8px" aria-label="On this page">
+  {% for k, label in (('agents', 'Agents'), ('browser', 'Browser'), ('pace', 'Pace'), ('phone', 'Phone alerts'), ('backup', 'Backup')) %}<a class="chip" href="#{{ k }}">{{ label }}</a>{% endfor %}
+</nav>
+
 <form method="post" action="/settings" class="stack" style="--gap:18px">
-  <section class="card stack">
-    <h2>Agent for rounds and inbox checks</h2>
-    <div class="grid" style="--min:230px">
-      {% for key, a in agents.items() %}
-      <label class="card row" style="padding:14px;cursor:pointer;flex-wrap:nowrap">
-        <input type="radio" name="agent" value="{{ key }}" {% if (s.agent or 'claude') == key %}checked{% endif %} style="width:18px;height:18px">
-        <span><strong>{{ a.label }}</strong><br><span class="hint">{% if status[key] and (s.checks or {}).get(key, {}).get('ok') == false %}Signed in, but <a href="#agents">failed its test</a>{% else %}{{ 'Signed in' if status[key] else 'Not signed in yet' }}{% endif %}</span></span>
-      </label>{% endfor %}
+  <section class="card stack" id="agents">
+    <div class="stack" style="--gap:4px"><h2>Agents</h2>
+      <p class="small muted" style="margin:0">Choose the one for rounds and inbox checks. Signed in doesn't always mean working: <strong>Test</strong> asks the agent to write one small file. It takes up to a minute and uses a little of your plan.</p></div>
+    <div class="stack" style="--gap:10px">
+    {% for key, a in agents.items() %}{% set c = (s.checks or {}).get(key) %}
+    <div class="row between agent-row" style="border:1px solid var(--line);border-radius:12px;padding:12px 14px">
+      <label class="row" style="flex:1 1 280px;min-width:0;cursor:pointer;flex-wrap:nowrap;align-items:flex-start;--gap:12px">
+        <input type="radio" name="agent" value="{{ key }}" {% if (s.agent or 'claude') == key %}checked{% endif %} style="width:18px;height:18px;margin-top:3px;flex:none">
+        <span class="stack" style="--gap:2px;min-width:0"><strong>{{ a.label }}</strong>
+          <span class="small muted" style="overflow-wrap:anywhere">{% if not status[key] %}Not signed in. <a href="/signin/{{ key }}">Sign in</a>{% elif not c %}Signed in, not tested yet.{% elif c.ok %}✓ Working (tested {{ c.at|when }}).{% else %}✗ Signed in, but failed its test: {{ c.msg }}{% endif %}</span>
+          {% if c and not c.ok and key == 'gemini' and ('no longer supported' in c.msg or 'Antigravity' in c.msg) %}<span class="small" style="color:var(--orange-ink)">Google no longer lets Gemini CLI use a personal Google account. Signing in again won't help: put a <code>GEMINI_API_KEY</code> in the <code>.env</code> file and restart, or use Claude Code.</span>{% endif %}</span>
+      </label>
+      <div class="row acts">
+        {% if status[key] %}<button class="btn" form="so-{{ key }}">Sign in again</button>{% endif %}
+        <button class="btn" form="test-{{ key }}" {% if not status[key] or s.running %}disabled{% endif %} onclick="this.textContent='Testing…'">Test</button></div>
+    </div>{% endfor %}
     </div>
-    <label class="field">Agent for writing tasks: interview questions, learning plan, CV review and tailoring
-      <select name="writing">
-        <option value="">Same as rounds</option>
-        {% for key, a in agents.items() %}<option value="{{ key }}" {% if s.writing == key %}selected{% endif %}>{{ a.label }}{{ '' if status[key] else ' (not signed in)' }}{{ ' (failed its test)' if s.checks and s.checks.get(key) and not s.checks[key].ok else '' }}</option>{% endfor %}
-      </select></label>
-    <label class="field">Second opinion: another agent checks and improves each writing task
-      <select name="reviewer">
-        <option value="">Off</option>
-        {% for key, a in agents.items() %}<option value="{{ key }}" {% if s.reviewer == key %}selected{% endif %}>{{ a.label }}{{ '' if status[key] else ' (not signed in)' }}{{ ' (failed its test)' if s.checks and s.checks.get(key) and not s.checks[key].ok else '' }}</option>{% endfor %}
-      </select></label>
+    <div class="grid" style="--min:260px">
+      <label class="field">Agent for writing: study guides, learning plan, CV review and tailoring
+        <select name="writing">
+          <option value="">Same as rounds</option>
+          {% for key, a in agents.items() %}<option value="{{ key }}" {% if s.writing == key %}selected{% endif %}>{{ a.label }}{{ '' if status[key] else ' (not signed in)' }}{{ ' (failed its test)' if s.checks and s.checks.get(key) and not s.checks[key].ok else '' }}</option>{% endfor %}
+        </select></label>
+      <label class="field">Second opinion: another agent checks each writing task
+        <select name="reviewer">
+          <option value="">Off</option>
+          {% for key, a in agents.items() %}<option value="{{ key }}" {% if s.reviewer == key %}selected{% endif %}>{{ a.label }}{{ '' if status[key] else ' (not signed in)' }}{{ ' (failed its test)' if s.checks and s.checks.get(key) and not s.checks[key].ok else '' }}</option>{% endfor %}
+        </select></label>
+    </div>
     {% if s.reviewer and s.reviewer == (s.writing or s.agent) %}<div class="alert warn small">The second opinion is the same agent that writes, so it's skipped. Choose a different one.</div>{% endif %}
-    <p class="hint">Needs two agents, each with its own plan; test both below first. A second opinion takes longer and uses both plans. If the writing agent fails, another tested agent takes over.</p>
+    <p class="hint" style="margin:0">A second opinion needs two tested agents, each with its own plan; it takes longer and uses both. If the writing agent fails, another tested agent takes over.</p>
   </section>
-  <section class="card stack">
+  <section class="card stack" id="browser">
     <h2>Which browser the crew uses</h2>
     <div class="grid" style="--min:300px">
       <label class="card row" style="padding:16px;cursor:pointer;flex-wrap:nowrap;align-items:flex-start">
@@ -64,44 +81,29 @@
     </script>
     {% endif %}
   </section>
-  <section class="card stack">
-    <h2 id="pace">Pace</h2>
-    <div class="grid" style="--min:220px">
+  <section class="card stack" id="pace">
+    <h2>Pace</h2>
+    <label class="row" style="flex-wrap:nowrap;cursor:pointer;min-height:44px"><input type="checkbox" name="auto" value="1" {% if s.auto %}checked{% endif %} style="width:20px;height:20px;flex:none">
+      <span><strong>Run automatically</strong><br><span class="hint">Rounds keep running while this container runs. No 7-day limit.</span></span></label>
+    <div class="grid" style="--min:220px;max-width:640px">
       <label class="field">Application round every (hours)<input type="number" name="round_hours" min="0.5" max="48" step="0.5" value="{{ '%g'|format((s.round_hours or 3)|float) }}"></label>
       <label class="field">Inbox check every (minutes)<input type="number" name="inbox_minutes" min="10" max="1440" step="5" value="{{ '%g'|format((s.inbox_minutes or 30)|float) }}"></label>
     </div>
-    <label class="row" style="flex-wrap:nowrap;cursor:pointer;min-height:44px"><input type="checkbox" name="auto" value="1" {% if s.auto %}checked{% endif %} style="width:20px;height:20px">
-      <span><strong>Run automatically</strong><br><span class="hint">Rounds keep running while this container runs. No 7-day limit.</span></span></label>
+    <p class="hint" style="margin:0">Each round uses your AI plan. On a Pro plan, every 3 to 6 hours is a sensible pace.</p>
     <label class="row" style="flex-wrap:nowrap;cursor:pointer;min-height:44px"><input type="checkbox" name="linkedin_inbox" value="1" {% if s.linkedin_inbox %}checked{% endif %} style="width:20px;height:20px;flex:none">
       <span><strong>Also read my LinkedIn messages</strong><br><span class="hint">At most every 2 hours, with the inbox check. The crew reads only the message list, so nothing is marked as read. Recruiter messages appear on Replies with a draft answer, and you get an email. It never replies for you. Sign in to LinkedIn on Accounts first.</span></span></label>
-    <p class="hint">Each round uses your AI plan. On a Pro plan, every 3 to 6 hours is a sensible pace.</p>
   </section>
-  <div class="row"><button class="btn primary lg">Save</button></div>
-</form>
-<section class="card row between">
-  <div class="stack" style="--gap:4px"><h2>Run one now</h2><span class="small muted">Starts in the background. Watch it on Agent activity, or in the crew's browser.</span></div>
-  <div class="row">
-    {% if not agent_ok %}<span class="small muted">Sign in to the agent above first.</span>{% elif not setup_done %}<span class="small muted"><a href="/setup">Finish setup</a> first.</span>{% endif %}
-    <form method="post" action="/run/inbox"><button class="btn" {% if not agent_ok or not setup_done or s.running %}disabled{% endif %}>Check inbox now</button></form>
-    <form method="post" action="/run/round"><button class="btn primary" {% if not agent_ok or not setup_done or s.running %}disabled{% endif %}>{{ 'A run is going…' if s.running else 'Run a round now' }}</button></form>
+  <div class="card row between" style="position:sticky;bottom:12px;z-index:2;padding:12px 16px;box-shadow:0 4px 16px rgba(15,23,42,.08)">
+    <span class="small muted">Agents, browser and pace apply from the next run.</span>
+    <button class="btn primary">Save</button>
   </div>
-</section>
-<section class="card stack" id="agents">
-  <h2>Check your agents</h2>
-  <p class="small body">Signed in doesn't always mean working. The test asks the agent to write one small file. It takes up to a minute and uses a little of your plan.</p>
-  {% for key, a in agents.items() %}{% set c = (s.checks or {}).get(key) %}
-  <div class="row between agent-row">
-    <div class="stack" style="--gap:2px;min-width:0;flex:1 1 260px"><strong class="small">{{ a.label }}</strong>
-      <span class="small muted" style="overflow-wrap:anywhere">{% if not status[key] %}Not signed in. <a href="/signin/{{ key }}">Sign in</a>{% elif not c %}Not tested yet.{% elif c.ok %}✓ Working (tested {{ c.at|when }}).{% else %}✗ Failed: {{ c.msg }}{% endif %}</span>
-      {% if c and not c.ok and key == 'gemini' and ('no longer supported' in c.msg or 'Antigravity' in c.msg) %}<span class="small" style="color:var(--orange-ink)">Google no longer lets Gemini CLI use a personal Google account. Signing in again won't help: put a <code>GEMINI_API_KEY</code> in the <code>.env</code> file and restart, or use Claude Code.</span>{% endif %}</div>
-    <div class="row acts">
-      {% if status[key] %}<form method="post" action="/agents/{{ key }}/signout" onsubmit="return confirm('Sign out of {{ a.label }} and sign in again?')"><button class="btn">Sign in again</button></form>{% endif %}
-      <form method="post" action="/agents/{{ key }}/test"><button class="btn" {% if not status[key] or s.running %}disabled{% endif %} onclick="this.textContent='Testing…'">Test</button></form></div>
-  </div>{% endfor %}
-</section>
-<section class="card stack" id="phone">
-  <div class="row between"><h2>Phone alerts</h2>
-    <span class="pill {{ 's-applied' if phone.tested and s.agent == 'claude' else '' }}">{{ 'On' if phone.tested and s.agent == 'claude' else 'Off: alerts go by email' }}</span></div>
+</form>
+{# the agent buttons' own forms: outside the settings form, so Enter there still means Save #}
+{% for key, a in agents.items() %}<form id="so-{{ key }}" method="post" action="/agents/{{ key }}/signout" hidden onsubmit="return confirm('Sign out of {{ a.label }} and sign in again?')"></form><form id="test-{{ key }}" method="post" action="/agents/{{ key }}/test" hidden></form>{% endfor %}
+
+<details class="q card" id="phone" style="padding:0">
+  <summary><span>Phone alerts <span class="pill {{ 's-applied' if phone.tested and s.agent == 'claude' else '' }}" style="margin-left:6px">{{ 'On' if phone.tested and s.agent == 'claude' else 'Off: alerts go by email' }}</span></span></summary>
+  <div class="ans stack">
   <p class="small body">When an interview, a test with a deadline or an offer comes in, the crew can phone you, then people you trust who agreed, in the order you chose during setup. Calls go through <strong>Speko</strong>, a voice connector on your Claude account. Calls may cost money with Speko; free credit may cover only some countries.</p>
   {% if s.agent != 'claude' %}<div class="alert warn small">Phone calls need Claude Code as the agent for automatic rounds: Codex and Gemini can't use claude.ai connectors. Until then, alerts go by email.</div>{% endif %}
   <div class="grid" style="--min:200px;--gap:10px">
@@ -125,9 +127,11 @@
       b.disabled = false;
     };
   </script>
-</section>
-<section class="card stack" id="backup">
-  <h2>Backup</h2>
+  </div>
+</details>
+<details class="q card" id="backup" style="padding:0">
+  <summary>Backup and restore</summary>
+  <div class="ans stack">
   <p class="small body">One zip with your CVs, profile, settings, results and added job boards. It does <strong>not</strong> include your AI or website sign-ins, so you sign in again after restoring. It holds your personal documents: keep it as private as a password.</p>
   <div class="row"><a class="btn" href="/backup.zip">Download backup</a></div>
   <form method="post" action="/backup/restore" enctype="multipart/form-data" class="stack" style="--gap:8px"
@@ -136,5 +140,11 @@
       <input type="file" name="file" accept=".zip,application/zip" required></label>
     <div class="row"><button class="btn" type="submit">Restore backup</button></div>
   </form>
-</section>
+  </div>
+</details>
+<script>
+  // a link to #phone or #backup opens its fold
+  function openHash() { const d = document.getElementById(location.hash.slice(1)); if (d && d.tagName === 'DETAILS') d.open = true; }
+  addEventListener('hashchange', openHash); openHash();
+</script>
 {% endblock %}
