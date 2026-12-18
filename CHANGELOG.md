@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.47 (18 December 2026)
+
+- **Replies shows their message first.** On each job, messages from the employer or recruiter come before your own notes and status changes, which fold under "Earlier, and your notes".
+
 ## 1.46 (18 December 2026)
 
 - **Replies puts the message first.** The message and the crew's suggested reply come right after "What to do", with **Copy draft** and **Open in LinkedIn** or **Open in Gmail**. **Change the status** moved to the bottom.
