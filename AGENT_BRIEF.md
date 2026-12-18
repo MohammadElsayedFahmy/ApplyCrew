@@ -44,6 +44,7 @@ If your session lists them, load `chrome-browser` before your first browser step
 
 ## Answering
 - Facts only, from the files. Location is their base unless "Rules only for me" says otherwise. Forms often prefill location or phone country from the IP address: correct them.
+- **Numbers about the owner** (years with a tool or task, team size, data volumes, percentages): only a number the CV or profile states for that exact thing. Never add up dates or estimate one. Optional field: leave it blank. Required field: stop and log the job and the question in `tracker/needs_me.md`.
 - Choose the CV by name from `profile/cv_versions.md`.
 - **Work authorization:** answer per the table in the profile. If a form has no sponsorship question, say so in your final message, since it may be filtered.
 - **Employment status:** use the owner's stated answer, truthfully. Never tick "I currently work here" unless they do. Never let a CV parser's prefilled "current company" stand if it implies something untrue: clear it, or write "<Name> (most recent employer)".

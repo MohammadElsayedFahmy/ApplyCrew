@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.44 (18 December 2026)
+
+- **No guessed numbers on forms.** The crew only gives a number about you (years with a tool or task, team size, data volumes, percentages) when your CV or profile states it for that exact thing. It never adds up dates or estimates one: an optional field stays blank, and a required one is logged in What needs you for you to answer.
+
 ## 1.43 (18 December 2026)
 
 - **What needs you** lists each message that needs you, in one line saying what to do, with a button such as **Answer** or **Call back**. It no longer counts every recruiter message as waiting on you.
