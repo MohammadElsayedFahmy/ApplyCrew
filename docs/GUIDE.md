@@ -136,6 +136,10 @@ The side panel says whether **automatic rounds** are on and when the next round 
 
 ![Today](guide/screenshots/05-dashboard.png)
 
+<p><img src="guide/screenshots/30-performance.png" alt="How far applications get, and which channels work"></p>
+
+![What the market asks for](guide/screenshots/31-market-skills.png)
+
 ### One application
 The posting, every question the form asked, exactly what was answered, and any replies.
 
@@ -303,7 +307,7 @@ Your CVs, answers, sign-ins and history live in the Docker volume `applycrew_app
 | `APPLYCREW_MEM=8g` | The most memory ApplyCrew may use (default 6g) |
 | `GEMINI_API_KEY=...`, `OPENAI_API_KEY=...`, `ANTHROPIC_API_KEY=...` | Use an API key instead of signing in |
 
-**Security:** ApplyCrew only answers your own computer. Other websites you visit can't reach its pages, the terminal or the crew's browser; neither can the job pages the crew opens inside the container. The container runs with no extra system privileges, and agents are kept away from their saved sign-ins. Anything an agent plants in its own settings (startup files, hooks, extra tools) is moved to `removed-settings` in the data volume before and after every run. To open it from another device on your network, three things are needed: remove `127.0.0.1:` from the ports in `docker-compose.yml`, and add both `APP_PASSWORD=` (6 characters or more) and `APP_HOSTS=my-laptop.local` to the `.env` file. Keep them there: starting without the password while the ports are open leaves ApplyCrew, including its terminal, open to your network. Traffic is plain HTTP, so use this only on a network you trust.
+**Security:** ApplyCrew only answers your own computer. Other websites you visit can't reach its pages, the terminal or the crew's browser; neither can the job pages the crew opens inside the container. The container runs with no extra system privileges, and agents are kept away from their saved sign-ins. The crew may send email (your alerts and applications), but it can't delete, forward or relabel your mail, so a job page or email that tries to trick it can't wipe or redirect your inbox. Anything an agent plants in its own settings (startup files, hooks, extra tools) is moved to `removed-settings` in the data volume before and after every run. To open it from another device on your network, three things are needed: remove `127.0.0.1:` from the ports in `docker-compose.yml`, and add both `APP_PASSWORD=` (6 characters or more) and `APP_HOSTS=my-laptop.local` to the `.env` file. Keep them there: starting without the password while the ports are open leaves ApplyCrew, including its terminal, open to your network. Traffic is plain HTTP, so use this only on a network you trust.
 
 ---
 

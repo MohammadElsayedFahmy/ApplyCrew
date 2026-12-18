@@ -51,7 +51,12 @@ CLAUDE_DENIED = ("Edit(scripts/**),Edit(.claude/**),Edit(.mcp.json),"
                  "Read(//data/chrome/**),"
                  "Read(~/.claude/.credentials.json),Read(~/.codex/auth.json),Read(~/.gemini/oauth_creds.json),Read(//proc/**),"
                  "Read(~/.kasmpasswd),Read(//tmp/nginx.conf),"
-                 "mcp__playwright__browser_run_code_unsafe")
+                 "mcp__playwright__browser_run_code_unsafe,"
+                 # Gmail is for alerts and application emails: a tricked run may not delete, forward or relabel the owner's mail
+                 + ",".join("mcp__claude_ai_Gmail__" + t for t in (
+                     "forward", "trash_message", "trash_thread", "mark_message_spam", "mark_thread_spam", "delete_label",
+                     "delete_draft", "update_label", "label_message", "label_thread", "unlabel_message", "unlabel_thread",
+                     "update_message_labels", "apply_sensitive_message_label", "apply_sensitive_thread_label")))
 
 PROMPTS = {
     "round": "Read CONTAINER.md first. Then run one job-agent round: follow RUN_ROUND.md.",

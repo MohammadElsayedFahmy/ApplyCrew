@@ -1183,6 +1183,8 @@ def security():
     assert nginx.count("if ($inside) { return 403; }") == nginx.count("    listen ") and "127.0.0.1:1768" not in nginx
     assert TK.has_questions("nothing-here") is False
     assert nginx.count("if (-f /data/terminals.closed)") == 3
+    # a run tricked by a job page or an email can send (alerts, applications) but not delete, forward or relabel mail
+    assert all("mcp__claude_ai_Gmail__" + t in A.command("claude", "p")[-1] for t in ("forward", "trash_thread", "mark_thread_spam"))
     home_reset()
     own_chrome_lock()
     network_retry_and_signin_end()

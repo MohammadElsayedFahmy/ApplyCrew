@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.48 (19 December 2026)
+
+- **Your inbox is safer.** The crew can still send email (your alerts and applications), but it can no longer delete, forward, spam-mark or relabel your mail. A job page or email that tries to trick it can't wipe or redirect your inbox.
+- **Security check.** The app's own probe passes all 17 checks, its Python packages have no known vulnerabilities, and no secrets are in the code.
+- **A simpler README**, with install, setup and settings as short numbered steps, and new screenshots of every page, including how far your applications get and which skills the market asks for. All screenshots use made-up data.
+
 ## 1.47 (18 December 2026)
 
 - **Replies shows their message first.** On each job, messages from the employer or recruiter come before your own notes and status changes, which fold under "Earlier, and your notes".
