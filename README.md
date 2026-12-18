@@ -28,9 +28,15 @@ A crew of AI agents that does the repetitive part of a job search. It finds new 
 
 <sub>All screenshots use made-up data.</sub>
 
-## Start it
+## Install
 
-You need [Docker Desktop](https://www.docker.com/products/docker-desktop/), Git, and a paid plan for an AI agent. Claude Code (Claude Pro or Max) is recommended; OpenAI Codex and Gemini CLI also work but are experimental.
+**You need:**
+- A computer with 8 GB of free disk space: Mac, Windows 10/11, or Linux.
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/), installed and open. On Linux, Docker Engine with Compose 2.24 or newer.
+- [Git](https://git-scm.com/downloads). On a Mac, it comes with the Xcode tools: run `git --version` and accept the install.
+- A paid plan for an AI agent. Claude Code (Claude Pro or Max) is recommended; OpenAI Codex and Gemini CLI also work but are experimental.
+
+**Then, in a terminal** (on Windows, PowerShell):
 
 ```bash
 git clone https://github.com/MohammadElsayedFahmy/ApplyCrew.git applycrew
@@ -38,14 +44,44 @@ cd applycrew
 docker compose up -d --build
 ```
 
-The first build takes several minutes. Then open **http://localhost:8080** and follow the four steps on the Home page:
+The first build takes 5 to 10 minutes. When it finishes, open **http://localhost:8080**.
 
-![The Home page](docs/guide/screenshots/01-home-start.png)
+## Set it up (about 30 minutes)
 
-1. Sign in to your AI agent.
-2. Upload your CV as a PDF.
-3. Open **Setup** and answer the questions, one at a time (about 30 minutes).
-4. Sign in to Gmail, LinkedIn and your job boards.
+The Home page walks you through four steps:
+
+![The Home page before setup](docs/guide/screenshots/01-home-start.png)
+
+1. **Sign in to your AI agent.** A sign-in box opens in the page; follow its link.
+2. **Upload your CV** as a PDF. Add a photo only if forms in your country need one.
+3. **Open Setup** and answer the agent's questions, one at a time: your targets, where you can work, your limits.
+4. **Sign in to Gmail, LinkedIn and your job boards** on the Accounts page, inside the crew's own browser.
+
+After that the crew works on its own: an application round every few hours and an inbox check in between. You can change how often under **Schedule and agent**.
+
+## Configure (optional)
+
+Settings go in a file named `.env` next to `docker-compose.yml`, one per line. After changing it, run `docker compose up -d`.
+
+| Line in `.env` | What it does |
+|---|---|
+| `TZ=Europe/Berlin` | Your time zone, so dates and interview times match yours (default UTC) |
+| `APP_PORT=8090` | Use another port if 8080 is taken |
+| `APPLYCREW_MEM=8g` | The most memory ApplyCrew may use (default 6g) |
+| `ANTHROPIC_API_KEY=...` (or `OPENAI_API_KEY`, `GEMINI_API_KEY`) | Use an API key instead of signing in |
+
+Everything else, such as how often rounds run, which agent does what, and phone alerts, is set in the app under **Schedule and agent**.
+
+## See how your search is going
+
+**Today** puts what needs you first, then the numbers: how far your applications get, which channels bring replies, and which skills the jobs you apply to ask for, checked against your CV.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/guide/screenshots/30-performance.png" alt="How far applications get, and which channels work"><br><sub><b>Performance</b>: where applications stop, and the reply rate of each channel</sub></td>
+    <td width="50%"><img src="docs/guide/screenshots/31-market-skills.png" alt="Skills the market asks for, grouped, green if your CV has them"><br><sub><b>Market skills</b>: green if your CV names it, orange if not</sub></td>
+  </tr>
+</table>
 
 ## Every day
 
@@ -59,6 +95,17 @@ The first build takes several minutes. Then open **http://localhost:8080** and f
 
 > [!CAUTION]
 > **Never run `docker compose down -v`.** It deletes all your data.
+
+## If something goes wrong
+
+| Problem | Fix |
+|---|---|
+| The page won't open | Check Docker Desktop is open, then run `docker compose up -d` |
+| `port is already allocated` | Add `APP_PORT=8090` to `.env` and open http://localhost:8090 |
+| Rounds don't start | The side panel says what's missing: setup, a sign-in, or rounds paused |
+| A run failed | **Agent activity** shows the reason |
+
+More fixes are in the [user guide](docs/GUIDE.md#troubleshooting).
 
 ## Stay up to date
 
