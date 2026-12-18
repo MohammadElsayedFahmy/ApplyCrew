@@ -292,6 +292,16 @@ def now():
     return dt.datetime.now(dt.timezone.utc)
 
 
+def owner_tz():
+    """The owner's time zone: the one their browser told the app, else the container's TZ, else UTC."""
+    from zoneinfo import ZoneInfo
+    for name in (state().get("tz"), os.environ.get("TZ"), "UTC"):
+        try:
+            return ZoneInfo(name)
+        except Exception:  # unset or not a zone name
+            pass
+
+
 def run(kind, agent=None, timeout=7200, prompt=None):
     """Run one round, inbox check or task (with its own prompt) with the chosen agent; output goes to a log file.
     Returns a message. Only one agent run at a time."""
@@ -829,13 +839,21 @@ def reply_stage(r):
     return next((k for k, ws in STAGE_WORDS if any(w in t for w in ws)), "interview")
 
 
+def pack_fits(p, company, role, apps):
+    """A prep pack belongs to the role at its company that its title fits best (two roles at one company stay apart)."""
+    words = lambda t: set(re.findall(r"\w+", (t or "").lower()))
+    ck = company_key(company)
+    if company_key(p["company"]) != ck:
+        return False
+    titles = {a["title"] for a in apps if company_key(a["company"]) == ck} | {role}
+    best = max(titles, key=lambda t: len(words(p["role"]) & words(t)))
+    return len(words(p["role"]) & words(role)) >= len(words(p["role"]) & words(best))
+
+
 def pipeline(company, role, reps, packs, apps):
     """One job's interview rounds, in date order (employers don't all run HR, technical and hiring manager in that order),
     each with its result: passed (a later round or an offer came), rejected, upcoming, waiting (its date passed and
     nothing newer came) or invited (no date yet). The rounds come from the job's prep packs and its replies (newest first)."""
-    words = lambda t: set(re.findall(r"\w+", (t or "").lower()))
-    ck = company_key(company)
-    titles = {a["title"] for a in apps if company_key(a["company"]) == ck} | {role}
     rounds = {}
 
     def add(stage, when, seen, told):
@@ -843,9 +861,8 @@ def pipeline(company, role, reps, packs, apps):
         if when and told >= r["told"]:
             r["when"], r["told"] = when, told  # the newest news wins: a moved interview, earlier or later
         r["seen"] = min(r["seen"], seen)
-    for p in packs:  # a pack belongs to the role at that company its title fits best
-        best = max(titles, key=lambda t: len(words(p["role"]) & words(t)))
-        if company_key(p["company"]) == ck and len(words(p["role"]) & words(role)) >= len(words(p["role"]) & words(best)):
+    for p in packs:
+        if pack_fits(p, company, role, apps):
             add(PREP_STAGES.get(p["stage"].lower(), "interview"), p["deadline"], p["deadline"] or p["updated"], p["updated"])
     for r in reversed(reps):  # oldest first
         if r["outcome"] in ("interview", "assessment"):

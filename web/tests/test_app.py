@@ -109,7 +109,7 @@ def demo():
                                                                              {"q": "Why us?", "answer": "Payments"}],
                                                         "logistics": ["Test the camera", "Have the CV open"], "questions_to_ask": ["Team size?"]}))
     pp = c.get("/prep").text
-    assert "0 of 4 done" in pp and "Download as Word" in pp and "Background: the company and how you fit" in pp
+    assert "0 of 4 done" in pp and "/prep/northwind/export.docx" in pp and "Background: the company and how you fit" in pp
     assert pp.index("Likely questions") < pp.index("Background:") and pp.count('class="tick"') == 4
     from app import tasks as TK
     key = "c:" + TK.tick_key("Test the  CAMERA")  # a tick follows the words, not the spacing or case
@@ -301,7 +301,13 @@ print("wrote", out)
     write("applications/20261128_Northwind/report.md", "# Northwind\n## Job description\nWe need strong SQL and dimensional modelling.\n")
     c.post(f"/study/{k}/generate")
     assert wait("questions:" + k)["status"] == "done"
-    page_ = c.get(f"/study/{k}").text
+    # one page per job: the next round's prep pack, then the study guide, each with its own ticks; old prep links land here
+    hub = c.get(f"/study/{k}").text
+    assert hub.index('id="prep"') < hub.index('id="guide"') and "/progress/prep/northwind" in hub and "/progress/questions/" in hub, hub[-3000:]
+    assert "document.querySelector('#prep')" in hub and "document.querySelector('#guide')" in hub and 'id="ptickCount"' in hub
+    r = c.get("/prep?slug=northwind", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == f"/study/{k}?show=northwind", r.headers
+    page_ = hub[hub.index('id="guide"'):]  # the study guide part
     assert "Fact table design" in page_ and "FILL IN" in page_ and "javascript:" not in page_ and "SELECT 1;" in page_
     # each "your angle" is checked against the owner's files; references must be https; tags as in the assessment
     q = TK.questions(k)
@@ -328,7 +334,7 @@ print("wrote", out)
     c.post(f"/progress/questions/{k}", data={"key": "K1", "done": "1"})
     c.post(f"/progress/questions/{k}", data={"key": "K1", "done": ""})
     assert TK.ticks("questions", k) == {"A1": True}
-    page_ = c.get(f"/study/{k}").text
+    page_ = c.get(f"/study/{k}?show=guide").text
     assert "1 of 4 practised" in page_ and re.search(r'data-key="A1" aria-label="Practised: A1\.[^"]*" checked', page_) and "1 of 2 practised" in page_
     assert c.post("/progress/questions/nope", data={"key": "A1", "done": "1"}).status_code == 404
     assert c.post("/progress/elsewhere/" + k, data={"key": "A1", "done": "1"}).status_code == 404
@@ -429,6 +435,12 @@ print("wrote", out)
     c.post("/resume/review")
     assert wait("review")["status"] == "done" and TK.review()["score"] == 72
     assert "Trim" in c.get("/resume").text
+    rv = c.get("/resume").text  # each fix can be ticked off, and the tick is kept
+    key = re.search(r'class="tick" data-key="(\w+)"', rv).group(1)
+    assert "0 of " in rv and c.post("/progress/review/cv", data={"key": key, "done": "1"}).json() == {"ok": True}
+    assert "1 of " in c.get("/resume").text and c.post("/progress/review/other", data={"key": key, "done": "1"}).status_code == 404
+    c.post("/progress/review/cv", data={"key": key, "done": ""})
+    assert "0 of " in c.get("/resume").text
     c.post(f"/resume/{k}/tailor")
     assert wait("tailor:" + k)["status"] == "done"
     assert "81" in c.get(f"/resume/{k}").text and "Built X" in c.get(f"/resume/{k}/print").text
@@ -549,7 +561,7 @@ print("wrote", out)
     assert r.headers["location"] == "/study" and A.state()["paused"] is True
     assert c.post("/pause", headers={"referer": "http://elsewhere.example/x"}).status_code == 403  # cross-site: refused
     assert A.state()["paused"] is True
-    assert c.post("/pause", follow_redirects=False).headers["location"] == "/dashboard"  # no referer: dashboard
+    assert c.post("/pause", follow_redirects=False).headers["location"] == "/"  # no referer: Today
     assert A.state()["paused"] is False
     assert c.get("/favicon.ico").status_code == 200
     orig = A.preps
@@ -568,6 +580,11 @@ print("wrote", out)
     assert c.get("/api/setup").json() == {"part": 3, "step": "7", "done": False}
     sp = c.get("/setup").text
     assert "Part 3 of 8" in sp and ":7683/?arg=claude" in sp and "Questions about you" in sp and "Start setup over" in sp
+    assert 'src="http' in sp  # during setup the chat opens at once
+    write("config/setup_state.md", "SETUP COMPLETE")
+    sp = c.get("/setup").text  # once done: a summary, and the chat (a new agent session) loads only on click
+    assert "What's set up" in sp and 'data-src="http' in sp and 'src="http' not in sp.replace('data-src="http', "") and "Open the chat" in sp
+    write("config/setup_state.md", "Part: 3, Step: 7\n")
     write("config/preferences.md", "kept answers")
     assert c.post("/setup/reset", follow_redirects=False).status_code == 303
     assert c.get("/api/setup").json() == {"part": 0, "step": 0, "done": False} and "Start setup over" not in c.get("/setup").text
@@ -611,6 +628,7 @@ print("wrote", out)
     linkedin_messages()
     replies_by_job()
     interview_stages()
+    market_and_performance()
     fixes_130()
     review_fixes()
     security()
@@ -623,20 +641,32 @@ def ux():
     c = TestClient(main.app)
     today = dt.date.today()
     assert main.when(today.isoformat()) == "Today" and main.when("2020-01-05") == "5 Jan 2020" and main.when("soon") == "soon"
-    assert main.when((today - dt.timedelta(days=1)).isoformat() + "T09:30:00Z") == "Yesterday, 09:30 UTC"
+    A.save_state(tz="UTC")
+    assert main.when((today - dt.timedelta(days=1)).isoformat() + "T09:30:00Z") == "Yesterday, 09:30"
+    # times with a zone show in the owner's: the browser tells the app once; a bad name is refused
+    assert c.post("/api/tz", data={"tz": "Africa/Cairo"}).json()["ok"] and c.post("/api/tz", data={"tz": "Mars/Base"}).status_code == 400
+    assert main.when("2020-01-05T22:30:00Z") == "6 Jan 2020, 00:30" and main.when("2020-01-05T16:15:00+02:00") == "5 Jan 2020, 16:15"
+    assert main.when("2020-01-05T09:30:00") == "5 Jan 2020, 09:30"  # no zone: as written
+    assert "Africa/Cairo" in c.get("/").text
+    A.save_state(tz="UTC")
     assert main.when((today + dt.timedelta(days=1)).isoformat()) == "Tomorrow"
     write("config/setup_state.md", "SETUP COMPLETE")
     A.save_state(auto=False, paused=False, running=None, agent="claude", checks={})
     home = c.get("/").text
-    assert "<h1>Today</h1>" in home and "Setup and accounts" in home and "Waiting on you" in home and "Automatic rounds off" in home
+    assert "<h1>Today</h1>" in home and "Setup, CVs and AI sign-in" in home and "What needs you" in home and "Automatic rounds off" in home
+    assert "<title>Today · " in home and home.count('id="steps"') == 1
+    assert "Dunes Pay: Needs an account" in home and ">Waiting on you<" not in home  # jobs only you can finish are on Today, not in the menu
     assert 'href="/settings#pace"' in home and 'id="pace"' in c.get("/settings").text
     A.save_state(auto=True, last_round=A.now().isoformat(), last_inbox=A.now().isoformat())
-    assert A.next_due()["round"] in (179, 180) and "next round in 3 h" in c.get("/dashboard").text
+    assert A.next_due()["round"] in (179, 180) and "Next round in 3 h" in c.get("/").text and "Automatic rounds on" not in c.get("/").text.split('class="main"')[1]  # on: only the side panel says so
     A.save_state(paused=True)
     assert A.next_due() is None and "Resume rounds" in c.get("/").text
     A.save_state(paused=False, auto=False)
     # the agents list wraps instead of squeezing its buttons
     assert c.get("/settings").text.count('class="row between agent-row"') == len(A.AGENTS)
+    st = c.get("/settings").text  # Enter in a settings field means Save: no other submit button comes first in that form
+    form = st[st.index('action="/settings"'):]
+    assert re.search(r'<button(?! [^>]*form=)[^>]*>', form).group(0) == '<button class="btn primary">' and 'formaction' not in st
     log = os.path.join(A.WS, "tracker", "applied_log.jsonl")
     os.rename(log, log + ".away")
     try:
@@ -683,17 +713,18 @@ def edition():
     assert f'href="/static/app.css?v={E["version"]}"' in home  # a new version never shows with an old, cached style
     css = c.get(f"/static/app.css?v={E['version']}").text
     assert "flex-direction:column;align-items:center;text-align:center" in css[css.index(".foot{"):]  # footer centred
-    # one header everywhere, and the menu in four readable groups
+    # one header everywhere, and the menu in three short groups
     for path in ("/", "/dashboard", "/replies", "/waiting", "/prep", "/study", "/resume", "/accounts", "/settings", "/logs", "/setup", "/ask"):
         page_ = c.get(path).text
         assert page_.count('<header class="pagehead">') == 1 and page_.count("<h1>") == 1, path
-    for label in ("Overview", "Job search", "Prepare", "Settings", ">Waiting on you<", ">Interview prep<", ">Schedule and agent<"):
+    for label in ("Overview", "Prepare", "Settings", ">Replies<", ">Interviews<", ">Accounts<", ">Schedule and agent<"):
         assert label in home, label
+    assert "Job search" not in home and ">Dashboard<" not in home and ">Waiting on you<" not in home
     A.save_state(last_ok=False, last_msg="Round failed: quota")
-    d = c.get("/dashboard").text
+    d = c.get("/replies").text
     if E["feedback"]:
         assert 'href="mailto:' + E["feedback"] + '?subject=' in d and "Send feedback" in d
-        assert "Version%3A%20" + E["name"] in d and "Page%3A%20%2Fdashboard" in d and "quota" in d
+        assert "Version%3A%20" + E["name"] in d and "Page%3A%20%2Freplies" in d and "quota" in d
     else:
         assert "Send feedback" not in d and "mailto:" not in d
     A.save_state(last_ok=True, last_msg=None)
@@ -855,9 +886,9 @@ def replies_by_job():
                                                  for d, co, o, su, x in reps) + "\n")
         p = c.get("/replies").text
         # sections in order, newest job first inside each; confirmations folded
-        assert "Needs you · 2" in p and "Didn't arrive · 1" in p and "Confirmations · 2" in p and "1 job is cleared" in p
+        assert "Open · 2" in p and "Didn't arrive · 1" in p and "Confirmations · 2" in p and "1 job is cleared" in p
         assert "<strong>Gamma</strong>" not in p  # a rejection clears itself
-        order = [p.index(k) for k in ("Needs you", "<strong>Delta</strong>", "<strong>Acme</strong>", "Didn't arrive",
+        order = [p.index(k) for k in ("Open · ", "<strong>Delta</strong>", "<strong>Acme</strong>", "Didn't arrive",
                                        "<strong>Zeta</strong>", "Confirmations", "<strong>Omega</strong>", "<strong>Beta</strong>")]
         assert order == sorted(order), order
         assert "<details >" in p and "<details open" not in p
@@ -882,14 +913,14 @@ def replies_by_job():
         assert r.status_code == 303 and r.headers["location"] == "/replies"
         c.post("/replies/clear", data={"sel": 999})  # unknown: nothing happens
         p = c.get("/replies").text
-        assert "Quick chat?" not in p.split("</section>")[0] and "Needs you · 1" in p and "2 jobs are cleared" in p
+        assert "Quick chat?" not in p.split("</section>")[0] and "Open · 1" in p and "2 jobs are cleared" in p
         assert "Quick chat?" in c.get("/replies?sel=5").text  # still opens from a link
         assert next(r for r in A.replies() if r["company"] == "Delta")["closed"]  # and leaves Good news on Home and the dashboard
         assert not next(r for r in A.replies() if r["company"] == "Acme" and r["outcome"] == "interview")["closed"]
         with open(os.path.join(A.WS, "tracker", "replies.jsonl"), "a") as f:
             f.write(json.dumps({"date": "2026-12-07", "company": "Delta", "outcome": "recruiter_reply", "subject": "Still keen?"}) + "\n")
         p = c.get("/replies").text
-        assert "Needs you · 2" in p and "<strong>Delta</strong>" in p and "1 job is cleared" in p
+        assert "Open · 2" in p and "<strong>Delta</strong>" in p and "1 job is cleared" in p
         write("tracker/replies.jsonl", "\n".join(json.dumps({"date": d, "company": co, "outcome": o, "subject": su, "text": su, **x})
                                                  for d, co, o, su, x in reps) + "\n")
         os.remove(os.path.join(A.WS, "tracker", "replies_cleared.txt"))
@@ -898,7 +929,7 @@ def replies_by_job():
         for n in ("Acme", "Beta", "Gamma"):
             write(f"applications/t_{n}/report.md", f"# {n}\n## Job description\nSQL.\n")
         sp = c.get("/study").text
-        order = [sp.index(k) for k in ("Practise for a job", "1 invited", "<strong>Acme</strong>", "Archive · 1", "<strong>Gamma</strong>")]
+        order = [sp.index(k) for k in ("Your interviews", "1 invited", "<strong>Acme</strong>", "Archive · 1", "<strong>Gamma</strong>")]
         assert order == sorted(order) and sp.count("<strong>Acme</strong>") == 1, order
         assert "<strong>Beta</strong>" not in sp  # applied, not invited yet: nothing to practise for
         for n in ("Acme", "Beta", "Gamma"):
@@ -914,7 +945,7 @@ def replies_by_job():
         write("study/jd/kappa-x.json", json.dumps({"company": "Kappa Bank", "role": "Data Modeller"}))
         write("study/jd/payco-x.json", json.dumps({"company": "Payco", "role": "Analytics Engineer"}))
         p = c.get("/replies").text
-        assert "Needs you · 1" in p and "1 job is cleared" in p and "<strong>Kappa Bank" not in p  # its rejection cleared it
+        assert "Open · 1" in p and "1 job is cleared" in p and "<strong>Kappa Bank" not in p  # its rejection cleared it
         assert "Right to represent" not in c.get("/").text and "Right to represent" not in c.get("/dashboard").text
         assert "Let&#39;s talk" in c.get("/").text
         sp = c.get("/study").text
@@ -927,7 +958,7 @@ def replies_by_job():
                    follow_redirects=False)
         assert r.status_code == 303 and r.headers["location"] == "/application/1"
         ap = c.get("/application/1").text
-        assert "Marked by you: interview" in ap and "Change the status" in ap and "Marked by you: interview" in c.get("/").text
+        assert "Marked by you: interview" in ap and "Change the status" in ap and "<strong>Beta</strong>" in c.get("/").text.split("Your interviews")[1]  # now an interview on Today
         write("tracker/ashford/payco.json", json.dumps({"company": "Payco", "role": "Analytics Engineer", "status": "upcoming"}))
         payco = lambda: next(p for p in A.preps() if p["company"] == "Payco")
         assert payco()["status"] == "upcoming"
@@ -944,7 +975,7 @@ def replies_by_job():
         new = next(x for x in A.replies() if x["company"] == "Dana Lee")
         assert new["outcome"] == "other" and new["subject"] == "Marked by you: Asked me for a referral at Zenith"
         p = c.get(f"/replies?sel={new['i']}").text
-        assert p.index("Needs you") < p.index("<strong>Dana Lee</strong>") < p.index("cleared:") and "pill s-other" in p
+        assert p.index("Open · ") < p.index("<strong>Dana Lee</strong>") < p.index("cleared:") and "pill s-other" in p
         assert "Dana Lee" not in c.get("/").text  # not shown as good news
         # a message from an unknown company (e.g. a LinkedIn recruiter with no company shown) changes through its thread
         with open(os.path.join(A.WS, "tracker", "replies.jsonl"), "a") as f:
@@ -1039,12 +1070,12 @@ def fixes_130():
         write("tracker/ashford/payco.json", json.dumps({"company": "Payco", "role": "(Senior) Analytics Engineer", "status": "upcoming", "deadline": soon}))
         pack = lambda: next(p_ for p_ in A.preps() if p_["company"] == "Payco")
         assert pack()["status"] == "upcoming"
-        assert "Let&#39;s talk" in c.get("/").text
+        assert "<strong>Payco GmbH</strong>" in c.get("/").text.split("Your interviews")[1].split("Applications")[0]
         # once the date has passed, the pack, Home and Interview study ask how it went
         gone = (A.now() - dt.timedelta(days=1)).isoformat()
         write("tracker/ashford/payco.json", json.dumps({"company": "Payco", "role": "(Senior) Analytics Engineer", "status": "upcoming", "deadline": gone}))
         assert pack()["status"] == "past"
-        assert "How did it go?" in c.get("/prep?slug=payco").text and "How did it go?" in c.get("/").text
+        assert "How did it go?" in c.get("/prep?slug=payco").text and "How did Payco GmbH" in c.get("/").text
         # Interview study cards carry no status form; the pace shows whole numbers
         assert "Change the status</summary>" not in c.get("/study").text
         A.save_state(round_hours=6.0, inbox_minutes="240.0")
@@ -1272,6 +1303,59 @@ def dotted_phones():
         for number in ("050.123.4567", "+971.50.123.4567", "0100.123.4567"):
             assert ns["PHONE"].search("call " + number), (script, number)
     assert not ns["PHONE"].search("version 1.2.0")
+
+
+def market_and_performance():
+    """Today shows how far applications get, which channels work, and the skills the job descriptions ask for."""
+    from app import tasks as TK
+    c = TestClient(main.app)
+    paths = [os.path.join(A.WS, "tracker", n) for n in ("applied_log.jsonl", "replies.jsonl")]
+    old = [open(p_, encoding="utf-8").read() if os.path.exists(p_) else None for p_ in paths]
+    jd = os.path.join(A.WS, "study", "jd")
+    if os.path.isdir(jd):
+        os.rename(jd, jd + ".away")  # job descriptions pasted by earlier checks
+    try:
+        write("config/setup_state.md", "SETUP COMPLETE")
+        write("tracker/applied_log.jsonl", "\n".join(json.dumps(a) for a in (
+            {"date": "2026-12-01", "company": "Ada", "title": "AE", "channel": "linkedin-easy-apply", "status": "applied", "report": "applications/m_ada/report.md"},
+            {"date": "2026-12-02", "company": "Bo", "title": "DE", "channel": "linkedin-easy-apply", "status": "applied", "report": "applications/m_bo/report.md"},
+            {"date": "2026-12-03", "company": "Cy", "title": "AE", "channel": "greenhouse", "status": "applied"},
+            {"date": "2026-12-04", "company": "Di", "title": "BI", "channel": "linkedin-easy-apply", "status": "applied"})) + "\n")
+        write("tracker/replies.jsonl", "\n".join(json.dumps(r) for r in (
+            {"date": "2026-12-05", "company": "Ada", "role": "AE", "outcome": "interview", "subject": "Chat?"},
+            {"date": "2026-12-09", "company": "Ada", "role": "AE", "outcome": "rejected", "subject": "No"},   # interviewed, then rejected
+            {"date": "2026-12-05", "company": "Bo", "role": "DE", "outcome": "received", "subject": "Thanks"},
+            {"date": "2026-12-06", "company": "Cy", "role": "AE", "outcome": "recruiter_reply", "subject": "Hi"})) + "\n")
+        # only the job description counts: the rest of a report holds the owner's own answers
+        write("applications/m_ada/report.md", "# Ada\n## Job description\nStrong SQL and dbt. AWS a plus.\n## Answers\nKafka and Snowflake at my last job\n")
+        write("applications/m_bo/report.md", "# Bo\n## Job description\nSQL, Python and Spark. Data quality matters.\n")
+        os.makedirs(os.path.join(A.WS, "profile", "cv_text"), exist_ok=True)
+        write("profile/cv_text/zz_test_cv.txt", "Skills: SQL, Python, data-quality checks")
+        apps = A.match_replies(A.applications(), A.replies())
+        p = main.performance(apps)
+        assert {k: p["all"][k] for k in ("sent", "confirmed", "replied", "interviews", "offers", "rejected", "silent")} == \
+            {"sent": 4, "confirmed": 3, "replied": 2, "interviews": 1, "offers": 0, "rejected": 1, "silent": 2}, p["all"]
+        li = p["channels"][0]
+        assert li["channel"] == "linkedin-easy-apply" and (li["sent"], li["replied"], li["interviews"], li["rate"]) == (3, 1, 1, 33)
+        m = TK.market_skills()
+        got = {x["skill"]: x for x in m["skills"]}
+        assert m["jds"] == 2 and got["SQL"]["n"] == 2 and got["SQL"]["share"] == 100 and got["SQL"]["in_cv"] is True, (m, os.listdir(os.path.join(A.WS, "profile", "cv_text")))
+        assert got["dbt"]["in_cv"] is False and got["Data quality"]["in_cv"] is True and "Kafka" not in got and "Snowflake" not in got and m["skills"][0]["skill"] == "SQL"
+        home = c.get("/").text
+        assert "How far your applications get" in home and "Which channels work" in home and "LinkedIn Easy Apply" in home
+        assert "What the market asks for" in home and "<span class=\"pill s-needs_you\">No</span>" in home and "<span class=\"pill s-applied\">✓ Yes</span>" in home and home.index(">SQL<") < home.index(">Python<") and "Often asked for, not in your CV:</strong> AWS, dbt, Spark" in home
+        assert "Best reply rate with 3 or more sent: <strong>LinkedIn Easy Apply</strong>, 33%" in home and "Most applications: <strong>LinkedIn Easy Apply</strong>, 3." in home
+    finally:
+        for p_, t in zip(paths, old):
+            if t is None:
+                os.remove(p_)
+            else:
+                with open(p_, "w", encoding="utf-8") as f:
+                    f.write(t)
+        for f_ in ("applications/m_ada/report.md", "applications/m_bo/report.md", "profile/cv_text/zz_test_cv.txt"):
+            os.remove(os.path.join(A.WS, f_))
+        if os.path.isdir(jd + ".away"):
+            os.rename(jd + ".away", jd)
 
 
 if __name__ == "__main__":

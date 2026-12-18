@@ -100,6 +100,52 @@ def jobs():
     return out
 
 
+# What the market asks for: skills counted across the job descriptions the owner applied to or pasted.
+# ponytail: a fixed list of data, cloud and analytics skills; owners in other fields see few matches (add theirs here)
+SKILLS = {
+    "SQL": r"\bsql\b", "Python": r"\bpython\b", "dbt": r"\bdbt\b", "Airflow": r"\bairflow\b", "Spark": r"\b(py)?spark\b",
+    "Kafka": r"\bkafka\b", "AWS": r"\baws\b|amazon web services", "Azure": r"\bazure\b", "Google Cloud": r"\bgcp\b|google cloud",
+    "BigQuery": r"\bbigquery\b", "Snowflake": r"\bsnowflake\b", "Redshift": r"\bredshift\b", "Databricks": r"\bdatabricks\b",
+    "Power BI": r"\bpower ?bi\b", "Tableau": r"\btableau\b", "Looker": r"\blooker\b", "Excel": r"\bexcel\b",
+    "Docker": r"\bdocker\b", "Kubernetes": r"\bkubernetes\b|\bk8s\b", "Terraform": r"\bterraform\b", "Git": r"\bgit(hub|lab)?\b",
+    "CI/CD": r"\bci ?/ ?cd\b", "Data modelling": r"data model(l)?ing|dimensional model|star schema|kimball", "Data warehousing": r"data ?warehous",
+    "ETL / ELT": r"\betl\b|\belt\b", "Data Vault": r"data vault", "Data governance": r"data governance", "Data quality": r"data quality",
+    "Streaming / real-time": r"\bstreaming\b|real time", "NoSQL": r"\bnosql\b|mongodb|cassandra", "PostgreSQL": r"\bpostgres(ql)?\b",
+    "SQL Server": r"sql server|\bmssql\b|\bt-sql\b", "Oracle": r"\boracle\b", "Java / Scala": r"\bjava\b|\bscala\b",
+    "Machine learning": r"machine learning|\bml\b", "Statistics": r"\bstatistic", "A/B testing": r"a/b test|experimentation",
+    "Stakeholder management": r"stakeholder", "Agile / Scrum": r"\bagile\b|\bscrum\b", "Leadership / mentoring": r"\bmentor|\blead(ing|ership)? (a )?team",
+    "APIs": r"\bapis?\b|\brest\b", "Linux": r"\blinux\b|\bbash\b", "Fivetran / Airbyte": r"\bfivetran\b|\bairbyte\b",
+    "Dataform": r"\bdataform\b", "Arabic": r"\barabic\b", "German": r"\bgerman\b",
+}
+
+
+def _jd_text(j):
+    """A job's description: the '## Job description' section of an application's report, or the pasted text."""
+    try:
+        with open(os.path.join(A.WS, j["source"]), encoding="utf-8", errors="replace") as f:
+            t = f.read()
+    except OSError:
+        return ""
+    if j["kind"] == "application":
+        m = re.search(r"(?ims)^#+\s*job description\s*$(.*?)(?=^#+\s|\Z)", t)
+        return m.group(1) if m else ""  # never the rest of the report: it holds the owner's own answers
+    return t
+
+
+def market_skills():
+    """Each skill: in how many of the job descriptions it appears, and whether the owner's CVs name it."""
+    texts = [t.lower() for t in map(_jd_text, jobs()) if t.strip()]
+    cv = " ".join(open(os.path.join(dp, n), encoding="utf-8", errors="replace").read().lower()
+                  for dp in [os.path.join(A.WS, "profile", "cv_text")] if os.path.isdir(dp) for n in os.listdir(dp) if n.endswith(".txt"))
+    out = []
+    for name, rx in SKILLS.items():
+        rx = rx.replace(" ", "[- ]")  # "data-quality" counts as "data quality"
+        n = sum(1 for t in texts if re.search(rx, t))
+        if n:
+            out.append({"skill": name, "n": n, "share": round(n / len(texts) * 100), "in_cv": bool(re.search(rx, cv)) if cv else None})
+    return {"jds": len(texts), "skills": sorted(out, key=lambda x: (-x["n"], x["skill"].lower()))}
+
+
 def save_pasted_jd(company, role, text):
     k = slug(company, role)
     if any(j["slug"] == k and j["kind"] == "application" for j in jobs()):
@@ -610,7 +656,7 @@ def _set_tick(rel, key, done):
 
 def _ticks_rel(kind, slug):
     """Ticks for one job's question page or prep pack. Only a plain slug: never a path from a form."""
-    if kind not in ("questions", "prep") or not re.fullmatch(r"[\w-]{1,160}", slug or ""):
+    if kind not in ("questions", "prep", "review") or not re.fullmatch(r"[\w-]{1,160}", slug or ""):
         raise ValueError(slug)
     return f"study/progress/{kind}-{slug}.json"
 

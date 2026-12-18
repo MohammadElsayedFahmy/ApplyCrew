@@ -1,25 +1,24 @@
 {% extends "shell.html" %}
-{% block title %}Interview study · ApplyCrew{% endblock %}
+{% block title %}Interviews · ApplyCrew{% endblock %}
 {% block content %}
 {% from "_ui.html" import head, rounds %}
-{% set title %}Interview study{% endset %}{% set lead %}Questions to practise for a specific job, and a learning plan for the skills your target jobs keep asking for. Your AI agent writes them from the job description and your real experience.{% endset %}
+{% set title %}Interviews{% endset %}{% set lead %}Everything for each job that invited you: its interview stages, a prep pack for each round and a study guide with model answers. Below it, a learning plan for the skills your target jobs keep asking for.{% endset %}
 {{ head(title, lead) }}
 {% if msg %}<div class="alert err" role="alert">{{ msg }}</div>{% endif %}
-{% if not writer_ok %}<div class="alert warn">Sign in to an AI agent on <a href="/">Home</a> first: it does the writing here.</div>{% endif %}
+{% if not writer_ok %}<div class="alert warn"><a href="/#steps">Sign in to an AI agent</a> first: it does the writing here.</div>{% endif %}
 {% macro card(j) %}
     <div class="card stack" style="padding:16px;--gap:8px">
       <div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><strong>{{ j.company }}</strong>
         <span class="pill {{ 's-' ~ j.state if j.state in ('interview','assessment','offer','rejected','bounced') else 's-applied' if j.ready else ('s-ready' if j.task.status == 'running' else '') }}">{{ j.state|replace('_',' ') if j.state in ('interview','assessment','offer','rejected','bounced') else 'Ready' if j.ready else ('Writing…' if j.task.status == 'running' else ('Pasted' if j.kind == 'pasted' else 'Applied')) }}</span></div>
       <span class="small muted">{{ j.role }}</span>
       {% if j.rounds %}{{ rounds(j.rounds) }}{% endif %}
-      {% if j.ready %}<a class="btn" href="/study/{{ j.slug }}" style="align-self:flex-start">Open assessment</a>
-      {% else %}<form method="post" action="/study/{{ j.slug }}/generate"><button class="btn" {% if j.task.status == 'running' or not writer_ok %}disabled{% endif %}>Prepare the assessment</button></form>{% endif %}
+      <a class="btn" href="/study/{{ j.slug }}" style="align-self:flex-start">Open</a>
       {% if j.rounds and j.rounds[-1].result == 'waiting' %}<span class="small" style="color:var(--orange-ink);font-weight:600">Heard back? <a href="/replies">Change the status on Replies</a>.</span>{% endif %}
     </div>{% endmacro %}
 
 <section class="card stack" id="practise">
-  <h2>Practise for a job{% if invited %} <span class="pill s-interview">{{ invited }} invited</span>{% endif %}</h2>
-  <p class="small muted">Jobs where an employer invited you to the next step: an HR call, a technical interview, a test or an offer. Prepare a study guide with model answers tied to your own experience, and check <a href="/prep">Interview prep</a> for a prep pack.</p>
+  <h2>Your interviews{% if invited %} <span class="pill s-interview">{{ invited }} invited</span>{% endif %}</h2>
+  <p class="small muted">Jobs where an employer invited you to the next step: an HR call, a technical interview, a test or an offer. Open one for its prep pack and study guide.</p>
   <div class="grid" style="--min:300px">
     {% for j in jobs %}
     {% if loop.index == 7 %}</div><details class="q"><summary>Show all {{ jobs|length }} jobs</summary><div class="ans grid" style="--min:300px">{% endif %}
@@ -29,6 +28,8 @@
     <p class="muted">When an employer invites you to an interview or a test, the job shows up here. Until then, paste any job description below.</p>
     {% endfor %}
   </div>
+  {% if loose %}<div class="stack" style="--gap:6px"><strong class="small">Other prep packs</strong>
+    <div class="row" style="--gap:8px">{% for x in loose %}<a class="chip" href="/prep?slug={{ x.slug|urlencode }}">{{ x.company }}{% if x.deadline %} · {{ x.deadline|when }}{% endif %}</a>{% endfor %}</div></div>{% endif %}
   {% if archive %}<details class="q"><summary><span>Archive · {{ archive|length }} <span class="small muted" style="font-weight:400">· rejected or closed</span></span></summary>
     <div class="ans grid" style="--min:300px">{% for j in archive %}{{ card(j) }}{% endfor %}</div>
   </details>{% endif %}
@@ -39,7 +40,7 @@
         <label class="field">Role<input type="text" name="role" maxlength="160"></label>
       </div>
       <label class="field">Job description<textarea name="text" rows="8" required minlength="200" placeholder="Paste the whole posting"></textarea></label>
-      <div><button class="btn primary" {% if not writer_ok %}disabled{% endif %}>Prepare the assessment</button></div>
+      <div><button class="btn primary" {% if not writer_ok %}disabled{% endif %}>Write the study guide</button></div>
     </form>
   </details>
 </section>
@@ -54,9 +55,9 @@
     <li class="card stack" style="padding:16px;--gap:8px">
       <div class="row between"><strong>1 · Review your resume</strong><span class="pill {{ 's-applied' if review else '' }}">{{ ('Done · ' ~ review.score ~ '/100') if review else 'To do' }}</span></div>
       {% with name='review', task=review_task %}{% include "_task.html" %}{% endwith %}
-      {% if review %}<span class="small body">{{ review.summary }} <a href="/resume">Full review</a></span>
+      {% if review %}<span class="small body">Reviewed {{ review.generated|when }}. Your plan is built from it. <a href="/resume">See the review and what to fix</a></span>
       {% elif cvs %}<form method="post" action="/resume/review"><button class="btn primary" {% if review_task.status == 'running' or not writer_ok %}disabled{% endif %}>Review my resume</button></form>
-      {% else %}<span class="small muted">Upload your CV on the <a href="/">Home page</a> first.</span>{% endif %}
+      {% else %}<span class="small muted">Upload your CV first: <a href="/#steps">Setup, CVs and AI sign-in</a> on Today.</span>{% endif %}
     </li>
     <!-- 2. coach questions -->
     <li class="card stack" style="padding:16px;--gap:10px">

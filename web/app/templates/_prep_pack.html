@@ -1,0 +1,48 @@
+{# One prep pack's content: needs p (the pack) and pticks, or ticks, (its saved ticks). Used on a job's page and on /prep. #}
+{% from "_ui.html" import meter, tick_script %}
+{% set ticks = pticks if pticks is defined else ticks %}
+<div class="stack" id="prep" style="--gap:18px">
+{% if p.invitation %}<div class="alert info">{{ p.invitation }}</div>{% endif %}
+{% set items = (p.logistics or [])|length + (p.likely_questions or [])|length %}
+{% set done = namespace(n=0) %}{% for c in p.logistics or [] %}{% if ticks.get('c:' ~ c|tick) %}{% set done.n = done.n + 1 %}{% endif %}{% endfor %}
+{% for q in p.likely_questions or [] %}{% if ticks.get('q:' ~ q.q|tick) %}{% set done.n = done.n + 1 %}{% endif %}{% endfor %}
+{% if items %}<section class="card">{{ meter(done.n, items, 'done', 'ptick') }}<p class="small muted" style="margin:8px 0 0">Tick each checklist step and each question once you've practised it out loud. Ticks are saved, and show in the Word copy.</p></section>{% endif %}
+<div class="row" style="align-items:flex-start;--gap:18px">
+  <div class="stack" style="flex:2 1 520px;min-width:0;--gap:18px">
+    {% if p.cheat_sheet %}<section class="card stack" style="--gap:10px"><h2>Cheat sheet: read 10 minutes before</h2>
+      <ul class="body stack" style="margin:0;padding-left:20px;--gap:6px">{% for l in p.cheat_sheet %}<li>{{ l }}</li>{% endfor %}</ul></section>{% endif %}
+    {% if p.likely_questions %}<section class="card stack" style="--gap:10px"><h2>Likely questions</h2>
+      <p class="small muted" style="margin:0">Open one, say your answer out loud, then tick it.</p>
+      {% for q in p.likely_questions %}{% set key = 'q:' ~ q.q|tick %}
+      <div class="tickrow"><input type="checkbox" class="tick" data-key="{{ key }}" aria-label="Practised: {{ q.q }}" {% if ticks.get(key) %}checked{% endif %}>
+        <details class="q"><summary><strong style="font-weight:600">{{ q.q }}</strong></summary>
+          <div class="ans stack" style="--gap:8px">{% if q.why %}<span class="small muted">Why they ask: {{ q.why }}</span>{% endif %}
+            <p class="pre {{ 'fillin' if 'FILL IN' in (q.answer or '') }}" style="padding:12px 14px;border-radius:10px;margin:0;{{ '' if 'FILL IN' in (q.answer or '') else 'background:var(--ground)' }}">{{ q.answer }}</p></div>
+        </details></div>{% endfor %}</section>{% endif %}
+    {% if p.brief or p.fit %}<details class="q card" style="padding:0"><summary>Background: the company and how you fit</summary>
+      <div class="ans stack" style="--gap:16px">
+        {% if p.brief %}<div class="stack" style="--gap:8px"><h3>The company</h3>
+          <ul class="body stack" style="margin:0;padding-left:20px;--gap:6px">{% for l in p.brief %}<li>{{ l }}</li>{% endfor %}</ul></div>{% endif %}
+        {% if p.fit %}<div class="stack" style="--gap:8px"><h3>You against the role</h3>
+          <div class="scroll"><table style="min-width:520px"><thead><tr><th style="padding-left:0">They want</th><th>You have</th></tr></thead><tbody>
+          {% for f in p.fit %}<tr><td style="padding-left:0;font-weight:600">{{ f.req }}</td><td class="body {{ 'fillin' if 'Gap' in (f.me or '') }}">{{ f.me }}</td></tr>{% endfor %}
+          </tbody></table></div></div>{% endif %}
+      </div></details>{% endif %}
+  </div>
+  <aside class="stack" style="flex:1 1 300px;min-width:0">
+    {% if p.logistics %}<section class="card stack" style="--gap:6px"><h2>Checklist</h2>
+      {% for c in p.logistics %}{% set key = 'c:' ~ c|tick %}<label class="check">
+        <input type="checkbox" class="tick" data-key="{{ key }}" {% if ticks.get(key) %}checked{% endif %}><span style="overflow-wrap:anywhere;min-width:0">{{ c }}</span></label>{% endfor %}</section>{% endif %}
+    {% if p.questions_to_ask %}<section class="card stack" style="--gap:8px"><h2>Questions to ask them</h2>
+      <ul class="body stack" style="margin:0;padding-left:20px;--gap:6px">{% for qq in p.questions_to_ask %}<li>{{ qq }}</li>{% endfor %}</ul></section>{% endif %}
+  </aside>
+</div>
+</div>
+{{ tick_script('/progress/prep/' ~ p.slug, 'ptick', '#prep') }}
+<script>  // checklist ticks from before 1.33 lived in this browser only: save them once, then forget the old copy
+  document.querySelectorAll('#prep .check input.tick').forEach((b) => { try {
+    const k = 'tick:{{ p.slug|e }}:' + b.nextElementSibling.textContent;
+    if (localStorage.getItem(k) === '1' && !b.checked) b.click();
+    localStorage.removeItem(k);
+  } catch (e) {} });
+</script>

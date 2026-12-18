@@ -1,36 +1,58 @@
 {% extends "shell.html" %}
 {% block title %}Resume · ApplyCrew{% endblock %}
 {% block content %}
-{% from "_ui.html" import head %}
+{% from "_ui.html" import head, meter, tick_script %}
 {% set title %}Resume{% endset %}{% set lead %}A review of your CV against the jobs you want, and a version tailored to any job. Your AI agent only rewords and reorders: every fact comes from your real CV.{% endset %}
 {{ head(title, lead) }}
 
-{% if not writer_ok %}<div class="alert warn">Sign in to an AI agent on <a href="/">Home</a> first: it does the writing here.</div>{% endif %}
+{% if not writer_ok %}<div class="alert warn"><a href="/#steps">Sign in to an AI agent</a> first: it does the writing here.</div>{% endif %}
+{% set fixes = review.fixes or [] if review else [] %}
 <section class="card stack">
-  <div class="row between"><h2>Your CVs</h2><a class="small" href="/" style="font-weight:600">Upload another</a></div>
-  <div class="row" style="--gap:8px">{% for c in cvs %}<a class="chip" href="/cv/{{ c|urlencode }}" target="_blank" rel="noopener">{{ c }} ↗</a>{% else %}<span class="muted">No CV yet. <a href="/">Upload one on Home</a>.</span>{% endfor %}</div>
-</section>
-
-<section class="card stack">
-  <div class="row between"><h2>CV review</h2><a class="small" href="/">Replace or remove CVs</a>
-    <form method="post" action="/resume/review"><button class="btn {{ '' if review else 'primary' }}" {% if review %}onclick="return confirm('Replace the current review? This uses your AI plan.')"{% endif %} {% if review_task.status == 'running' or not cvs or not writer_ok %}disabled{% endif %}>{{ 'Review again' if review else 'Review my CV' }}</button></form></div>
+  <div class="row between" style="align-items:flex-start">
+    <div class="stack" style="--gap:8px;min-width:0;flex:1 1 320px"><h2>Your CV</h2>
+      <div class="row" style="--gap:8px">{% for c in cvs %}<a class="chip" href="/cv/{{ c|urlencode }}" target="_blank" rel="noopener">{{ c }} ↗</a>{% else %}<span class="muted">No CV yet. <a href="/#steps">Upload one</a>.</span>{% endfor %}
+        {% if cvs %}<a class="small" href="/#steps" style="font-weight:600;align-self:center">Upload, replace or remove</a>{% endif %}</div></div>
+    <form method="post" action="/resume/review"><button class="btn {{ '' if review else 'primary' }}" {% if review %}onclick="return confirm('Replace the current review? This uses your AI plan, and your ticks start over.')"{% endif %} {% if review_task.status == 'running' or not cvs or not writer_ok %}disabled{% endif %}>{{ 'Review again' if review else 'Review my CV' }}</button></form>
+  </div>
   {% with name='review', task=review_task %}{% include "_task.html" %}{% endwith %}
   {% if review %}
-  <div class="row" style="--gap:18px;align-items:center">
-    <div class="display" style="font-size:44px;font-weight:700;color:{{ 'var(--green-ink)' if review.score >= 75 else ('var(--orange-ink)' if review.score >= 50 else 'var(--red-ink)') }}">{{ review.score }}<span class="small muted" style="font-size:16px">/100</span></div>
-    <p class="body" style="flex:1 1 320px">{{ review.summary }}</p>
+  <div class="row" style="--gap:20px;align-items:flex-start;border-top:1px solid var(--line);padding-top:16px">
+    <div class="stack" style="--gap:0;flex:none"><div class="display" style="font-size:44px;font-weight:700;line-height:1;color:{{ 'var(--green-ink)' if review.score >= 75 else ('var(--orange-ink)' if review.score >= 50 else 'var(--red-ink)') }}">{{ review.score }}<span class="small muted" style="font-size:16px">/100</span></div>
+      <span class="small muted" style="margin-top:6px">Reviewed {{ review.generated|when }}</span></div>
+    <div class="stack" style="flex:1 1 320px;--gap:6px;min-width:0">
+      <p class="body clamp" id="sumText" style="margin:0">{{ review.summary }}</p>
+      <button type="button" class="linkbtn small" id="sumMore" hidden onclick="document.getElementById('sumText').classList.remove('clamp'); this.remove()">Read the whole summary</button>
+    </div>
   </div>
-  <div class="grid" style="--min:280px">
-    <div class="stack" style="--gap:6px"><h3>Strengths</h3><ul class="body small" style="margin:0;padding-left:18px">{% for s in review.strengths or [] %}<li>{{ s }}</li>{% endfor %}</ul></div>
-    <div class="stack" style="--gap:6px"><h3>Keywords your target jobs use that your CV lacks</h3>
-      <div class="row" style="--gap:6px">{% for k in review.missing_keywords or [] %}<span class="pill s-needs_you">{{ k }}</span>{% endfor %}</div>
-      {% if review.ats %}<h3 style="margin-top:8px">Applicant-tracking issues</h3><ul class="body small" style="margin:0;padding-left:18px">{% for s in review.ats %}<li>{{ s }}</li>{% endfor %}</ul>{% endif %}</div>
-  </div>
-  {% if review.fixes %}<h3>What to fix</h3>
-  {% for f in review.fixes %}<details class="q"><summary>{{ f.issue }}</summary><div class="ans stack" style="--gap:6px"><span class="small muted">{{ f.why }}</span><p class="body">{{ f.suggestion }}</p></div></details>{% endfor %}{% endif %}
-  <p class="hint">Made {{ review.generated|when }}.</p>
   {% endif %}
 </section>
+
+{% if review %}
+{% if fixes %}<section class="card stack">
+  <div class="row between"><h2>What to fix</h2><span class="small muted">Tick each one once your CV has it</span></div>
+  {{ meter(fixes|selectattr('issue')|map(attribute='issue')|map('tick')|select('in', ticks)|list|length, fixes|length, 'fixed') }}
+  <div class="stack" style="--gap:8px">
+  {% for f in fixes %}{% set key = f.issue|tick %}
+    <div class="tickrow{{ ' done' if ticks.get(key) }}"><input type="checkbox" class="tick" data-key="{{ key }}" aria-label="Fixed: {{ f.issue }}" {% if ticks.get(key) %}checked{% endif %}>
+      <details class="q"><summary>{{ f.issue }}</summary><div class="ans stack" style="--gap:6px"><span class="small muted">{{ f.why }}</span><p class="body" style="margin:0">{{ f.suggestion }}</p></div></details></div>
+  {% endfor %}
+  </div>
+</section>
+{{ tick_script('/progress/review/cv') }}{% endif %}
+
+<section class="card stack">
+  {% if review.missing_keywords %}<div class="stack" style="--gap:8px"><h2>Keywords your target jobs use that your CV lacks</h2>
+    <p class="small muted" style="margin:0">Add the ones that are true for you. A tailored CV adds them for one job.</p>
+    <div class="row" style="--gap:6px">{% for k in review.missing_keywords %}<span class="pill long s-needs_you">{{ k }}</span>{% endfor %}</div></div>{% endif %}
+  {% if review.strengths %}<details class="q"><summary>Strengths · {{ review.strengths|length }}</summary><div class="ans"><ul class="body small" style="margin:0;padding-left:18px">{% for x in review.strengths %}<li>{{ x }}</li>{% endfor %}</ul></div></details>{% endif %}
+  {% if review.ats %}<details class="q"><summary>Applicant-tracking issues · {{ review.ats|length }}</summary><div class="ans"><ul class="body small" style="margin:0;padding-left:18px">{% for x in review.ats %}<li>{{ x }}</li>{% endfor %}</ul></div></details>{% endif %}
+</section>
+{% endif %}
+
+<script>
+  // offer "Read the whole summary" only when the summary is cut
+  (() => { const t = document.getElementById('sumText'), b = document.getElementById('sumMore'); if (t && b && t.scrollHeight > t.clientHeight + 2) b.hidden = false; })();
+</script>
 
 <section class="card stack">
   <h2>Tailor your CV to a job</h2>
@@ -46,7 +68,7 @@
       {% else %}<form method="post" action="/resume/{{ j.slug }}/tailor"><button class="btn" {% if j.task.status == 'running' or not cvs or not writer_ok %}disabled{% endif %}>Tailor my CV</button></form>{% endif %}
     </div>
     {% if loop.last and loop.index > 6 %}</div></details><div hidden>{% endif %}
-    {% else %}<p class="muted">Applications show up here. To tailor for any other job, paste its description on <a href="/study">Interview study</a> first.</p>{% endfor %}
+    {% else %}<p class="muted">Applications show up here. To tailor for any other job, paste its description on <a href="/study">Interviews</a> first.</p>{% endfor %}
   </div>
 </section>
 {% endblock %}

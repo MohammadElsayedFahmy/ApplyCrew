@@ -98,12 +98,12 @@ System font stack (`system-ui, -apple-system, "Segoe UI", Roboto, …`). Base 15
 │ Logo        │ ← back link (optional)                        │
 │             │ Page title                        [actions]   │
 │ OVERVIEW    │ Grey line of context                          │
-│  Home       │ [alerts: only when something needs attention] │
-│  Dashboard  │ [rounds bar: Home and Dashboard]              │
+│  Today      │ [alerts: only when something needs attention] │
+│  Replies    │ [rounds bar: only when paused, blocked, off]  │
 │  Assistant  │ ┌────────────┐ ┌────────────┐                 │
-│ JOB SEARCH  │ │ Card       │ │ Card       │                 │
+│ PREPARE     │ │ Card       │ │ Card       │                 │
 │  …          │ └────────────┘ └────────────┘                 │
-│ PREPARE     │                                               │
+│             │                                               │
 │ SETTINGS    │ ───────────────────────────────────────────── │
 │ Tools ↗     │ "Line of the day"               ApplyCrew v1.11│
 │ Rounds card │                                               │
@@ -112,10 +112,10 @@ System font stack (`system-ui, -apple-system, "Segoe UI", Roboto, …`). Base 15
 
 **Page order, always:** header → alerts → status bar (if any) → content → footer.
 
-**Menu groups** (in `shell.html`): *Overview* (Home, Dashboard, Assistant) · *Job search* (Replies, Waiting on you,
-Accounts) · *Prepare* (Interview prep, Interview study, Resume) · *Settings* (Setup, Schedule and agent, Agent activity).
+**Menu groups** (in `shell.html`): *Overview* (Today, Replies, Assistant) · *Prepare* (Interviews, Resume) ·
+*Settings* (Setup, Accounts, Schedule and agent, Agent activity). Waiting on you has no menu entry: Today lists it.
 Then tools that open elsewhere (Terminal, Crew's browser, Send feedback), marked ↗, then the rounds
-card. A new page goes into one of the four groups; don't add a fifth without a reason.
+card. A new page goes into one of the three groups; don't add a fourth without a reason.
 
 ---
 
@@ -192,9 +192,10 @@ Status messages use `role="status"`; failures use `role="alert"`. Alerts go righ
 ### Other building blocks
 | Component | Where | Notes |
 |---|---|---|
-| Rounds bar `_rounds.html` | Home, Dashboard | Green on, orange paused or blocked, grey off; says when the next round runs; one button |
-| Number tiles `.kpis` | Dashboard | "Waiting on you" first; three to a row on a phone, without the small note |
-| Table → cards | Dashboard, Waiting | `table.cards` turns into stacked rows on a phone |
+| Rounds bar `_rounds.html` | Today, Schedule and agent | Only when rounds are paused, blocked, off or another agent stands in; when all is well the side panel says so, with the next run times |
+| What needs you | Today | One row per thing only the owner can do, each with one button; "Nothing right now" when empty |
+| Number tiles `.kpis` | Today | Four tiles; two to a row on a phone, without the small note |
+| Table → cards | Today, Waiting | `table.cards` turns into stacked rows on a phone |
 | List + detail `.listbtn` | Replies, Agent activity | Current item: `aria-current="true"` and a blue left edge |
 | Accordion `details.q` | Setup and accounts, study | "+" closed, "−" open |
 | Dropzone `.dropzone` | Home, step 2 | Whole box is the file input; main one tinted blue |
@@ -209,7 +210,7 @@ Status messages use `role="status"`; failures use `role="alert"`. Alerts go righ
 
 | Situation | Do this |
 |---|---|
-| Dates | Always the `when` filter: *Today*, *Yesterday*, *Tomorrow*, *3 Dec*, *3 Dec 2025*, plus ", 14:05 UTC" when there is a time |
+| Dates | Always the `when` filter: *Today*, *Yesterday*, *Tomorrow*, *3 Dec*, *3 Dec 2025*, plus ", 14:05" in the owner's time zone when there is a time |
 | Durations | the `mins` filter: "in 18 min", "in 2 h 10 min" |
 | Counts | "1 application", "2 applications"; never "1 application(s)" |
 | Empty page or list | One message saying what will appear here, and the next step with a link or button |
@@ -218,7 +219,7 @@ Status messages use `role="status"`; failures use `role="alert"`. Alerts go righ
 | Destructive or costly actions | `confirm()` with the consequence ("Replace this assessment? It uses your AI plan.") |
 | Sending anything | The owner sends it: email via their own email program |
 | Settings saved | Redirect back to the section (`#anchor`) with an `.alert.ok` |
-| Setup steps | Before setup: numbered steps on Home. After: folded under "Setup and accounts", opening by themselves if something needs fixing |
+| Setup steps | Before setup: numbered steps on Home. After: folded at the bottom of Today under "Setup, CVs and AI sign-in" (`#steps`), opening by themselves if something needs fixing or after an upload |
 | External links | ↗ at the end; never open the app's own pages in a new tab |
 
 ---

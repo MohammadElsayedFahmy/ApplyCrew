@@ -63,6 +63,10 @@ T.env.filters["blocks"] = TK.blocks
 T.env.filters["md"] = md
 T.env.filters["tick"] = TK.tick_key
 T.env.filters["when"] = lambda v: when(v)
+CHANNELS = {"linkedin-easy-apply": "LinkedIn Easy Apply", "company-site": "Company site", "company-portal": "Company portal"}
+T.env.filters["channel"] = lambda v: CHANNELS.get(v or "", (v or "").replace("-", " ").capitalize())
+STATES = {"applied": "No reply yet", "recruiter_reply": "Recruiter reply", "bounced": "Not delivered"}
+T.env.filters["state"] = lambda v: STATES.get(v or "", (v or "").replace("_", " ").capitalize())
 T.env.filters["mins"] = lambda n: "within a minute" if n < 1 else f"in {n} min" if n < 60 else f"in {n // 60} h" + (f" {n % 60} min" if n % 60 else "")
 T.env.filters["safe_url"] = lambda u: u if isinstance(u, str) and re.match(r"(?i)^https?://", u) else ""
 
@@ -91,27 +95,48 @@ async def unexpected(request: Request, exc: Exception):
     import traceback
     logging.getLogger("applycrew").error("Unexpected error on %s\n%s", request.url.path, "".join(traceback.format_exception(exc)))
     return oops(500, "Something went wrong", "This page hit an unexpected error. Your data is safe. Try again, or go back to the "
-                '<a href="/">Home page</a>. The details are in the container log (<code>docker compose logs</code>).')
+                '<a href="/">start page</a>. The details are in the container log (<code>docker compose logs</code>).')
 
 
 @app.exception_handler(HTTPException)
 async def missing(request: Request, exc: HTTPException):
     if exc.status_code == 404 and not request.url.path.startswith(("/api", "/static")):
-        return oops(404, "There's no page here", 'Go back to the <a href="/">Home page</a>.')
+        return oops(404, "There's no page here", 'Go back to the <a href="/">start page</a>.')
     return await http_exception_handler(request, exc)
 
 
 def when(v):
-    """Dates as people say them: Today, Yesterday, Tomorrow, 3 Dec, 3 Dec 2025 (plus the time when there is one)."""
+    """Dates as people say them: Today, Yesterday, Tomorrow, 3 Dec, 3 Dec 2025 (plus the time when there is one).
+    A time with a zone ("...Z", "...+02:00") is shown in the owner's time zone; one without is shown as written."""
     v = str(v or "").strip()
     try:
         d = dt.date.fromisoformat(v[:10])
     except ValueError:
         return v
-    days, today = (dt.date.today() - d).days, dt.date.today()
-    day = {0: "Today", 1: "Yesterday", -1: "Tomorrow"}.get(days) or f"{d.day} {d:%b}" + ("" if d.year == today.year else f" {d.year}")
-    m = re.match(r".{10}[T ](\d\d:\d\d)", v)
-    return day + (f", {m.group(1)}" + (" UTC" if v.endswith(("Z", "+00:00")) else "") if m else "")
+    tz = A.owner_tz()
+    today = dt.datetime.now(tz).date()
+    hm = re.match(r".{10}[T ](\d\d:\d\d)", v)
+    hm = hm.group(1) if hm else ""
+    if hm and re.search(r"(Z|[+-]\d\d:?\d\d)$", v):
+        try:
+            t = dt.datetime.fromisoformat(v.replace("Z", "+00:00")).astimezone(tz)
+            d, hm = t.date(), f"{t:%H:%M}"
+        except ValueError:
+            pass
+    day = {0: "Today", 1: "Yesterday", -1: "Tomorrow"}.get((today - d).days) or f"{d.day} {d:%b}" + ("" if d.year == today.year else f" {d.year}")
+    return day + (f", {hm}" if hm else "")
+
+
+@app.post("/api/tz")
+def set_tz(tz: str = Form(...)):
+    """The browser says which time zone the owner is in, so times show in theirs and not the container's."""
+    from zoneinfo import ZoneInfo
+    try:
+        ZoneInfo(tz)
+    except Exception:
+        return JSONResponse({"ok": False}, status_code=400)
+    A.save_state(tz=tz)
+    return {"ok": True, "tz": tz}
 
 
 def oops(code, title, body):
@@ -187,7 +212,7 @@ def feedback_link(request, s):
 def page(request, tpl, **ctx):
     s = {**A.state(), "agent": A.current_agent()}
     ctx.update(request=request, nav=tpl, s=s, wait=A.limit_wait(), stand_in=A.scheduled_agent() if A.limit_wait() else None, agents=A.AGENTS, setup_done=A.setup_complete(), agent_ok=A.signed_in(s["agent"]),
-               writer_ok=A.signed_in(A.writing_agent()), next_due=A.next_due(), edition=EDITION, newer=newer_version(), quote=QUOTES[dt.date.today().toordinal() % len(QUOTES)],
+               writer_ok=A.signed_in(A.writing_agent()), next_due=A.next_due(), edition=EDITION, newer=newer_version(), owner_tz=str(A.owner_tz()), quote=QUOTES[dt.date.today().toordinal() % len(QUOTES)],
                feedback_url=feedback_link(request, s), terminal_url=service(request, TERMINAL_PORT),
                browser_url=service(request, BROWSER_PORT) + "/?show_control_bar=1&resize=remote")
     return T.TemplateResponse(request, f"{tpl}.html", ctx)
@@ -204,23 +229,95 @@ def back(url):
 
 # ---------------------------------------------------------------- home: connect, upload, start
 @app.get("/", response_class=HTMLResponse)
-def home(request: Request, msg: str = ""):
+def home(request: Request, msg: str = "", f: str = "all"):
+    """Before setup: the four steps. After it: Today, what needs you first, then how the search is going and every application."""
     status = {k: A.signed_in(k) for k in A.AGENTS}
     own = own_chrome_on()
     acc = {} if own else A.accounts()
-    today, cvs = None, cv_files()
-    if A.setup_complete():  # after setup, Home answers "what happened, and what needs me?"
-        apps, reps, wait = A.applications(), A.replies(), [w for w in A.waiting() if w["state"] == "WAITING"]
-        A.match_replies(apps, reps)
-        since = (dt.date.today() - dt.timedelta(days=6)).isoformat()
-        agent = A.current_agent()
-        today = {"sent_week": sum(1 for a in apps if (a["date"] or "")[:10] >= since), "total": len(apps),
-                 "replies_week": sum(1 for r in reps if (r["date"] or "")[:10] >= since),
-                 "good": past_asked([r for r in reps if r.get("outcome") in POSITIVE and not r.get("closed")][:3]), "waiting": wait[:3], "waiting_n": len(wait),
-                 "fix": not status.get(agent) or (A.state().get("checks") or {}).get(agent, {}).get("ok") is False or not cvs}
-    return page(request, "home", status=status, any_signed=any(status.values()), cvs=cvs,
-                own=own, sites_in=bool(acc.get("gmail") or acc.get("linkedin")),
-                photos=photo_files(), msg=msg, today=today, photo_v=photo_version())
+    cvs = cv_files()
+    steps = dict(status=status, any_signed=any(status.values()), cvs=cvs, own=own, sites_in=bool(acc.get("gmail") or acc.get("linkedin")),
+                 photos=photo_files(), msg=msg, photo_v=photo_version())
+    if not A.setup_complete() and not A.applications():  # a first visit; someone starting setup over keeps Today
+        return page(request, "home", **steps)
+    o = overview(f)
+    agent = A.current_agent()
+    needs = []  # what only the owner can do, most urgent first: (text, link, link text)
+    if not status.get(agent) or (A.state().get("checks") or {}).get(agent, {}).get("ok") is False:
+        needs.append(("Your AI agent isn't working, so no round or inbox check can run.", "/settings#agents", "Fix it"))
+    if acc.get("gmail") is False:
+        needs.append(("Gmail is signed out in the crew's browser, so inbox checks can't read your email.", "/accounts", "Sign in"))
+    if not cvs:
+        needs.append(("No CV uploaded, so the crew has nothing to apply with.", "#steps", "Upload one"))
+    for w in o["waiting"][:3]:
+        needs.append((f"{w['job']}: {w['reason']}", "/waiting", "Finish it"))
+    if len(o["waiting"]) > 3:
+        needs.append((f"{len(o['waiting']) - 3} more jobs only you can finish.", "/waiting", "See all"))
+    for a in o["invited"]:
+        if a["rounds"] and a["rounds"][-1]["result"] == "waiting":
+            needs.append((f"How did {a['company']}'s {a['rounds'][-1]['label']} go?",
+                          f"/replies?sel={a['replies'][0]['i']}#detail" if a.get("replies") else "/replies", "Change the status"))
+    if o["recruiters"]:
+        needs.append((f"{o['recruiters']} recruiter{'' if o['recruiters'] == 1 else 's'} waiting on an answer.", "/replies", "Answer"))
+    reps = A.replies()
+    A.match_replies(A.applications(), reps)
+    skills = TK.market_skills()
+    shown = {A.company_key(a["company"]) for a in o["invited"]}  # already under Your interviews, with their stages
+    good = past_asked([r for r in reps if r.get("outcome") in POSITIVE and r.get("outcome") != "recruiter_reply"  # recruiters: counted in what needs you
+                       and not r.get("closed") and A.company_key(r.get("company") or "") not in shown][:3])
+    return page(request, "dashboard", **o, needs=needs, good=good, market=skills, steps_fix=not cvs or not status.get(agent) or not A.setup_complete(), **steps)
+
+
+@app.get("/dashboard")
+def dashboard(f: str = "all"):
+    """The dashboard is part of Today now."""
+    return back("/" + (f"?f={urllib.parse.quote(f)}#apps" if f != "all" else ""))
+
+
+PERSON = ("recruiter_reply", "interview", "assessment", "offer", "rejected")  # a person answered, not a robot's receipt
+
+
+def performance(apps):
+    """How far applications get, overall and per channel: a reply from a person, an interview or test, an offer.
+    An application counts as interviewed if any of its replies ever invited the owner, even if a rejection came later."""
+    def stats(group):
+        outs = [{r.get("outcome") for r in a["replies"]} | {a["state"]} for a in group]
+        n = len(group)
+        return {"sent": n, "confirmed": sum(1 for o in outs if o - {"applied", "bounced"}),
+                "replied": sum(1 for o in outs if o & set(PERSON)), "interviews": sum(1 for o in outs if o & {"interview", "assessment", "offer"}),
+                "offers": sum(1 for o in outs if "offer" in o), "rejected": sum(1 for o in outs if "rejected" in o),
+                "silent": sum(1 for o in outs if not o - {"applied", "received"})}
+    by = {}
+    for a in apps:
+        by.setdefault(a.get("channel") or "", []).append(a)
+    channels = sorted(({"channel": k} | stats(v) for k, v in by.items()), key=lambda c: (-c["sent"], c["channel"]))
+    for c in channels:
+        c["rate"] = round(c["replied"] / c["sent"] * 100) if c["sent"] else 0
+    return {"all": stats(apps), "channels": channels}
+
+
+def overview(f="all"):
+    """How the search is going: every application, the last 14 days, interviews with their stages, counts per state."""
+    apps, reps, wait = A.applications(), A.replies(), A.waiting()
+    A.match_replies(apps, reps)
+    shown = [a for a in apps if f == "all" or a["state"] == f]
+    today = dt.datetime.now(A.owner_tz()).date()
+    per = {}
+    for a in apps:
+        per[(a.get("date") or "")[:10]] = per.get((a.get("date") or "")[:10], 0) + 1
+    bars = [((today - dt.timedelta(days=13 - i)).strftime("%d"), per.get((today - dt.timedelta(days=13 - i)).isoformat(), 0)) for i in range(14)]
+    week = sum(n for d, n in per.items() if d >= (today - dt.timedelta(days=6)).isoformat())
+    packs, studied = A.preps(), {j["slug"] for j in TK.jobs()}
+    invited = [a | {"rounds": A.pipeline(a["company"], a["title"], a["replies"], packs, apps),
+                    "href": f"/study/{TK.slug(a['company'], a['title'])}" if TK.slug(a["company"], a["title"]) in studied else f"/application/{a['i']}"}
+               for a in apps if a["state"] in ("interview", "assessment", "offer")]
+    counts = {}
+    for a in apps:
+        counts[a["state"]] = counts.get(a["state"], 0) + 1
+    heard = sum(n for k, n in counts.items() if k not in ("applied", "received", "bounced"))
+    recruiters = sum(1 for j in A.reply_jobs(reps) if j["outcome"] == "recruiter_reply" and not j["done"])  # per job, as Replies counts
+    waiting = [w for w in wait if w["state"] == "WAITING"]
+    return dict(perf=performance(apps), apps=shown, total=len(apps), week=week, heard=heard, invited=invited, counts=counts, recruiters=recruiters,
+                waiting=waiting, waiting_n=len(waiting), bars=bars, bar_max=max([n for _, n in bars] + [1]), f=f)
 
 
 def cv_files():
@@ -257,11 +354,11 @@ def refresh_cv_text(name):
 def remove(kind: str = Form(...), name: str = Form(...)):
     folder, allowed = ("profile", photo_files()) if kind == "photo" else ("cv", cv_files())
     if name not in allowed:  # only a file that is listed: no paths from the form
-        return back("/?msg=" + urllib.parse.quote("That file isn't there any more."))
+        return back("/?msg=" + urllib.parse.quote("That file isn't there any more.") + "#steps")
     os.remove(os.path.join(A.WS, folder, name))
     if folder == "cv":
         refresh_cv_text(name)
-    return back("/?msg=" + urllib.parse.quote(f"Removed {name}."))
+    return back("/?msg=" + urllib.parse.quote(f"Removed {name}.") + "#steps")
 
 
 @app.get("/signin/{agent}", response_class=HTMLResponse)
@@ -269,7 +366,7 @@ def signin(request: Request, agent: str):
     if agent not in A.AGENTS:
         return back("/")
     if A.signed_in(agent):
-        return back("/?msg=" + urllib.parse.quote(f"Signed in to {A.AGENTS[agent]['label']}."))
+        return back("/?msg=" + urllib.parse.quote(f"Signed in to {A.AGENTS[agent]['label']}.") + "#steps")
     return page(request, "signin", agent=agent, a=A.AGENTS[agent], signin_url=f"{service(request, SIGNIN_PORT)}/?arg={agent}")
 
 
@@ -363,11 +460,11 @@ async def upload(file: UploadFile = File(...), kind: str = Form("cv"), replace: 
         ext = os.path.splitext(name)[1].lower()
         real = raw.startswith(b"\xff\xd8\xff") if ext in (".jpg", ".jpeg") else raw.startswith(b"\x89PNG\r\n\x1a\n")
         if ext not in (".jpg", ".jpeg", ".png") or not real or len(raw) > 8_000_000:
-            return back("/?msg=" + urllib.parse.quote("Photos must be JPG or PNG under 8 MB."))
+            return back("/?msg=" + urllib.parse.quote("Photos must be JPG or PNG under 8 MB.") + "#steps")
         dest = os.path.join(A.WS, "profile", "photo" + (".jpg" if ext == ".jpeg" else ext))
     else:
         if not raw.startswith(b"%PDF") or len(raw) > 15_000_000:
-            return back("/?msg=" + urllib.parse.quote("CVs must be PDF files under 15 MB."))
+            return back("/?msg=" + urllib.parse.quote("CVs must be PDF files under 15 MB.") + "#steps")
         stem = name[:-4] if name.lower().endswith(".pdf") else name
         stem = re.sub(r"[^\w .()-]", "_", stem).strip(" .")[:60] or "cv"  # \w keeps Arabic and other letters
         dest = os.path.join(A.WS, "cv", stem + ".pdf")
@@ -383,7 +480,7 @@ async def upload(file: UploadFile = File(...), kind: str = Form("cv"), replace: 
                 os.remove(os.path.join(A.WS, "profile", other))
     else:
         await asyncio.to_thread(refresh_cv_text, saved)
-    return back("/?msg=" + urllib.parse.quote(f"Saved {saved}."))
+    return back("/?msg=" + urllib.parse.quote(f"Saved {saved}.") + "#steps")
 
 
 # ---------------------------------------------------------------- dashboard pages
@@ -401,27 +498,11 @@ def past_asked(rows):
     return [r | {"was": past.get(A.company_key(r["company"]), "")} if r.get("outcome") in ("interview", "assessment") else r for r in rows]
 
 
-@app.get("/dashboard", response_class=HTMLResponse)
-def dashboard(request: Request, f: str = "all"):
-    apps, reps, wait = A.applications(), A.replies(), A.waiting()
-    A.match_replies(apps, reps)
-    shown = [a for a in apps if f == "all" or a["state"] == f]
-    today = dt.date.today()
-    per = {}
-    for a in apps:
-        per[(a.get("date") or "")[:10]] = per.get((a.get("date") or "")[:10], 0) + 1
-    bars = [((today - dt.timedelta(days=13 - i)).strftime("%d"), per.get((today - dt.timedelta(days=13 - i)).isoformat(), 0)) for i in range(14)]
-    week = sum(n for d, n in per.items() if d >= (today - dt.timedelta(days=6)).isoformat())
-    return page(request, "dashboard", apps=shown, total=len(apps), week=week, replies=len(reps),
-                good=sum(1 for r in reps if r.get("outcome") in POSITIVE and not r.get("closed")), waiting_n=sum(1 for w in wait if w["state"] == "WAITING"),
-                hot=past_asked([r for r in reps if r.get("outcome") in POSITIVE and not r.get("closed")][:4]), bars=bars, bar_max=max([n for _, n in bars] + [1]), f=f)
-
-
 @app.get("/application/{i}", response_class=HTMLResponse)
 def application(request: Request, i: int):
     a = next((x for x in A.match_replies(A.applications(), A.replies()) if x["i"] == i), None)  # same rule as the dashboard
     if not a:
-        return back("/dashboard")
+        return back("/")
     return page(request, "application", a=a, report=A.read_report(a.get("report", "")), reps=a["replies"])
 
 
@@ -475,9 +556,24 @@ def waiting_resolve(date: str = Form(...), job: str = Form(...), state: str = Fo
 
 @app.get("/prep", response_class=HTMLResponse)
 def prep(request: Request, slug: str = ""):
+    """A prep pack lives on its job's page under Interviews; this page only shows packs that match no job there."""
     rows = A.preps()
     p = next((x for x in rows if x["slug"] == slug), rows[0] if rows else None)
+    if p:
+        apps = A.applications()
+        j = next((j for j in TK.jobs() if A.pack_fits(p, j["company"], j["role"], apps)), None)
+        if j:
+            return back(f"/study/{j['slug']}?show={urllib.parse.quote(p['slug'])}")
     return page(request, "prep", rows=rows, p=p, ticks=TK.ticks("prep", p["slug"]) if p else {})
+
+
+def job_rounds(j, reps, apps, packs):
+    """A job's interview rounds: its application's replies (or, with no application, its company's), and its prep packs.
+    apps must have been through A.match_replies."""
+    key = lambda co, role: (" ".join(co.lower().split()), " ".join((role or "").lower().split()))
+    a = next((a for a in apps if key(a["company"], a["title"]) == key(j["company"], j["role"])), None)
+    jr = a["replies"] if a else [r for r in reps if A.company_key(r["company"]) == A.company_key(j["company"])]
+    return A.pipeline(j["company"], j["role"], jr, packs, apps)
 
 
 @app.get("/prep/{slug}/export.docx")
@@ -491,7 +587,8 @@ def prep_word(slug: str):
 @app.post("/progress/{kind}/{slug}")
 def progress_tick(kind: str, slug: str, key: str = Form(...), done: str = Form("")):
     """A tick on a question page or a prep pack: saved here, so it follows the owner to any browser and into Word."""
-    known = TK.job(slug) if kind == "questions" else any(x["slug"] == slug for x in A.preps()) if kind == "prep" else None
+    known = TK.job(slug) if kind == "questions" else any(x["slug"] == slug for x in A.preps()) if kind == "prep" else \
+        (slug == "cv" and TK.review() is not None) if kind == "review" else None
     if not known:
         return JSONResponse({"ok": False}, status_code=404)
     TK.set_tick(kind, slug, key, bool(done))
@@ -553,10 +650,9 @@ def study(request: Request, msg: str = ""):
     key = lambda co, role: (" ".join(co.lower().split()), " ".join((role or "").lower().split()))
     states, reps = {}, A.replies()
     by_company = A.decisions(reps)  # pasted jobs and recruiter roles have no application: their company's latest answer
-    apps, packs, byjob = A.match_replies(A.applications(), reps), A.preps(), {}
+    apps, packs = A.match_replies(A.applications(), reps), A.preps()
     for a in apps:  # newest application first
         states.setdefault(key(a["company"], a["title"]), a["state"])
-        byjob.setdefault(key(a["company"], a["title"]), a)
     groups = {"next": [], "open": [], "archive": []}
     for j in newest_first(one_per_role(jobs)):
         s = states.get(key(j["company"], j["role"])) or by_company.get(A.company_key(j["company"]), "")
@@ -564,12 +660,11 @@ def study(request: Request, msg: str = ""):
         kept = j["kind"] == "pasted" or j["ready"] or j["task"].get("status") == "running"
         g = "next" if s in ("interview", "assessment", "offer") else "archive" if s in ("rejected", "bounced") else "open" if kept else ""
         if g in ("next", "archive"):
-            a = byjob.get(key(j["company"], j["role"]))
-            jr = a["replies"] if a else [r for r in reps if A.company_key(r["company"]) == A.company_key(j["company"])]
-            j = j | {"rounds": A.pipeline(j["company"], j["role"], jr, packs, apps)}
+            j = j | {"rounds": job_rounds(j, reps, apps, packs)}
         if g:
             groups[g].append(j | {"state": s})
-    return page(request, "study", jobs=groups["next"] + groups["open"], invited=len(groups["next"]), archive=groups["archive"], plan=TK.plan(), plan_task=TK.status("plan"), progress=TK.plan_progress(), msg=msg,
+    loose = [p for p in packs if not any(A.pack_fits(p, j["company"], j["role"], apps) for j in jobs)]  # no job to hang them on
+    return page(request, "study", jobs=groups["next"] + groups["open"], invited=len(groups["next"]), loose=loose, archive=groups["archive"], plan=TK.plan(), plan_task=TK.status("plan"), progress=TK.plan_progress(), msg=msg,
                 review=TK.review(), review_task=TK.status("review"), coach=TK.coach(), coach_task=TK.status("coach"),
                 answers=(TK.coach_answers().get("answers") or {}), cvs=A.files("cv"))
 
@@ -659,11 +754,18 @@ def study_generate(k: str):
 
 
 @app.get("/study/{k}", response_class=HTMLResponse)
-def study_job(request: Request, k: str):
+def study_job(request: Request, k: str, show: str = ""):
+    """Everything for one job on one page: its stages, the prep pack for the next round (or the one asked for), then the study guide.
+    Each keeps its own ticks."""
     j = TK.job(k)
     if not j:
         return back("/study")
-    return page(request, "questions", j=j, q=TK.questions(k), task=TK.status("questions:" + k), ticks=TK.ticks("questions", k))
+    reps = A.replies()
+    apps = A.match_replies(A.applications(), reps)
+    packs = sorted((p for p in A.preps() if A.pack_fits(p, j["company"], j["role"], apps)), key=lambda p: p["deadline"] or "9")
+    pack = next((p for p in packs if p["slug"] == show), None) or next((p for p in packs if p["status"] == "upcoming"), None)
+    return page(request, "questions", j=j, q=TK.questions(k), task=TK.status("questions:" + k), packs=packs, p=pack,
+                rounds=job_rounds(j, reps, apps, A.preps()), ticks=TK.ticks("questions", k), pticks=TK.ticks("prep", pack["slug"]) if pack else {})
 
 
 @app.post("/study/plan")
@@ -690,7 +792,7 @@ def resume(request: Request):
     for j in jobs:
         j["ready"] = TK.tailored(j["slug"]) is not None
         j["task"] = TK.status("tailor:" + j["slug"])
-    return page(request, "resume", cvs=A.files("cv"), review=TK.review(), review_task=TK.status("review"), jobs=newest_first(one_per_role(jobs)))
+    return page(request, "resume", cvs=A.files("cv"), review=TK.review(), review_task=TK.status("review"), ticks=TK.ticks("review", "cv"), jobs=newest_first(one_per_role(jobs)))
 
 
 @app.post("/resume/review")
@@ -796,7 +898,7 @@ def _answer():
         h = ask_history()
         agent, model, by = A.ask_choice()
         if not agent:
-            text = "Sign in to Claude Code or OpenAI Codex on Home first: the assistant uses one of them, and only reads your files."
+            text = "Sign in to Claude Code or OpenAI Codex first (Setup, CVs and AI sign-in, on Today): the assistant uses one of them, and only reads your files."
         else:
             said = "\n".join(("Owner: " if m["role"] == "you" else "Assistant: ") + str(m.get("text", ""))[:3000] for m in h[-12:])
             text = A.ask(agent, A.ASK_BRIEF + "\n\nThe conversation so far (the last line is the new question):\n" + said, model=model)
@@ -874,7 +976,7 @@ def agent_test(agent: str):
 def pause(request: Request):
     A.save_state(update=lambda s: s.__setitem__("paused", not s.get("paused")))
     ref = urllib.parse.urlparse(request.headers.get("referer", ""))  # go back to the page the button was on
-    return back(ref.path if ref.netloc == request.headers.get("host") and ref.path.startswith("/") else "/dashboard")
+    return back(ref.path if ref.netloc == request.headers.get("host") and ref.path.startswith("/") else "/")
 
 
 @app.get("/favicon.ico")
@@ -926,7 +1028,7 @@ def run_info(name, running):
         line = re.split(r"(?<=[.!?])\s", next(lines, ""), maxsplit=1)[0]
     at = dt.datetime.strptime(m[1] + m[2], "%Y%m%d%H%M%S").replace(tzinfo=dt.timezone.utc)
     kind = m[3]
-    return {"name": name, "at": at.isoformat(), "kind": kind, "agent": m[4], "body": body, "status": status,
+    return {"name": name, "at": at.astimezone(A.owner_tz()).isoformat(), "kind": kind, "agent": m[4], "body": body, "status": status,
             "label": RUN_KINDS.get(kind) or kind.replace("task-check-", "Second opinion: ").replace("task-", "").replace("-", " ").capitalize(),
             "line": line[:200] or {"running": "Running now…", "unfinished": "Stopped before it finished, for example when the app restarted."}.get(status, "No output."),
             "mins": max(0, round((os.path.getmtime(path) - at.timestamp()) / 60))}
@@ -943,7 +1045,7 @@ def logs(request: Request, name: str = "", f: str = "all", more: int = 0):
     shown = [r for r in runs if f == "all" or (f == "problems" and r["status"] in ("failed", "unfinished"))
              or (f == "other" and r["kind"] not in ("round", "inbox")) or r["kind"] in (RUN_SHOW[f] or ())]
     cur = next((r for r in runs if r["name"] == name), None) or next(iter(shown), None)
-    week = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=7)).isoformat()
+    week = (dt.datetime.now(A.owner_tz()) - dt.timedelta(days=7)).isoformat()
     last = {k: next((r for r in runs if r["kind"] == k and r["status"] != "running"), None) for k in ("round", "inbox")}
     return page(request, "logs", runs=shown[:None if more else 30], hidden=max(0, len(shown) - 30) if not more else 0, cur=cur, f=f,
                 last=last, problems=sum(1 for r in runs if r["status"] in ("failed", "unfinished") and r["at"] >= week))

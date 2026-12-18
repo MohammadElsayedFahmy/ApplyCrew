@@ -3,12 +3,12 @@
 {% block content %}
 {% from "_ui.html" import head, mark %}
 {% set title %}{{ a.title }}{% endset %}{% set lead %}{{ a.company }} · {{ a.location or 'Location not stated' }}{% endset %}
-{% call head(title, lead, '/dashboard', 'All applications') %}
+{% call head(title, lead, '/#apps', 'All applications') %}
   <span class="pill s-{{ a.state }}">{{ a.state|replace('_', ' ') }}</span>
   {% if a.url|safe_url %}<a class="btn" href="{{ a.url|safe_url }}" target="_blank" rel="noopener noreferrer">Open posting ↗</a>{% endif %}
 {% endcall %}
 <section class="card"><dl class="grid" style="margin:0;--min:160px">
-    {% for k, v in [('Sent', (a.at or a.date)|when), ('Channel', a.channel), ('CV used', a.cv), ('Salary given', a.salary_given or 'none')] %}
+    {% for k, v in [('Sent', (a.at or a.date)|when), ('Channel', a.channel|channel), ('CV used', a.cv), ('Salary given', a.salary_given or 'none')] %}
     <div><dt class="small muted" style="font-weight:600;text-transform:uppercase;letter-spacing:.4px">{{ k }}</dt><dd style="margin:0;font-weight:500">{{ v }}</dd></div>{% endfor %}
   </dl></section>
 <div class="row" style="align-items:flex-start;--gap:18px">

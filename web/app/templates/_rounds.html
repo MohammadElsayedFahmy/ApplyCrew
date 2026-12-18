@@ -1,6 +1,8 @@
-{# Whether rounds run by themselves, and when the next one is. Included by home.html and dashboard.html. #}
+{# Whether rounds run by themselves: shown on Today and Schedule and agent only when they are paused, blocked or off. #}
 {% set blocked = s.auto and setup_done and not agent_ok and not s.paused %}
 {% set held = wait and not stand_in %}
+{# All well (running, or on with a next round): the side panel says so. This bar is for when something is off, or another agent stands in. #}
+{% if not (s.running or (next_due and not wait and not s.paused and not blocked)) %}
 <div class="rounds {{ 'on' if s.running or (next_due and not held) else ('paused' if s.paused or blocked or held else 'off') }}" role="status">
   <span class="small"><span class="dot"></span> <strong>{% if s.running %}{{ s.running.kind|capitalize }} running with {{ agents[s.running.agent].label if s.running.agent in agents else 'your agent' }}
     {% elif s.paused %}Automatic rounds paused{% elif blocked %}Rounds can't run: your agent isn't signed in{% elif held %}Waiting for your agent's usage limit{% elif next_due %}Automatic rounds on{% else %}Automatic rounds off{% endif %}</strong>
@@ -9,8 +11,9 @@
     {%- if next_due and not held and not s.running %} · next round {{ next_due.round|mins }} · inbox check {{ next_due.inbox|mins }}{% endif %}</span>
   {% if s.running %}<a class="btn" href="/logs">Watch it</a>
   {% elif s.paused %}<form method="post" action="/pause"><button class="btn">Resume rounds</button></form>
-  {% elif blocked %}<a class="btn" href="/">Sign in</a>
+  {% elif blocked %}<a class="btn" href="/#steps">Sign in</a>
   {% elif held %}<a class="btn" href="/settings">Test another agent</a>
   {% elif next_due %}<form method="post" action="/pause"><button class="btn">Pause rounds</button></form>
   {% elif setup_done %}<a class="btn" href="/settings#pace">Turn on</a>{% endif %}
 </div>
+{% endif %}

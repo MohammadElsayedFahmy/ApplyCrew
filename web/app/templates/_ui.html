@@ -42,15 +42,16 @@
 {%- endmacro %}
 
 {# Progress you tick off: a count and a bar. Pair with tick_script(), which saves each tick and keeps them up to date. #}
-{% macro meter(done, total, what='done') -%}
-<div class="stack" style="--gap:6px"><span class="small" style="font-weight:600" id="tickCount" data-what="{{ what }}">{{ done }} of {{ total }} {{ what }}</span>
-  <div class="meter" role="progressbar" aria-labelledby="tickCount" aria-valuemin="0" aria-valuemax="{{ total }}" aria-valuenow="{{ done }}"><div id="tickBar" style="width:{{ (done / (total or 1) * 100)|round }}%"></div></div></div>
+{% macro meter(done, total, what='done', id='tick') -%}
+<div class="stack" style="--gap:6px"><span class="small" style="font-weight:600" id="{{ id }}Count" data-what="{{ what }}">{{ done }} of {{ total }} {{ what }}</span>
+  <div class="meter" role="progressbar" aria-labelledby="{{ id }}Count" aria-valuemin="0" aria-valuemax="{{ total }}" aria-valuenow="{{ done }}"><div id="{{ id }}Bar" style="width:{{ (done / (total or 1) * 100)|round }}%"></div></div></div>
 {%- endmacro %}
 
-{% macro tick_script(url) -%}
+{% macro tick_script(url, id='tick', scope='') -%}
 <script>
-(() => {
-  const boxes = [...document.querySelectorAll('input.tick[data-key]')], count = document.getElementById('tickCount'), bar = document.getElementById('tickBar');
+(() => {  // only the ticks inside scope (when given) belong to this url and this meter
+  const root = {{ ("document.querySelector('" ~ scope ~ "')")|safe if scope else 'document' }};
+  const boxes = [...root.querySelectorAll('input.tick[data-key]')], count = document.getElementById('{{ id }}Count'), bar = document.getElementById('{{ id }}Bar');
   const show = () => {
     const d = boxes.filter((b) => b.checked).length;
     if (count) count.textContent = d + ' of ' + boxes.length + ' ' + count.dataset.what;

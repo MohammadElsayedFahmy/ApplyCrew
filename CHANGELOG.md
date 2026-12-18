@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.40 (18 December 2026)
+
+- **Today** is the new start page. It joins Home and Dashboard: what needs you first (each with a button), four numbers (applications sent, this week, heard back, in interviews), the last 14 days, your interviews with their stages, then your applications. Setup, CVs and AI sign-in are folded at the bottom.
+- **How far your applications get:** how many were confirmed by the employer, got a reply from a person, reached an interview or test, or an offer.
+- **Which channels work:** applications, replies, interviews and reply rate for each channel, with the busiest channel and the best reply rate named.
+- **What the market asks for:** a ranked list of the skills named in the job descriptions you applied to or pasted, the most wanted first, with how many jobs ask for each and a clear Yes or No for whether your CV names it. The often-asked ones your CV lacks are named at the top. The list covers data, cloud and analytics skills.
+- **Interviews** is one page for each job you're invited to: its stages, a prep pack for each round and the study guide, together. Interview prep and Interview study are no longer separate pages.
+- **Resume:** your CV and its score in one card, the summary cut to 3 lines, and a tick for each fix once your CV has it.
+- **Schedule and agent:** picking and testing agents is one card, the run buttons are at the top, and Save stays in view. Pressing Enter in a field saves.
+- **Setup:** once done, it lists what's set up, each with a Change link. The chat opens only when you click.
+- **Replies:** open ones come first; older emails in a thread are folded; a message with no company says who sent it.
+- All times show in your own time zone. The menu is shorter, the automatic-rounds status shows in one place, and pages fit a phone.
+
 ## 1.39 (17 December 2026)
 
 - **Agent activity** is easier to use. At the top: your last application round and last inbox check, each with how it ended and what it found, and how many runs had a problem in the last 7 days.

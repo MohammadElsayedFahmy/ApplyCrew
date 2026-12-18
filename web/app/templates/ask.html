@@ -6,7 +6,7 @@
 {% call head(title, lead) %}
   {% if history and not busy %}<form method="post" action="/ask/clear" onsubmit="return confirm('Clear this conversation?')"><button class="btn">Clear chat</button></form>{% endif %}
 {% endcall %}{% if msg %}<div class="alert warn" role="status">{{ msg }}</div>{% endif %}
-{% if not ask_agent %}<div class="alert warn">Sign in to Claude Code or OpenAI Codex on <a href="/">Home</a> first. Gemini can't be held to reading only, so it isn't used here.</div>{% endif %}
+{% if not ask_agent %}<div class="alert warn"><a href="/#steps">Sign in to Claude Code or OpenAI Codex</a> first. Gemini can't be held to reading only, so it isn't used here.</div>{% endif %}
 
 <section class="card stack chat" aria-live="polite">
   {% for m in history %}
