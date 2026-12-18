@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.49 (19 December 2026)
+
+- **Gmail sign-out emails keep working.** Once you sign Gmail in again, the app clears its "signed out" note before the next run, so you get an email the next time Gmail signs out. Before, the crew couldn't delete that note, and later sign-outs went unannounced.
+
 ## 1.48 (19 December 2026)
 
 - **Your inbox is safer.** The crew can still send email (your alerts and applications), but it can no longer delete, forward, spam-mark or relabel your mail. A job page or email that tries to trick it can't wipe or redirect your inbox.

@@ -357,6 +357,9 @@ def with_linkedin(kind, prompt):
 def _run(kind, agent, timeout, prompt):
     from . import init  # here, because init imports this module
     init.restore_rules()
+    mark = os.path.join(WS, "tracker", "gmail_signed_out")  # agents can't delete files: clear it here, so the next sign-out emails again
+    if os.path.isfile(mark) and accounts().get("gmail") is True:
+        os.remove(mark)
     prompt = with_linkedin(kind, prompt)
     linkedin_at = now().isoformat() if prompt.endswith(LINKEDIN_NOTE) else None
     if state().get("browser") == "own":
