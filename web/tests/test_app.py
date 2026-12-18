@@ -1261,6 +1261,15 @@ def network_retry_and_signin_end():
         assert "(ok)" in A.run("round", agent="claude"), A.state().get("last_msg")
         log = open(os.path.join(A.LOGS, A.state()["last_log"])).read()
         assert "Trying again in 2 minutes" in log and log.count("ENOTFOUND") == 1
+        mark = os.path.join(A.WS, "tracker", "gmail_signed_out")
+        open(mark, "w").close()
+        accounts, A.accounts = A.accounts, lambda: {"gmail": False}
+        A.run("round", agent="claude")
+        assert os.path.exists(mark)  # still signed out: the marker stays, so no second email
+        A.accounts = lambda: {"gmail": True}
+        A.run("round", agent="claude")
+        A.accounts = accounts
+        assert not os.path.exists(mark)  # signed in again: cleared, so the next sign-out emails the owner again
         assert A.state()["signin_ends_claude"] == "2026-12-25"
         assert "sign-in ends on 25 Dec" in c.get("/").text
         A.command = lambda *_: [sys.executable, "-c", "import sys; print('API Error: ENOTFOUND'); sys.exit(1)"]
