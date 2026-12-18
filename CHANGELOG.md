@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.46 (18 December 2026)
+
+- **Replies puts the message first.** The message and the crew's suggested reply come right after "What to do", with **Copy draft** and **Open in LinkedIn** or **Open in Gmail**. **Change the status** moved to the bottom.
+- **The Replies list shows when a message was sent**, not when the crew recorded it, and LinkedIn messages show only the day, since LinkedIn gives no time.
+- **A job keeps its sender's name** after you change its status, instead of turning into "Your note".
+
 ## 1.45 (18 December 2026)
 
 - **Runs try again after a network drop.** If a round or inbox check can't reach the AI service (an internet or DNS blip) before it has done anything, it waits 2 minutes and tries once more, instead of failing until the next scheduled run.

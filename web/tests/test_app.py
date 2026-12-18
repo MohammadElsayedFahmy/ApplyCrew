@@ -1186,6 +1186,7 @@ def security():
     home_reset()
     own_chrome_lock()
     network_retry_and_signin_end()
+    when_day_only()
     dotted_phones()
 
 
@@ -1237,6 +1238,10 @@ def own_chrome_lock():
         A.command = real
         os.environ.pop("APP_PASSWORD")
         A.save_state(browser=before)
+
+
+def when_day_only():
+    assert main.when("2026-11-25T00:00:00Z") == "25 Nov" and main.when("2026-11-25T10:00:00Z").startswith("25 Nov, ")
 
 
 def network_retry_and_signin_end():
