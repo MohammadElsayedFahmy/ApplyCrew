@@ -710,7 +710,7 @@ def edition():
     home = c.get("/").text  # the version sits in the footer, beside the day's line, and nowhere in the header
     assert f'<footer class="foot"><span class="quote">“{main.QUOTES[dt.date.today().toordinal() % len(main.QUOTES)]}”</span><span>{E["name"]} v{E["version"]}</span></footer>' in home
     assert "pill ver" not in home and all(len(q) < 60 for q in main.QUOTES)
-    assert f'href="/static/app.css?v={E["version"]}"' in home  # a new version never shows with an old, cached style
+    assert f'href="/static/app.css?v={E["version"]}-' in home  # a new version never shows with an old, cached style
     css = c.get(f"/static/app.css?v={E['version']}").text
     assert "flex-direction:column;align-items:center;text-align:center" in css[css.index(".foot{"):]  # footer centred
     # one header everywhere, and the menu in three short groups
@@ -1340,10 +1340,11 @@ def market_and_performance():
         m = TK.market_skills()
         got = {x["skill"]: x for x in m["skills"]}
         assert m["jds"] == 2 and got["SQL"]["n"] == 2 and got["SQL"]["share"] == 100 and got["SQL"]["in_cv"] is True, (m, os.listdir(os.path.join(A.WS, "profile", "cv_text")))
+        assert m["groups"][0]["name"] == "Programming languages" and [x["skill"] for x in m["groups"][0]["skills"]] == ["SQL", "Python"] and got["dbt"]["group"] == "Pipelines and orchestration"
         assert got["dbt"]["in_cv"] is False and got["Data quality"]["in_cv"] is True and "Kafka" not in got and "Snowflake" not in got and m["skills"][0]["skill"] == "SQL"
         home = c.get("/").text
         assert "How far your applications get" in home and "Which channels work" in home and "LinkedIn Easy Apply" in home
-        assert "What the market asks for" in home and "<span class=\"pill s-needs_you\">No</span>" in home and "<span class=\"pill s-applied\">✓ Yes</span>" in home and home.index(">SQL<") < home.index(">Python<") and "Often asked for, not in your CV:</strong> AWS, dbt, Spark" in home
+        assert "What the market asks for" in home and "<span class=\"sr-only\">, not in your CV</span>" in home and "<span class=\"sr-only\">, in your CV</span>" in home and home.index(">SQL <b>") < home.index(">Python <b>") and "<h3>Programming languages</h3>" in home and "2 of 2 in your CV" in home and home.index("<h3>Programming languages</h3>") < home.index("<h3>Pipelines and orchestration</h3>") and "Asked for in 1 in 5 jobs or more, not in your CV:</strong> AWS, dbt, Spark" in home
         assert "Best reply rate with 3 or more sent: <strong>LinkedIn Easy Apply</strong>, 33%" in home and "Most applications: <strong>LinkedIn Easy Apply</strong>, 3." in home
     finally:
         for p_, t in zip(paths, old):

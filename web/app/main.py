@@ -4,6 +4,7 @@ import base64
 import datetime as dt
 import json
 import logging
+import hashlib
 import os
 import re
 import subprocess
@@ -160,7 +161,8 @@ def _edition():
 
 
 EDITION = _edition()
-T.env.globals["asset_v"] = EDITION.get("version") or "0"  # in style and script links, so each update loads fresh copies, not cached ones
+T.env.globals["asset_v"] = (EDITION.get("version") or "0") + "-" + hashlib.md5(b"".join(  # in style and script links: any change loads fresh copies
+    open(os.path.join(HERE, "static", n), "rb").read() for n in sorted(os.listdir(os.path.join(HERE, "static"))) if n.endswith((".css", ".js")))).hexdigest()[:8]
 # A line for the footer, a different one each day. Our own words, so nobody is misquoted.
 QUOTES = ("Every application is one step closer.", "Small steps every day add up to big changes.",
           "Your next chapter is being written today.", "A no today makes room for the right yes.",
