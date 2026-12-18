@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.41 (18 December 2026)
+
+- **What the market asks for** groups the skills by what they do: programming languages, cloud platforms, warehouses and lakehouses, databases, pipelines and orchestration, streaming and big data, data modelling, data quality and governance, BI and visualisation, ML and AI, DevOps and engineering, ways of working, and spoken languages.
+- Each group is a card with its skills as compact tags, most wanted first: green ✓ when your CV names the skill, orange ✗ when it doesn't, with the share of jobs that ask for it. Each card says how many of its skills your CV has. The cards line up in three even columns, and stack on a phone.
+- 70 skills are counted, up from 44, including Dataflow, data catalogs and lineage, Delta Lake and Iceberg, data lakes, cloud storage, Flink, Hadoop, CDC, OLAP, GenAI, MLOps, Dagster and IAM. A hyphen counts as a space ("data-quality"), and "statistics" no longer counts a degree subject.
+- The note above the cards names every skill asked for in at least 1 job in 5 that your CV lacks.
+- After any update, pages load the new style sheet at once, without a hard refresh.
+
 ## 1.40 (18 December 2026)
 
 - **Today** is the new start page. It joins Home and Dashboard: what needs you first (each with a button), four numbers (applications sent, this week, heard back, in interviews), the last 14 days, your interviews with their stages, then your applications. Setup, CVs and AI sign-in are folded at the bottom.

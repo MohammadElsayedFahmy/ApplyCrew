@@ -102,20 +102,39 @@ def jobs():
 
 # What the market asks for: skills counted across the job descriptions the owner applied to or pasted.
 # ponytail: a fixed list of data, cloud and analytics skills; owners in other fields see few matches (add theirs here)
-SKILLS = {
-    "SQL": r"\bsql\b", "Python": r"\bpython\b", "dbt": r"\bdbt\b", "Airflow": r"\bairflow\b", "Spark": r"\b(py)?spark\b",
-    "Kafka": r"\bkafka\b", "AWS": r"\baws\b|amazon web services", "Azure": r"\bazure\b", "Google Cloud": r"\bgcp\b|google cloud",
-    "BigQuery": r"\bbigquery\b", "Snowflake": r"\bsnowflake\b", "Redshift": r"\bredshift\b", "Databricks": r"\bdatabricks\b",
-    "Power BI": r"\bpower ?bi\b", "Tableau": r"\btableau\b", "Looker": r"\blooker\b", "Excel": r"\bexcel\b",
-    "Docker": r"\bdocker\b", "Kubernetes": r"\bkubernetes\b|\bk8s\b", "Terraform": r"\bterraform\b", "Git": r"\bgit(hub|lab)?\b",
-    "CI/CD": r"\bci ?/ ?cd\b", "Data modelling": r"data model(l)?ing|dimensional model|star schema|kimball", "Data warehousing": r"data ?warehous",
-    "ETL / ELT": r"\betl\b|\belt\b", "Data Vault": r"data vault", "Data governance": r"data governance", "Data quality": r"data quality",
-    "Streaming / real-time": r"\bstreaming\b|real time", "NoSQL": r"\bnosql\b|mongodb|cassandra", "PostgreSQL": r"\bpostgres(ql)?\b",
-    "SQL Server": r"sql server|\bmssql\b|\bt-sql\b", "Oracle": r"\boracle\b", "Java / Scala": r"\bjava\b|\bscala\b",
-    "Machine learning": r"machine learning|\bml\b", "Statistics": r"\bstatistic", "A/B testing": r"a/b test|experimentation",
-    "Stakeholder management": r"stakeholder", "Agile / Scrum": r"\bagile\b|\bscrum\b", "Leadership / mentoring": r"\bmentor|\blead(ing|ership)? (a )?team",
-    "APIs": r"\bapis?\b|\brest\b", "Linux": r"\blinux\b|\bbash\b", "Fivetran / Airbyte": r"\bfivetran\b|\bairbyte\b",
-    "Dataform": r"\bdataform\b", "Arabic": r"\barabic\b", "German": r"\bgerman\b",
+SKILLS = {  # group: {skill: pattern}. A skill sits in the group for what it does, not who sells it.
+    "Programming languages": {"SQL": r"\bsql\b", "Python": r"\bpython\b", "Java / Scala": r"\bjava\b|\bscala\b"},
+    "Cloud platforms": {"Google Cloud": r"\bgcp\b|google cloud", "AWS": r"\baws\b|amazon web services", "Azure": r"\bazure\b",
+                        "Oracle Cloud": r"\boci\b|oracle cloud"},
+    "Warehouses and lakehouses": {"BigQuery": r"\bbigquery\b", "Snowflake": r"\bsnowflake\b", "Redshift": r"\bredshift\b",
+                                  "Databricks": r"\bdatabricks\b", "Synapse / Fabric": r"\bsynapse\b|microsoft fabric",
+                                  "Data lake / lakehouse": r"data ?lake\b|lakehouse", "Delta Lake / Iceberg": r"delta lake|\biceberg\b|\bhudi\b",
+                                  "Cloud storage (S3, GCS)": r"\bs3\b|\bgcs\b|cloud storage|\badls\b|blob storage"},
+    "Databases": {"PostgreSQL": r"\bpostgres(ql)?\b", "SQL Server": r"sql server|\bmssql\b|\bt-sql\b", "Oracle Database": r"\boracle\b(?! cloud)",
+                  "MySQL": r"\bmysql\b", "NoSQL": r"\bnosql\b|mongodb|cassandra|dynamodb"},
+    "Pipelines and orchestration": {"Airflow": r"\bairflow\b|cloud composer", "dbt": r"\bdbt\b", "Dataform": r"\bdataform\b",
+                                    "ETL / ELT": r"\betl\b|\belt\b", "Dataflow / Beam": r"\bdataflow\b|apache beam|\bbeam\b",
+                                    "Glue / Data Factory": r"\bglue\b|data factory", "Informatica / NiFi / SSIS": r"informatica|\bnifi\b|\bssis\b|talend",
+                                    "Fivetran / Airbyte": r"\bfivetran\b|\bairbyte\b", "Dagster / Prefect": r"\bdagster\b|\bprefect\b",
+                                    "CDC": r"\bcdc\b|change data capture|datastream|debezium"},
+    "Streaming and big data": {"Kafka": r"\bkafka\b", "Pub/Sub / Kinesis": r"pub ?/ ?sub|pubsub|\bkinesis\b", "Spark": r"\b(py)?spark\b",
+                               "Flink": r"\bflink\b", "Hadoop / Hive": r"\bhadoop\b|\bhive\b", "Streaming / real-time": r"\bstreaming\b|real time"},
+    "Data modelling": {"Data modelling": r"data model(l)?ing|dimensional model|star schema|kimball", "Data warehousing": r"data ?warehous",
+                       "Data Vault": r"data vault", "Slowly changing dimensions": r"slowly changing|\bscd\b", "OLAP": r"\bolap\b"},
+    "Data quality and governance": {"Data quality": r"data quality", "Data governance": r"data governance",
+                                    "Data catalog / lineage": r"data catalog|\blineage\b|collibra|purview|dataplex|alation|datahub",
+                                    "Great Expectations / Monte Carlo": r"great expectations|monte carlo|soda core|data observability"},
+    "BI and visualisation": {"Power BI": r"\bpower ?bi\b", "Tableau": r"\btableau\b", "Looker": r"\blooker\b",
+                             "Excel": r"\bexcel\b(?! (in|at)\b)", "Qlik": r"\bqlik"},
+    "ML and AI": {"Machine learning": r"machine learning|\bml\b", "GenAI / LLMs": r"\bllms?\b|genai|generative ai",
+                  "MLOps": r"\bmlops\b", "Dataiku": r"\bdataiku\b", "Statistics": r"statistical (analysis|model|method)|applied statistics",
+                  "A/B testing": r"a/b test|experimentation"},
+    "DevOps and engineering": {"Git": r"\bgit(hub|lab)?\b", "CI/CD": r"\bci ?/ ?cd\b", "Docker": r"\bdocker\b",
+                               "Kubernetes": r"\bkubernetes\b|\bk8s\b|\beks\b|\bgke\b", "Terraform": r"\bterraform\b",
+                               "APIs": r"\bapis?\b|rest(ful)? api", "Linux": r"\blinux\b|\bbash\b", "IAM / security": r"\biam\b"},
+    "Ways of working": {"Stakeholder management": r"stakeholder", "Agile / Scrum": r"\bagile\b|\bscrum\b",
+                        "Leadership / mentoring": r"\bmentor|\blead(ing|ership)? (a )?team|technical leadership"},
+    "Spoken languages": {"English": r"\benglish\b", "Arabic": r"\barabic\b", "German": r"\bgerman\b"},
 }
 
 
@@ -138,12 +157,28 @@ def market_skills():
     cv = " ".join(open(os.path.join(dp, n), encoding="utf-8", errors="replace").read().lower()
                   for dp in [os.path.join(A.WS, "profile", "cv_text")] if os.path.isdir(dp) for n in os.listdir(dp) if n.endswith(".txt"))
     out = []
-    for name, rx in SKILLS.items():
-        rx = rx.replace(" ", "[- ]")  # "data-quality" counts as "data quality"
-        n = sum(1 for t in texts if re.search(rx, t))
-        if n:
-            out.append({"skill": name, "n": n, "share": round(n / len(texts) * 100), "in_cv": bool(re.search(rx, cv)) if cv else None})
-    return {"jds": len(texts), "skills": sorted(out, key=lambda x: (-x["n"], x["skill"].lower()))}
+    for group, skills in SKILLS.items():
+        for name, rx in skills.items():
+            rx = rx.replace(" ", "[- ]")  # "data-quality" counts as "data quality"
+            n = sum(1 for t in texts if re.search(rx, t))
+            if n:
+                out.append({"skill": name, "group": group, "n": n, "share": round(n / len(texts) * 100),
+                            "in_cv": bool(re.search(rx, cv)) if cv else None})
+    out.sort(key=lambda x: (-x["n"], x["skill"].lower()))
+    groups = {}
+    for x in out:  # groups in order of their most-asked skill; each one's skills stay ranked
+        groups.setdefault(x["group"], []).append(x)
+    groups = [{"name": g, "skills": v, "rank": i} for i, (g, v) in enumerate(groups.items())]
+    cols, height = [[], [], []], [0, 0, 0]
+    for g in groups:  # each group, in order, into the shortest of 3 columns; the height counts lines of tags
+        line, lines = 0, 1
+        for x in g["skills"]:
+            w = 7 * (len(x["skill"]) + len(str(x["share"])) + 3) + 30  # ponytail: rough px per tag, about 270px to a line
+            line, lines = (w, lines + 1) if line and line + w > 270 else (line + w, lines)
+        k = height.index(min(height))
+        cols[k].append(g)
+        height[k] += 2 + lines
+    return {"jds": len(texts), "skills": out, "groups": groups, "cols": [c for c in cols if c]}
 
 
 def save_pasted_jd(company, role, text):

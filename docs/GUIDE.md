@@ -129,7 +129,7 @@ After setup, the start page becomes **Today**. It answers "what needs me, and ho
 - **Your interviews**, each with its stages.
 - **How far your applications get**: how many were confirmed by the employer, got a reply from a person, reached an interview or test, or an offer.
 - **Which channels work**: applications, replies, interviews and reply rate for each channel, with the busiest one and the best reply rate named.
-- **What the market asks for**: the skills named in the job descriptions you applied to or pasted, how often each appears, and whether your CV names it. The list covers data, cloud and analytics skills.
+- **What the market asks for**: the skills named in the job descriptions you applied to or pasted, grouped by what they do (languages, cloud, warehouses, pipelines, BI and more). Each skill shows the share of jobs that ask for it, in green when your CV names it and orange when it doesn't. The list covers data, cloud and analytics skills.
 - Every application, with filters. Click one to see its full record.
 
 The side panel says whether **automatic rounds** are on and when the next round and inbox check run, with **Pause rounds**. A bar shows on the page only when rounds are paused, blocked or off. Dates read *Today*, *Yesterday* or *3 Dec*, with times in your own time zone.

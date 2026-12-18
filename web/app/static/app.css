@@ -174,3 +174,10 @@ color:var(--ink);background:linear-gradient(120deg,var(--blue-soft),var(--green-
 .clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
 .linkbtn{align-self:flex-start;background:none;border:0;padding:0;min-height:32px;font:inherit;font-weight:600;color:var(--blue);text-decoration:underline;cursor:pointer}
 .pill.long{white-space:normal;max-width:100%;text-align:left}
+.skillcols{display:flex;gap:12px;align-items:stretch}.skillcol{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:12px}
+.skillcol>.skillgroup{flex:1 1 auto}.skillgroup{display:block;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+@media (max-width:1000px){.skillcols{flex-direction:column}.skillcol{display:contents}.skillcol>.skillgroup{flex:none}}.skillgroup h3{font-size:14px;margin:0}
+.skilltags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.skilltag{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:12.5px;font-weight:600;background:#F1F5F9;color:var(--body);white-space:nowrap}
+.skilltag b{font-weight:500;opacity:.8}.skilltag.have{background:var(--green-soft);color:var(--green-ink)}.skilltag.gap{background:var(--orange-soft);color:var(--orange-ink)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
