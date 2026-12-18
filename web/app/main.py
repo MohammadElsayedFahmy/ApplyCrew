@@ -246,6 +246,9 @@ def home(request: Request, msg: str = "", f: str = "all"):
     needs = []  # what only the owner can do, most urgent first: (text, link, link text)
     if not status.get(agent) or (A.state().get("checks") or {}).get(agent, {}).get("ok") is False:
         needs.append(("Your AI agent isn't working, so no round or inbox check can run.", "/settings#agents", "Fix it"))
+    ends = A.state().get(f"signin_ends_{agent}")
+    if ends:
+        needs.append((f"Your AI agent's sign-in ends on {dt.date.fromisoformat(ends):%-d %b}. Sign in again before then, or rounds and inbox checks stop.", "/settings#agents", "Sign in"))
     if acc.get("gmail") is False:
         needs.append(("Gmail is signed out in the crew's browser, so inbox checks can't read your email.", "/accounts", "Sign in"))
     if not cvs:
