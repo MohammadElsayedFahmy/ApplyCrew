@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.42 (18 December 2026)
+
+- **On hold** is a new status, for when an employer pauses a role or its hiring. The inbox check records such an email as on hold, not as a rejection, and you can set it yourself with **Change the status**.
+- A job on hold leaves **Your interviews** and **What needs you** on Today, and moves to the Archive under Interviews. Its last round shows **Role on hold**. If the employer writes again with a new interview, the job comes back.
+- **What needs you** keeps each line to two lines; hover to read the rest.
+
 ## 1.41 (18 December 2026)
 
 - **What the market asks for** groups the skills by what they do: programming languages, cloud platforms, warehouses and lakehouses, databases, pipelines and orchestration, streaming and big data, data modelling, data quality and governance, BI and visualisation, ML and AI, DevOps and engineering, ways of working, and spoken languages.

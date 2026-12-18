@@ -11,7 +11,7 @@
 {% if needs is defined %}<section class="card stack" style="--gap:10px;{{ 'border-color:#FED7AA' if needs }}" aria-label="What needs you">
   <div class="row between"><h2>What needs you</h2><span class="pill {{ 's-needs_you' if needs else 's-applied' }}">{{ needs|length or 'Nothing' }}</span></div>
   {% for text, href, cta in needs %}<div class="row between" style="flex-wrap:nowrap;border-top:1px solid var(--line);padding-top:10px">
-    <span class="body small" style="min-width:0">{{ text }}</span><a class="btn" href="{{ href }}" style="flex:none">{{ cta }}</a></div>
+    <span class="body small clamp" style="min-width:0;-webkit-line-clamp:2;line-clamp:2" title="{{ text }}">{{ text }}</span><a class="btn" href="{{ href }}" style="flex:none">{{ cta }}</a></div>
   {% else %}<p class="small muted" style="margin:0">Nothing right now. The crew keeps applying and checking your inbox.</p>{% endfor %}
   <a class="small" href="/waiting" style="align-self:flex-start">Jobs only you can finish, and the ones you finished or skipped</a>
 </section>{% endif %}
@@ -107,7 +107,7 @@
   <div class="row between" style="padding:16px 20px;border-bottom:1px solid var(--line)">
     <h2>Applications</h2>
     <nav class="row" aria-label="Filter" style="--gap:6px">
-      {% for k in ['all', 'applied', 'received', 'recruiter_reply', 'interview', 'assessment', 'offer', 'rejected', 'bounced'] %}{% if k == 'all' or counts.get(k) or f == k %}
+      {% for k in ['all', 'applied', 'received', 'recruiter_reply', 'interview', 'assessment', 'offer', 'on_hold', 'rejected', 'bounced'] %}{% if k == 'all' or counts.get(k) or f == k %}
       <a class="chip {{ 'on' if f == k }}" href="/?f={{ k }}#apps" {% if f == k %}aria-current="true"{% endif %}>{{ 'All' if k == 'all' else k|state }} · {{ total if k == 'all' else counts.get(k, 0) }}</a>{% endif %}{% endfor %}
     </nav>
     {% if apps|length > 8 %}<input type="search" id="appSearch" placeholder="Search company, role or place" aria-label="Search applications" style="flex:1 1 220px;max-width:320px;min-height:38px">{% endif %}

@@ -20,7 +20,7 @@
       <label class="field">Who or which company<input type="text" name="company" required maxlength="120"></label>
       <label class="field">Job <span class="hint">Optional</span><input type="text" name="role" maxlength="160"></label></div>{% endif %}
     <label class="field">{{ 'New status' if company or thread else 'What it is' }}<select name="outcome" required>
-      {% for o in ('interview', 'assessment', 'offer', 'rejected', 'recruiter_reply', 'other') %}<option value="{{ o }}" {% if o == 'other' and not (company or thread) %}selected{% endif %}>{{ 'Other (say what in the note)' if o == 'other' else o|replace('_', ' ')|capitalize }}</option>{% endfor %}</select></label>
+      {% for o in ('interview', 'assessment', 'offer', 'rejected', 'on_hold', 'recruiter_reply', 'other') %}<option value="{{ o }}" {% if o == 'other' and not (company or thread) %}selected{% endif %}>{{ 'Other (say what in the note)' if o == 'other' else o|replace('_', ' ')|capitalize }}</option>{% endfor %}</select></label>
     {% if company or thread %}<div class="grid" style="--min:200px">
       <label class="field">Stage <span class="hint">For an interview or a test</span><select name="stage"><option value="">Not sure</option>
         {% for k, v in (('hr', 'HR'), ('technical', 'Technical'), ('hiring_manager', 'Hiring Manager')) %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
@@ -36,8 +36,8 @@
 {# A job's interview rounds in date order, each with its result. #}
 {% macro rounds(rs) -%}
 <ol class="stack" style="list-style:none;margin:0;padding:0;--gap:6px">{% for r in rs %}
-  <li class="row" style="flex-wrap:nowrap;--gap:8px"><span class="pill s-{{ {'passed': 'applied', 'rejected': 'rejected', 'waiting': 'recruiter_reply', 'offer': 'offer'}.get(r.result, 'interview') }}" style="flex:none">{{ r.label }}</span>
-    <span class="small body">{{ {'passed': 'Passed', 'rejected': 'Not passed', 'upcoming': 'Upcoming', 'waiting': 'Waiting for the result', 'invited': 'Invited, no date yet', 'offer': 'Offer received'}[r.result] }}{% if r.when %} · {{ r.when|when }}{% endif %}</span></li>{% endfor %}
+  <li class="row" style="flex-wrap:nowrap;--gap:8px"><span class="pill s-{{ {'passed': 'applied', 'rejected': 'rejected', 'on_hold': 'on_hold', 'waiting': 'recruiter_reply', 'offer': 'offer'}.get(r.result, 'interview') }}" style="flex:none">{{ r.label }}</span>
+    <span class="small body">{{ {'passed': 'Passed', 'rejected': 'Not passed', 'on_hold': 'Role on hold', 'upcoming': 'Upcoming', 'waiting': 'Waiting for the result', 'invited': 'Invited, no date yet', 'offer': 'Offer received'}[r.result] }}{% if r.when %} · {{ r.when|when }}{% endif %}</span></li>{% endfor %}
 </ol>
 {%- endmacro %}
 

@@ -1256,6 +1256,9 @@ def interview_stages():
     assert res(A.pipeline("Zeta", "Senior Data Engineer", [rep("rejected", -1), rep("interview", -6)], packs, apps)) == [("technical", "rejected")]
     # rejected before a round's date: that round is not passed, not upcoming
     assert res(A.pipeline("Zeta", "Senior Analytics Engineer", [rep("rejected", -1), rep("interview", -10)], packs, apps))[-1] == ("technical", "rejected")
+    # the employer put the role on hold: the round shows that, not waiting; a newer invitation brings it back
+    assert res(A.pipeline("Zeta", "Senior Data Engineer", [rep("on_hold", -1), rep("interview", -6)], packs, apps)) == [("technical", "on_hold")]
+    assert res(A.pipeline("Zeta", "Senior Data Engineer", [rep("interview", -1, "", "technical", day(3)[:16]), rep("on_hold", -2), rep("interview", -6)], packs, apps))[-1] == ("technical", "upcoming")
     # rescheduled by a newer email, earlier or later, past its old date: the new date counts
     old = {**pack("Senior Analytics Engineer", "technical", -1), "updated": day(-5)[:10]}
     for n, result in ((2, "upcoming"), (-3, "waiting")):
@@ -1286,6 +1289,13 @@ def interview_stages():
     assert "Not passed" in c.get("/replies?sel=%d" % a["i"]).text
     sp = c.get("/study").text
     assert sp.index("Archive ·") < sp.index("<strong>Theta</strong>") < sp.index("Not passed")
+    # on hold instead: archived too, shown as "Role on hold", and it leaves Your interviews on Today
+    time.sleep(1.1)
+    c.post("/mark", data={"company": "Theta", "role": "BI Analyst", "outcome": "on_hold", "note": "Role paused"})
+    sp = c.get("/study").text
+    assert sp.index("Archive ·") < sp.index("<strong>Theta</strong>") < sp.index("Role on hold") and "rejected, on hold or closed" in sp
+    assert "Role on hold" in c.get("/replies?sel=%d" % a["i"]).text and "On hold" in c.get("/replies?sel=%d" % a["i"]).text
+    assert "How did Theta" not in c.get("/").text
     os.remove(os.path.join(A.WS, "study", "jd", "theta-x.json"))
     path = os.path.join(A.WS, "tracker", "replies.jsonl")
     keep = [line for line in open(path, encoding="utf-8") if '"Theta"' not in line]
