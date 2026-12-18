@@ -117,7 +117,7 @@ def when(v):
     tz = A.owner_tz()
     today = dt.datetime.now(tz).date()
     hm = re.match(r".{10}[T ](\d\d:\d\d)", v)
-    hm = hm.group(1) if hm else ""
+    hm = hm.group(1) if hm and not re.search(r"T00:00(:00)?Z$", v) else ""  # midnight UTC is a day without a time (LinkedIn)
     if hm and re.search(r"(Z|[+-]\d\d:?\d\d)$", v):
         try:
             t = dt.datetime.fromisoformat(v.replace("Z", "+00:00")).astimezone(tz)

@@ -5,11 +5,11 @@
 {% set title %}Replies{% endset %}{% set lead %}Employer emails and recruiter messages, one row per job, in their own words. Open ones come first. Rejections clear themselves; press Done on anything else you've dealt with.{% endset %}
 {{ head(title, lead) }}
 {# A job's name; with no company (a LinkedIn recruiter who didn't say, a note of yours) it says where it came from #}
-{% macro who(j) %}{{ j.company or ('LinkedIn recruiter' if (j.replies[0].inbox == 'LinkedIn' or 'LinkedIn' in (j.replies[0].subject or '')) and j.outcome == 'recruiter_reply'
-  else ('Your note' if (j.replies[0].subject or '').startswith('Marked by you') else ('A recruiter' if j.outcome == 'recruiter_reply' else 'Company not given'))) }}{% endmacro %}
+{% macro who(j) %}{% set f = j.replies|rejectattr('inbox', 'equalto', 'You')|first or j.replies[0] %}{{ j.company or ('LinkedIn recruiter' if f.inbox == 'LinkedIn' or 'LinkedIn' in (f.subject or '')
+  else ('Your note' if (f.subject or '').startswith('Marked by you') else ('A recruiter' if j.outcome == 'recruiter_reply' else 'Company not given'))) }}{% endmacro %}
 {% macro row(j) %}{% set r = j.replies[0] %}
     <a class="listbtn" href="/replies?sel={{ r.i }}#detail" {% if cur is sameas j %}aria-current="true"{% endif %}>
-      <span class="row between"><strong>{{ who(j) }}</strong><span class="small muted">{{ r.date|when }}</span></span>
+      <span class="row between"><strong>{{ who(j) }}</strong><span class="small muted">{{ (r.at or r.date)|when }}</span></span>
       <span class="small body">{{ j.role or (r.subject|replace(' (company not shown)', '')) }}</span>
       <span class="row" style="--gap:8px"><span class="pill s-{{ j.outcome }}">{{ (j.outcome or '')|replace('_',' ') }}</span>{% if j.replies|length > 1 %}<span class="small muted">{{ j.replies|length }} emails</span>{% endif %}</span>
     </a>{% endmacro %}
@@ -47,7 +47,6 @@
     {% if cur.rounds %}<div class="stack" style="--gap:8px"><strong class="small">Interview stages</strong>{{ rounds(cur.rounds) }}</div>{% endif %}
     {% if cur.app is defined %}<div class="row">
       <a class="btn" href="/application/{{ cur.app }}">Open application</a></div>{% endif %}
-    {{ mark(cur.company, cur.role or '', '/replies?sel=' ~ cur.replies[0].i ~ '#detail', thread=cur.replies[0].thread if not cur.company else '') }}
     {% for r in cur.replies %}
     {% if loop.first %}<article class="stack" style="--gap:6px">
       <div class="row between"><span class="small muted" style="font-weight:600">{{ r.subject }}</span>
@@ -75,6 +74,7 @@
         {% if li %}<a class="btn" href="{{ li }}" target="_blank" rel="noopener noreferrer">Open in LinkedIn ↗</a>{% endif %}</div>{% endif %}
     </div></details>
     {% endif %}{% endfor %}
+    {{ mark(cur.company, cur.role or '', '/replies?sel=' ~ cur.replies[0].i ~ '#detail', thread=cur.replies[0].thread if not cur.company else '') }}
   </section>
   {% endif %}
 </div>
