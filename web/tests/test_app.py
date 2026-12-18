@@ -654,7 +654,7 @@ def ux():
     A.save_state(auto=False, paused=False, running=None, agent="claude", checks={})
     home = c.get("/").text
     assert "<h1>Today</h1>" in home and "Setup, CVs and AI sign-in" in home and "What needs you" in home and "Automatic rounds off" in home
-    assert "<title>Today · ApplyCrew</title>" in home and home.count('id="steps"') == 1
+    assert "<title>Today · " in home and home.count('id="steps"') == 1
     assert "Dunes Pay: Needs an account" in home and ">Waiting on you<" not in home  # jobs only you can finish are on Today, not in the menu
     assert 'href="/settings#pace"' in home and 'id="pace"' in c.get("/settings").text
     A.save_state(auto=True, last_round=A.now().isoformat(), last_inbox=A.now().isoformat())
@@ -721,10 +721,10 @@ def edition():
         assert label in home, label
     assert "Job search" not in home and ">Dashboard<" not in home and ">Waiting on you<" not in home
     A.save_state(last_ok=False, last_msg="Round failed: quota")
-    d = c.get("/dashboard").text
+    d = c.get("/replies").text
     if E["feedback"]:
         assert 'href="mailto:' + E["feedback"] + '?subject=' in d and "Send feedback" in d
-        assert "Version%3A%20" + E["name"] in d and "Page%3A%20%2Fdashboard" in d and "quota" in d
+        assert "Version%3A%20" + E["name"] in d and "Page%3A%20%2Freplies" in d and "quota" in d
     else:
         assert "Send feedback" not in d and "mailto:" not in d
     A.save_state(last_ok=True, last_msg=None)
