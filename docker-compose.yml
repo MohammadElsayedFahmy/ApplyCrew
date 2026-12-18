@@ -41,6 +41,8 @@ services:
       - "no-new-privileges:true"
       - "seccomp=./seccomp.json"   # Docker's default filter, plus what the OpenAI Codex sandbox needs; keep the file next to this one
     init: true
+    hostname: applycrew   # the same "computer" on every rebuild: a new one each time looks like a stolen Google sign-in
     restart: unless-stopped
+    stop_grace_period: 40s   # time for Chrome to save its sign-ins; a cut-short save is what makes Google sign Gmail out
 volumes:
   applycrew-data:

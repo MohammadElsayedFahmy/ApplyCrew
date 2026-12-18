@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.43 (18 December 2026)
+
+- **What needs you** lists each message that needs you, in one line saying what to do, with a button such as **Answer** or **Call back**. It no longer counts every recruiter message as waiting on you.
+- The inbox check judges each reply: whether you need to answer, call back, pick a time, send a CV or documents, or do nothing, and whether you already replied (a later message from you in the Gmail thread, or "You:" on the LinkedIn message list). It re-checks open replies from the last 30 days on every run, and never replies or calls for you.
+- **Replies** shows "What to do" or "Nothing to do" at the top of each job. Replies that need nothing fold under **Nothing to do**, and roles on hold leave the Open list.
+- **Gmail stays signed in** across restarts. When the app stops, Chrome gets up to 30 seconds to save its sign-ins; the watchdog asks a stuck Chrome to close before forcing it; and the container keeps the same name on every update, so Google no longer sees a new computer each time. Run `docker compose up -d` once after this update so the new settings apply.
+
 ## 1.42 (18 December 2026)
 
 - **On hold** is a new status, for when an employer pauses a role or its hiring. The inbox check records such an email as on hold, not as a rejection, and you can set it yourself with **Change the status**.

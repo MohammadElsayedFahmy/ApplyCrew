@@ -258,8 +258,22 @@ def home(request: Request, msg: str = "", f: str = "all"):
         if a["rounds"] and a["rounds"][-1]["result"] == "waiting":
             needs.append((f"How did {a['company']}'s {a['rounds'][-1]['label']} go?",
                           f"/replies?sel={a['replies'][0]['i']}#detail" if a.get("replies") else "/replies", "Change the status"))
-    if o["recruiters"]:
-        needs.append((f"{o['recruiters']} recruiter{'' if o['recruiters'] == 1 else 's'} waiting on an answer.", "/replies", "Answer"))
+    todo, unjudged = [], 0  # replies the inbox check judged to need the owner, one line each, newest first
+    month = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)).strftime("%Y-%m-%d")
+    for j in A.reply_jobs(A.replies()):
+        if j["done"] or j["outcome"] not in POSITIVE + ("other",):
+            continue
+        if j["act"] and j["act"]["action"] not in ("none", "prepare"):  # booked interviews have their own line above
+            todo.append((j["act"]["note"] or f"{j['company'] or 'A recruiter'} is waiting on you.",
+                         f"/replies?sel={j['replies'][0]['i']}#detail", ACT_BUTTON.get(j["act"]["action"], "Open")))
+        elif not j["act"] and j["outcome"] == "recruiter_reply" and (j["replies"][0]["date"] or "") >= month:
+            unjudged += 1
+    needs += todo[:4]
+    if len(todo) > 4:
+        needs.append((f"{len(todo) - 4} more messages need you.", "/replies", "See all"))
+    if unjudged:
+        needs.append((f"{unjudged} recruiter message{'' if unjudged == 1 else 's'} not checked yet: the next inbox check works out "
+                      "whether you need to answer.", "/replies", "Open"))
     reps = A.replies()
     A.match_replies(A.applications(), reps)
     skills = TK.market_skills()
@@ -487,6 +501,7 @@ async def upload(file: UploadFile = File(...), kind: str = Form("cv"), replace: 
 
 # ---------------------------------------------------------------- dashboard pages
 POSITIVE = ("interview", "assessment", "offer", "recruiter_reply")
+ACT_BUTTON = {"reply": "Answer", "call": "Call back", "schedule": "Pick a time", "send": "Send it"}
 
 
 def past_interviews():
@@ -521,15 +536,18 @@ def replies(request: Request, sel: int = -1):
     marked done are cleared from the list until a newer email comes; a link to one still opens it."""
     rows = A.replies()
     jobs = A.reply_jobs(rows)
-    groups, cleared = {"needs": [], "decisions": [], "received": []}, 0
+    groups, cleared = {"needs": [], "fyi": [], "decisions": [], "received": []}, 0
     for j in jobs:
-        j["cleared"] = j["outcome"] == "rejected" or j["done"]
+        j["cleared"] = j["outcome"] in ("rejected", "on_hold") or j["done"]
         if j["cleared"]:
             cleared += 1
             continue
-        groups["needs" if j["outcome"] in POSITIVE + ("other", "on_hold") else "decisions" if j["outcome"] == "bounced" else "received"].append(j)
+        if j["outcome"] in POSITIVE + ("other",):  # the inbox check said nothing is needed: kept, out of the way
+            groups["fyi" if j["act"] and j["act"]["action"] == "none" else "needs"].append(j)
+        else:
+            groups["decisions" if j["outcome"] == "bounced" else "received"].append(j)
     cur = next((j for j in jobs if any(r["i"] == sel for r in j["replies"])), None)
-    cur = cur or next(iter(groups["needs"] + groups["decisions"] + groups["received"]), None)
+    cur = cur or next(iter(groups["needs"] + groups["fyi"] + groups["decisions"] + groups["received"]), None)
     if cur and cur["outcome"] in ("interview", "assessment", "offer", "rejected", "on_hold"):
         cur["rounds"] = A.pipeline(cur["company"], cur["role"], cur["replies"], A.preps(), A.applications())
     return page(request, "replies", groups=groups, cur=cur, total=len(rows), cleared=cleared)

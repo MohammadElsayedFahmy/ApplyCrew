@@ -629,6 +629,7 @@ print("wrote", out)
     replies_by_job()
     interview_stages()
     market_and_performance()
+    reply_actions_today()
     fixes_130()
     review_fixes()
     security()
@@ -1367,6 +1368,48 @@ def market_and_performance():
             os.remove(os.path.join(A.WS, f_))
         if os.path.isdir(jd + ".away"):
             os.rename(jd + ".away", jd)
+
+
+def reply_actions_today():
+    """Today lists each reply the inbox check judged to need the owner; answered ones, ones that need nothing, and
+    roles on hold drop out of Open; a reply not judged yet is counted, not called waiting."""
+    import datetime as dt
+    c = TestClient(main.app)
+    paths = [os.path.join(A.WS, "tracker", n) for n in ("applied_log.jsonl", "replies.jsonl", "reply_actions.jsonl", "replies_cleared.txt")]
+    old = [open(p_, encoding="utf-8").read() if os.path.exists(p_) else None for p_ in paths]
+    day = lambda n: (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=n)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    rep = lambda co, o, n, th: {"date": day(n)[:10], "at": day(n), "company": co, "role": "", "outcome": o, "subject": co + " wrote", "thread": th}
+    try:
+        write("config/setup_state.md", "SETUP COMPLETE")
+        write("tracker/applied_log.jsonl", json.dumps({"date": day(-20)[:10], "company": "Onyx", "title": "BI", "status": "applied"}) + "\n")
+        write("tracker/replies.jsonl", "\n".join(json.dumps(r) for r in (
+            rep("Kappa", "recruiter_reply", -3, "k1"), rep("Lumo", "recruiter_reply", -4, "l1"), rep("Mira", "recruiter_reply", -2, "m1"),
+            rep("Nova", "recruiter_reply", -1, "n1"), rep("Onyx", "on_hold", -1, "o1"))) + "\n")
+        write("tracker/reply_actions.jsonl", "\n".join(json.dumps(r) for r in (
+            {"thread": "k1", "at": day(0), "action": "reply", "note": "Kappa asks for your notice period; a draft is ready.", "replied": False},
+            {"thread": "l1", "at": day(-1), "action": "reply", "note": "Old judgement", "replied": False},
+            {"thread": "l1", "at": day(0), "action": "reply", "note": "Lumo", "replied": True},   # newest line wins; answered
+            {"thread": "n1", "at": day(-3), "action": "call", "note": "Judged before Nova's newest message", "replied": False},
+            {"thread": "x", "at": day(0), "action": "hack", "note": "unknown action, ignored"})) + "\n")
+        write("tracker/replies_cleared.txt", "")
+        home = c.get("/").text
+        assert "Kappa asks for your notice period; a draft is ready." in home and ">Answer</a>" in home, home[home.find("What needs you"):][:1500]
+        assert "Old judgement" not in home and "recruiters waiting on an answer" not in home
+        assert "2 recruiter messages not checked yet" in home  # Mira, and Nova: its judgement is older than its newest message
+        rp = c.get("/replies").text
+        opened, fyi = rp[rp.index("Open ·"):rp.index("Nothing to do ·")], rp[rp.index("Nothing to do ·"):]
+        assert "Kappa" in opened and "Mira" in opened and "Lumo" not in opened and "Lumo" in fyi and "Onyx" not in opened
+        i = next(r["i"] for r in A.replies() if r["company"] == "Lumo")
+        d = c.get("/replies?sel=%d" % i).text
+        assert "Nothing to do:</strong> Lumo" in d
+    finally:
+        for p_, t in zip(paths, old):
+            if t is None:
+                if os.path.exists(p_):
+                    os.remove(p_)
+            else:
+                with open(p_, "w", encoding="utf-8") as f:
+                    f.write(t)
 
 
 if __name__ == "__main__":
