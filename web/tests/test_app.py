@@ -1417,7 +1417,8 @@ def reply_actions_today():
         write("tracker/applied_log.jsonl", json.dumps({"date": day(-20)[:10], "company": "Onyx", "title": "BI", "status": "applied"}) + "\n")
         write("tracker/replies.jsonl", "\n".join(json.dumps(r) for r in (
             rep("Kappa", "recruiter_reply", -3, "k1"), rep("Lumo", "recruiter_reply", -4, "l1"), rep("Mira", "recruiter_reply", -2, "m1"),
-            rep("Nova", "recruiter_reply", -1, "n1"), rep("Onyx", "on_hold", -1, "o1"))) + "\n")
+            rep("Nova", "recruiter_reply", -1, "n1"), rep("Onyx", "on_hold", -1, "o1"),
+            dict(rep("Kappa", "recruiter_reply", -2, "k1"), inbox="You", subject="Marked by you: note"))) + "\n")
         write("tracker/reply_actions.jsonl", "\n".join(json.dumps(r) for r in (
             {"thread": "k1", "at": day(0), "action": "reply", "note": "Kappa asks for your notice period; a draft is ready.", "replied": False},
             {"thread": "l1", "at": day(-1), "action": "reply", "note": "Old judgement", "replied": False},
@@ -1435,6 +1436,9 @@ def reply_actions_today():
         i = next(r["i"] for r in A.replies() if r["company"] == "Lumo")
         d = c.get("/replies?sel=%d" % i).text
         assert "Nothing to do:</strong> Lumo" in d
+        d = c.get("/replies?sel=%d" % next(r["i"] for r in A.replies() if r["company"] == "Kappa" and r["inbox"] != "You")).text
+        d = d[d.index('id="detail"'):]
+        assert d.index("Kappa wrote") < d.index("Marked by you: note")  # their message first, the owner's own note after
     finally:
         for p_, t in zip(paths, old):
             if t is None:
