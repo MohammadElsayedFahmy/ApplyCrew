@@ -358,7 +358,7 @@ def photo_version():
 def refresh_cv_text(name):
     """The agent reads the text copy of a CV, so it must never outlive or lag behind the PDF."""
     txt = os.path.join(A.WS, "profile", "cv_text", os.path.splitext(name)[0] + ".txt")
-    if os.path.exists(txt):
+    if os.path.lexists(txt):  # a dangling link too
         os.remove(txt)
     if os.path.exists(os.path.join(A.WS, "cv", name)):
         script = os.path.join(init.TEMPLATE, "scripts", "extract_pdf_text.py")  # the image's copy: agents can't edit it
@@ -489,9 +489,7 @@ async def upload(file: UploadFile = File(...), kind: str = Form("cv"), replace: 
         dest = os.path.join(A.WS, "cv", stem + ".pdf")
         if replace in cv_files():  # keep the old name: the owner's settings refer to CVs by file name
             dest = os.path.join(A.WS, "cv", replace)
-    os.makedirs(os.path.dirname(dest), exist_ok=True)
-    with open(dest, "wb") as f:
-        f.write(raw)
+    A.safe_write(dest, raw)
     saved = os.path.basename(dest)
     if kind == "photo":
         for other in photo_files():
@@ -910,10 +908,7 @@ def ask_history():
 
 def ask_save(h):
     path = os.path.join(A.WS, ASK_FILE)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path + ".tmp", "w", encoding="utf-8") as f:
-        json.dump(h[-60:], f, ensure_ascii=False)
-    os.replace(path + ".tmp", path)
+    A.safe_write(path, json.dumps(h[-60:], ensure_ascii=False))
 
 
 def _answer():

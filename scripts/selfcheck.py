@@ -10,7 +10,7 @@ email addresses and phone numbers in the data files, JSON validity, count sanity
 duplicates, and size budgets. Standard library only. dash_changed.py and live_pages.py run it and refuse to report
 changes when it fails, so a bad export never uploads.
 """
-import json, pathlib, re, sys
+import json, pathlib, re, sys, unicodedata
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DASH, STER, ASH = ROOT / "dashboard", ROOT / "sterling", ROOT / "ashford"
@@ -33,10 +33,16 @@ def private_terms():
     return [t.strip() for t in f.read_text(encoding="utf-8").splitlines() if t.strip() and not t.startswith("#")] if f.exists() else []
 
 
+def canon(s):
+    """The same text with every kind of digit written 0-9 (١٥٠٠٠ and １５０００ are 15000), so a figure can't hide."""
+    return re.sub(r"\d", lambda m: str(unicodedata.digit(m.group(), 0)), unicodedata.normalize("NFKC", s))
+
+
 def term_rx(t):
     """The term, case-insensitive. A figure or phone number also matches with other separators or none."""
+    t = canon(t)
     if sum(c.isdigit() for c in t) >= 4 and re.fullmatch(r"[\d\s,.+\-()]+", t):
-        return re.compile(r"(?<!\d)" + r"[\s,.\-()]*".join(re.sub(r"\D", "", t)) + r"(?!\d)")
+        return re.compile(r"(?<!\d)" + r"[\s,.\-()٬٫]*".join(re.sub(r"\D", "", t)) + r"(?!\d)")
     return re.compile(re.escape(t), re.I)
 
 
@@ -45,6 +51,10 @@ problems = []
 
 
 def scan(rel, text, json_file):
+    if json_file:  # check what the page shows, not the file's spelling: "\u0040" is an @ once decoded
+        try: text = json.dumps(json.loads(text), ensure_ascii=False)
+        except Exception: pass
+    text = canon(text)
     for t, rx in TERMS:
         if rx.search(text): problems.append(f"{rel}: contains a line of config/private_terms.txt ({t[:3]}...)")
     if json_file:

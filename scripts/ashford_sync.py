@@ -5,7 +5,7 @@ Standard library only. Run: python3 -I scripts/ashford_sync.py
 Then republish the Ashford page as ASHFORD_BRIEF.md describes. Exits non-zero, and copies nothing, if any prep
 contains a line of config/private_terms.txt, an email address, a phone number or a money figure.
 """
-import datetime as dt, json, pathlib, re, shutil, sys
+import datetime as dt, json, pathlib, re, shutil, sys, unicodedata
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "tracker" / "ashford"
@@ -25,10 +25,20 @@ def private_terms():
     return [t.strip() for t in f.read_text(encoding="utf-8").splitlines() if t.strip() and not t.startswith("#")] if f.exists() else []
 
 
+def canon(s):
+    """The same text with every kind of digit written 0-9 (١٥٠٠٠ and １５０００ are 15000), so a figure can't hide."""
+    return re.sub(r"\d", lambda m: str(unicodedata.digit(m.group(), 0)), unicodedata.normalize("NFKC", s))
+
+
+def page_json(d):
+    return json.dumps(d, ensure_ascii=False, indent=1)
+
+
 def term_rx(t):
     """The term, case-insensitive. A figure or phone number also matches with other separators or none."""
+    t = canon(t)
     if sum(c.isdigit() for c in t) >= 4 and re.fullmatch(r"[\d\s,.+\-()]+", t):
-        return re.compile(r"(?<!\d)" + r"[\s,.\-()]*".join(re.sub(r"\D", "", t)) + r"(?!\d)")
+        return re.compile(r"(?<!\d)" + r"[\s,.\-()٬٫]*".join(re.sub(r"\D", "", t)) + r"(?!\d)")
     return re.compile(re.escape(t), re.I)
 
 
@@ -74,6 +84,7 @@ def main():
         text = f.read_text(encoding="utf-8")
         try: d = json.loads(text)
         except Exception as e: problems.append(f"{f.name}: invalid JSON ({e})"); continue
+        text = canon(json.dumps(d, ensure_ascii=False))  # what the page shows: escapes decoded, every digit 0-9
         for t, rx in terms:
             if rx.search(text): problems.append(f"{f.name}: contains a line of config/private_terms.txt")
         for rx, what in ((EMAIL, "an email address"), (PHONE, "a phone number"), (MONEY, "a money figure")):
@@ -94,7 +105,7 @@ def main():
     try:  # idempotent: keep the old timestamp when nothing changed, so the page isn't republished for nothing
         prev = json.loads((SRC / "index.json").read_text(encoding="utf-8"))
         unchanged = prev.get("preps") == index["preps"] and prev.get("meta") == index["meta"] and \
-            all((PAGE / f.name).exists() and (PAGE / f.name).read_bytes() == f.read_bytes() for f, _ in preps)
+            all((PAGE / f.name).exists() and (PAGE / f.name).read_text(encoding="utf-8") == page_json(d) for f, d in preps)
         if unchanged and prev.get("updated"): index["updated"] = prev["updated"]
     except Exception:
         pass
@@ -107,7 +118,7 @@ def main():
         if old.name not in keep: old.unlink()  # a prep removed from tracker/ashford leaves the page too
     shutil.copy2(SRC / "index.json", PAGE / "index.json")
     for f, d in preps:
-        shutil.copy2(f, PAGE / f.name)
+        (PAGE / f.name).write_text(page_json(d), encoding="utf-8")  # publish exactly what was checked
         applied = d.get("applied") if isinstance(d.get("applied"), dict) else {}
         folder = str(applied.get("folder") or "")
         dest = (ROOT / folder).resolve() if folder else None
