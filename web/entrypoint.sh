@@ -18,6 +18,9 @@ else
   SCREEN_PASSWORD=$(python3 -c 'import secrets; print(secrets.token_hex(24))')
   SCREEN_AUTH="\"Basic $(printf 'crew:%s' "$SCREEN_PASSWORD" | base64 -w0)\""
 fi
+# Terminals: nginx checks the password, so it never sits on a command line (where any program in the container could read it)
+TERM_AUTH='default 1;'
+[ -n "$APP_PASSWORD" ] && TERM_AUTH="default 0; \"Basic $(printf 'crew:%s' "$APP_PASSWORD" | base64 -w0)\" 1;"
 printf '%s\n%s\n' "$SCREEN_PASSWORD" "$SCREEN_PASSWORD" | kasmvncpasswd -u crew -w "$HOME/.kasmpasswd" >/dev/null 2>&1
 unset SCREEN_PASSWORD
 
@@ -32,7 +35,7 @@ for h in $(echo "${APP_HOSTS:-}" | tr ',' ' '); do
   case "$h" in *[!A-Za-z0-9.-]*) echo "Ignoring APP_HOSTS entry '$h'"; continue ;; esac
   HOSTS="$HOSTS|$(echo "$h" | sed 's/\./\\./g')"; PANEL="$PANEL http://$h:$P"
 done
-sed -e "s#__HOSTS__#$HOSTS#g" -e "s#__PANEL__#$PANEL#g" -e "s#__SCREEN_AUTH__#$SCREEN_AUTH#g" /srv/nginx.conf.tmpl > /tmp/nginx.conf
+sed -e "s#__HOSTS__#$HOSTS#g" -e "s#__PANEL__#$PANEL#g" -e "s#__SCREEN_AUTH__#$SCREEN_AUTH#g" -e "s#__TERM_AUTH__#$TERM_AUTH#g" /srv/nginx.conf.tmpl > /tmp/nginx.conf
 nginx -t -c /tmp/nginx.conf -e /dev/stderr 2>/dev/null || { echo "nginx config invalid"; nginx -t -c /tmp/nginx.conf; exit 1; }
 
 # Each background service restarts by itself if it stops. Locks left by a shutdown or restart are cleared
@@ -81,11 +84,11 @@ keep chrome sh -c 'rm -f /data/chrome/SingletonLock; exec chromium $SANDBOX --no
 # The panel and terminals listen on socket files, not ports, so no web page can open them directly
 # Web terminal opens in the workspace, where `claude`, `codex` or `gemini` + "Start" runs the setup
 # -O: only pages from the same address may connect to a terminal
-keep terminal ttyd -i /tmp/terminal.sock -W -O ${APP_PASSWORD:+-c "crew:$APP_PASSWORD"} -t titleFixed=ApplyCrew -t fontSize=15 -w /data/workspace bash -l
+keep terminal ttyd -i /tmp/terminal.sock -W -O -t titleFixed=ApplyCrew -t fontSize=15 -w /data/workspace bash -l
 # Sign-in box: only runs /srv/signin.sh <agent>, which allows nothing but the three logins
-keep signin ttyd -i /tmp/signin.sock -W -O -a ${APP_PASSWORD:+-c "crew:$APP_PASSWORD"} -t titleFixed="ApplyCrew sign-in" -t fontSize=15 -t disableReconnect=true /srv/signin.sh
+keep signin ttyd -i /tmp/signin.sock -W -O -a -t titleFixed="ApplyCrew sign-in" -t fontSize=15 -t disableReconnect=true /srv/signin.sh
 # Setup chat: only runs /srv/setup.sh <agent>, which starts that agent with "Start"
-keep setup ttyd -i /tmp/setup.sock -W -O -a ${APP_PASSWORD:+-c "crew:$APP_PASSWORD"} -t titleFixed="ApplyCrew setup" -t fontSize=15 /srv/setup.sh
+keep setup ttyd -i /tmp/setup.sock -W -O -a -t titleFixed="ApplyCrew setup" -t fontSize=15 /srv/setup.sh
 # A service that hangs without exiting is ended (its loop starts it again); long logs are cut back
 keep watchdog sh -c 'ok() { curl -s -m 10 -o /dev/null "$@" || { sleep 20; curl -s -m 10 -o /dev/null "$@"; }; }
   while sleep 60; do

@@ -23,6 +23,8 @@ http {
   # Pages open inside the container (the crew's browser, so any job page or a tricked agent) never get in: only your
   # computer does. Without this they could use the panel and type into the terminal.
   map "$remote_addr|$server_addr" $inside { default 0; "~^127\." 1; "~^([^|]+)\|\1$" 1; }
+  # The terminals' password (APP_PASSWORD), checked here instead of on ttyd's command line; anything goes without one
+  map $http_authorization $term_ok { __TERM_AUTH__ }
   map $http_upgrade $conn { default upgrade; "" close; }
   absolute_redirect off;
 
@@ -67,7 +69,10 @@ http {
     if ($host_ok = 0) { return 421; }
     if ($origin_ok = 0) { return 403; }
     if (-f /data/terminals.closed) { return 403 "Terminals are closed while a run is using your own Chrome.\n"; }
-    location / { proxy_pass http://unix:/tmp/terminal.sock; }
+    location / {
+      if ($term_ok = 0) { add_header WWW-Authenticate 'Basic realm="ApplyCrew"' always; add_header Content-Security-Policy "frame-ancestors $frames" always; return 401; }
+      proxy_pass http://unix:/tmp/terminal.sock;
+    }
   }
   server {
     listen 7682;
@@ -77,7 +82,10 @@ http {
     if ($host_ok = 0) { return 421; }
     if ($origin_ok = 0) { return 403; }
     if (-f /data/terminals.closed) { return 403 "Terminals are closed while a run is using your own Chrome.\n"; }
-    location / { proxy_pass http://unix:/tmp/signin.sock; }
+    location / {
+      if ($term_ok = 0) { add_header WWW-Authenticate 'Basic realm="ApplyCrew"' always; add_header Content-Security-Policy "frame-ancestors $frames" always; return 401; }
+      proxy_pass http://unix:/tmp/signin.sock;
+    }
   }
   server {
     listen 7683;
@@ -87,7 +95,10 @@ http {
     if ($host_ok = 0) { return 421; }
     if ($origin_ok = 0) { return 403; }
     if (-f /data/terminals.closed) { return 403 "Terminals are closed while a run is using your own Chrome.\n"; }
-    location / { proxy_pass http://unix:/tmp/setup.sock; }
+    location / {
+      if ($term_ok = 0) { add_header WWW-Authenticate 'Basic realm="ApplyCrew"' always; add_header Content-Security-Policy "frame-ancestors $frames" always; return 401; }
+      proxy_pass http://unix:/tmp/setup.sock;
+    }
   }
   server {
     listen 6080;

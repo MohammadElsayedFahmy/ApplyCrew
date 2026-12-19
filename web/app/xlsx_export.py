@@ -24,7 +24,7 @@ HOURS = [("course", "Course hrs"), ("hands_on", "Hands-on hrs"), ("prep", "Exam 
 def _text_only(x):
     """The agent's words stay words: a value starting with "=" would otherwise become a live formula."""
     if isinstance(x, str):
-        return " " + x if x.startswith("=") else x
+        return " " + x.lstrip() if x.lstrip().startswith("=") else x
     if isinstance(x, list):
         return [_text_only(v) for v in x]
     if isinstance(x, dict):
@@ -149,7 +149,7 @@ def plan_xlsx(plan, review=None, owner="", start=None):
                 f"=MIN({tgt}{r},MAX(0,$B$3-({cum}{r}-{tgt}{r})))", f"=IF({tgt}{r}=0,0,{done}{r}/{tgt}{r})",
                 # finished weeks keep their date; the rest start after the hours still owed, at the pace in E4
                 f"=IF({pct}{r}>=1,B{r},$B$1+INT(7*({last_logged}+MAX(0,{cum}{r}-{tgt}{r}-$B$3)/$E$4+SUM($C${first}:C{r}))))",
-                (notes + (" · Tasks: " + tasks if tasks else "")).strip(" ·")])
+                _text_only((notes + (" · Tasks: " + tasks if tasks else "")).strip(" ·"))])  # guard after the strip
         _put(wp, r, row, {2: DATE, cols.index("% done") + 1: PCT, cols.index("Week starts (forecast)") + 1: DATE})
         wp.cell(r, 3).fill = PatternFill("solid", fgColor="FFF4CC")
     wp.freeze_panes = "A7"

@@ -72,3 +72,13 @@ commandRegex = '[^\x00]*([\s=]/|~|\.\.)'
 decision = "deny"
 priority = 900
 denyMessage = "Shell commands must stay inside the workspace folder."
+
+# The rules above read the command as typed, but bash removes quotes and backslashes and expands $HOME and {a,b}
+# before it runs: cat '/data/home/.claude/.cred'* would slip past them. Plain relative paths need none of these.
+# (A double quote shows up as \" in the text Gemini matches, so the backslash covers it. * and ? can't match a /.)
+[[rule]]
+toolName = "run_shell_command"
+commandRegex = '''[^\x00]*(['\\${\[])'''
+decision = "deny"
+priority = 900
+denyMessage = "Quotes, backslashes, variables and braces are not allowed in an unattended run."

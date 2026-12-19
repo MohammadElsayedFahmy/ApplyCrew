@@ -186,11 +186,8 @@ def save_pasted_jd(company, role, text):
     if any(j["slug"] == k and j["kind"] == "application" for j in jobs()):
         k += "-pasted"  # don't let an application's saved report hide what was just pasted
     d = os.path.join(A.WS, "study", "jd")
-    os.makedirs(d, exist_ok=True)
-    with open(os.path.join(d, f"{k}.txt"), "w", encoding="utf-8") as f:
-        f.write(text[:40000])
-    with open(os.path.join(d, f"{k}.json"), "w", encoding="utf-8") as f:
-        json.dump({"company": company[:120], "role": role[:160], "saved": dt.date.today().isoformat()}, f)
+    A.safe_write(os.path.join(d, f"{k}.txt"), text[:40000])
+    A.safe_write(os.path.join(d, f"{k}.json"), json.dumps({"company": company[:120], "role": role[:160], "saved": dt.date.today().isoformat()}))
     return k
 
 
@@ -358,8 +355,7 @@ def start(name, out_rel, prompt, then=None, timeout=1800):
             if old is None:
                 os.remove(path)
             else:
-                with open(path, "wb") as f:
-                    f.write(old)
+                A.safe_write(path, old)
         return msg, ok
 
     def work():
@@ -425,8 +421,7 @@ def second_opinion(name, out_rel, prompt, writer, timeout):
     if good:
         return f"{A.label(reviewer)} checked it and {'made improvements' if changed else 'changed nothing'}."
     if changed:  # broke or cut down the file: put the draft back
-        with open(path, "wb") as f:
-            f.write(draft)
+        A.safe_write(path, draft)
     return f"The second opinion from {A.label(reviewer)} didn't work, so this is {A.label(writer)}'s version."
 
 
@@ -610,9 +605,8 @@ def coach_answers():
 
 
 def save_coach_answers(answers):
-    os.makedirs(os.path.join(A.WS, "study"), exist_ok=True)
-    with open(os.path.join(A.WS, "study", "coach_answers.json"), "w", encoding="utf-8") as f:
-        json.dump({"answered": dt.date.today().isoformat(), "answers": answers}, f, ensure_ascii=False, indent=1)
+    A.safe_write(os.path.join(A.WS, "study", "coach_answers.json"),
+                 json.dumps({"answered": dt.date.today().isoformat(), "answers": answers}, ensure_ascii=False, indent=1))
 
 
 HOURS = ("course", "hands_on", "prep", "reading", "soft")
@@ -682,10 +676,7 @@ def _set_tick(rel, key, done):
             p[key] = True
         else:
             p.pop(key, None)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path + ".tmp", "w", encoding="utf-8") as f:
-            json.dump(p, f)
-        os.replace(path + ".tmp", path)
+        A.safe_write(path, json.dumps(p))
     return p
 
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Export tracker data to dashboard/applications.json and dashboard/paused.json for the live dashboard."""
-import json, pathlib, re
+import json, pathlib, re, unicodedata
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ALIASES = [(r"uae|dubai|abu dhabi|sharjah|ajman", "United Arab Emirates"), (r"ksa|riyadh|jeddah|dammam|khobar|makkah", "Saudi Arabia"), (r"doha", "Qatar"), (r"manama", "Bahrain"), (r"muscat", "Oman"),
   (r"cairo|alexandria|giza", "Egypt"), (r"tunis", "Tunisia"), (r"amman", "Jordan"), (r"casablanca|rabat", "Morocco"), (r"rome|milan", "Italy"), (r"stockholm", "Sweden"),
@@ -132,26 +132,36 @@ for line in _needs.read_text(encoding="utf-8", errors="replace").splitlines() if
     job = re.sub(r"\s*BLOCKED-CAPTCHA:?\s*", " ", cells[1]).strip()
     paused.append({"date": cells[0], "job": job, "url": url[0].rstrip(";,") if url else "", "state": state, "reason": blocker[:320]})
 # ---- PUBLIC-SAFE: the owner may share the dashboard, so private details never reach it.
-PRIVATE_Q = re.compile(r"phone|mobile|whatsapp|e-?mail|salary|compensation|package|remuneration|wage|income|\bearn|\bexpect|\bctc\b|\bpay\b|rate|currency|current (company|employer|job|title)|employ|notice|join|start date|nationality|citizen|iqama|visa|sponsor|authori[sz]|gender|\bage\b|birth|marital|military|gpa|grade|reference|address|city|location|linkedin|github|portfolio|website|passport|\bid\b|name", re.I)
+PRIVATE_Q = re.compile(r"phone|mobile|whatsapp|e-?mail|salary|compensation|package|remuneration|wage|income|\bearn|\bexpect|\bctc\b|\bpay\b|rate|currency|current (company|employer|job|title)|employ|notice|join|start date|nationality|citizen|iqama|visa|sponsor|authori[sz]|gender|\bage\b|birth|marital|military|gpa|grade|reference|address|city|location|linkedin|github|portfolio|website|passport|\bid\b|name|born|\bdob\b|married|spouse|child|famil|religio|faith|disab|health|medical|ethnic|race|criminal|convict|take.home", re.I)
+LATIN = re.compile(r"[a-z]", re.I)
+def private_q(q):
+    """Withhold the answer to a personal question. The list is English: a question in another language is withheld too."""
+    return bool(PRIVATE_Q.search(q)) or not LATIN.search(q)
 PHONE = re.compile(r"(?<![\d.])(?=(?:\+?\.?\d){9})\+?\d{1,4}(?:\.\d{2,4}){2,4}(?![\d.])|\+?\d[\d\s\-()]{7,}\d")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
-MONEY = re.compile(r"(?i)(sar|aed|qar|kwd|bhd|omr|egp|tnd|usd|eur|gbp|cad|\$|€|£)\s?[\d,.]+k?|[\d,.]+\s?k?\s?(sar|aed|qar|kwd|bhd|omr|egp|tnd|usd|eur|gbp|cad|aud|inr|dirhams?|riyals?|dinars?|pounds?|dollars?|euros?|rupees?)\b")
+MONEY = re.compile(r"(?i)(sar|aed|qar|kwd|bhd|omr|egp|tnd|usd|eur|gbp|cad|\$|€|£)\s?[\d,.]+k?|[\d,.]+\s?k?\s?(sar|aed|qar|kwd|bhd|omr|egp|tnd|usd|eur|gbp|cad|aud|inr|dirhams?|riyals?|dinars?|pounds?|dollars?|euros?|rupees?|دراهم|درهم|ريال|دينار|جنيه)\b")
 MONEY_NAMED = re.compile(r"(?i)\d[\d,.]*\s?k?[,\s]+(?:[a-z]+\s+){0,3}(dirhams?|riyals?|dinars?|pounds?|dollars?|euros?|rupees?|francs?|kron[aeo]r?|yen|yuan|pesos?|lira|rand|naira|shillings?)\b")  # e.g. "12000, United Arab Emirates Dirham"
 _terms = ROOT / "config" / "private_terms.txt"
 TERMS = [t.strip() for t in _terms.read_text(encoding="utf-8").splitlines() if t.strip() and not t.startswith("#")] if _terms.exists() else []
+def canon(s):
+    """The same text with every kind of digit written 0-9 (١٥٠٠٠ and １５０００ are 15000), so a figure can't hide."""
+    return re.sub(r"\d", lambda m: str(unicodedata.digit(m.group(), 0)), unicodedata.normalize("NFKC", s))
+
+
 def term_rx(t):
     """The term, case-insensitive. A figure or phone number also matches with other separators or none (12,000 = 12000)."""
+    t = canon(t)
     if sum(c.isdigit() for c in t) >= 4 and re.fullmatch(r"[\d\s,.+\-()]+", t):
-        return re.compile(r"(?<!\d)" + r"[\s,.\-()]*".join(re.sub(r"\D", "", t)) + r"(?!\d)")
+        return re.compile(r"(?<!\d)" + r"[\s,.\-()٬٫]*".join(re.sub(r"\D", "", t)) + r"(?!\d)")
     return re.compile(re.escape(t), re.I)
 TERM_RX = [term_rx(t) for t in TERMS]
 def scrub(s):
-    s = EMAIL.sub("[email]", s or ""); s = PHONE.sub("[phone]", s); s = MONEY.sub("[amount]", s); s = MONEY_NAMED.sub("[amount]", s)
+    s = EMAIL.sub("[email]", canon(s or "")); s = PHONE.sub("[phone]", s); s = MONEY.sub("[amount]", s); s = MONEY_NAMED.sub("[amount]", s)
     for rx in TERM_RX: s = rx.sub("[private]", s)
     return s
 for r in rows:
     r.pop("salary_given", None)
-    r["qa"] = [{"q": x["q"], "a": "(kept private, see your report)" if PRIVATE_Q.search(x["q"]) else scrub(x["a"])} for x in r.get("qa", [])]
+    r["qa"] = [{"q": x["q"], "a": "(kept private, see your report)" if private_q(x["q"]) else scrub(x["a"])} for x in r.get("qa", [])]
     for k in ("letter", "prep", "summary", "jd"): r[k] = scrub(r.get(k, ""))
 for p_ in paused: p_["reason"] = scrub(p_["reason"]); p_["job"] = scrub(p_["job"])
 # ---- EMPLOYER REPLIES: tracker/replies.jsonl holds the private record (with Gmail links); only a scrubbed copy goes public.

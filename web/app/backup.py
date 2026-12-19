@@ -93,8 +93,8 @@ def restore(fileobj):
         copied = 0
         for i, dest in todo:
             os.makedirs(os.path.dirname(dest), exist_ok=True)
-            tmp = dest + ".restoring"
-            with z.open(i) as src, open(tmp, "wb") as out:
+            fd, tmp = tempfile.mkstemp(dir=os.path.dirname(dest), prefix=".restoring-")  # never a path a link could sit on
+            with z.open(i) as src, os.fdopen(fd, "wb") as out:
                 while chunk := src.read(1 << 20):
                     copied += len(chunk)
                     if copied > MAX_BYTES:  # the declared sizes can lie

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.50 (19 December 2026)
+
+- **Gemini can't be tricked into reading your sign-ins.** Its safety rules could be dodged by writing a command with quote marks or `$HOME`. Those commands are now refused, so a job page or email can't get Gemini to read your saved sign-ins, browser cookies or app password.
+- **The app never writes through a shortcut the crew left.** Codex can leave a shortcut (a link) in its work folder pointing somewhere else. Done, Skip, marking a reply, uploading a CV, restoring a backup and the other buttons that save files now replace such a link instead of writing through it.
+- **Your app password is off the terminal's command line.** nginx checks it instead, so no program inside the app can read it there.
+- **Private details stay off the pages you share.** A salary or phone number written in Arabic digits (١٥٠٠٠) is now caught, interview prep pages are checked as they'll be shown, and answers to personal or non-English form questions are kept private.
+- **Smaller fixes.** Week notes in the learning-plan Excel file stay text, never formulas. The CV text script only works inside the work folder, and a stray folder can no longer block runs or stop the app from starting.
+
 ## 1.49 (19 December 2026)
 
 - **Gmail sign-out emails keep working.** Once you sign Gmail in again, the app clears its "signed out" note before the next run, so you get an email the next time Gmail signs out. Before, the crew couldn't delete that note, and later sign-outs went unannounced.

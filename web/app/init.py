@@ -181,8 +181,7 @@ def restore_rules():
 
 
 def main():
-    if os.path.exists(TERMINALS_CLOSED):  # a restart in the middle of a run
-        os.remove(TERMINALS_CLOSED)
+    _clear(TERMINALS_CLOSED)  # a restart in the middle of a run (a file, or anything a run left there)
     if not os.path.exists(os.path.join(WS, "CLAUDE.md")):  # first start: the blank templates too
         shutil.copytree(TEMPLATE, WS, dirs_exist_ok=True)
     restore_rules()

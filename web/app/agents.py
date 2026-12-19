@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import signal
 import socket
 import subprocess
@@ -329,9 +330,13 @@ def run(kind, agent=None, timeout=7200, prompt=None):
         except Exception:
             logging.getLogger("applycrew").exception("tidying up after a run")
         finally:
-            if os.path.exists(TERMINALS_CLOSED):
-                os.remove(TERMINALS_CLOSED)
-            _lock.release()
+            try:  # a run may have left a folder here: the lock must be released whatever happens
+                if os.path.isdir(TERMINALS_CLOSED) and not os.path.islink(TERMINALS_CLOSED):
+                    shutil.rmtree(TERMINALS_CLOSED)
+                elif os.path.lexists(TERMINALS_CLOSED):
+                    os.remove(TERMINALS_CLOSED)
+            finally:
+                _lock.release()
 
 
 # LinkedIn limits accounts that look automated: its message list is read at most this often, whatever the inbox pace
@@ -587,6 +592,33 @@ def remove_board(key):
     write_boards()
 
 
+def safe_write(path, data, append=False):
+    """Write a workspace file without following a link planted there. Codex can make links that point outside its
+    sandbox; the panel isn't sandboxed, so it must never write through one. Whole files are written to a new temp file
+    and renamed over the old one (which replaces a link instead of following it); appends refuse a link."""
+    folder = os.path.dirname(path)
+    os.makedirs(folder, exist_ok=True)
+    ws = os.path.realpath(WS)
+    if os.path.commonpath([ws, os.path.realpath(folder)]) != ws:
+        raise OSError(f"{path} is outside the workspace")
+    binary = isinstance(data, bytes)
+    if append:
+        fd = os.open(path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o644)
+        with os.fdopen(fd, "ab" if binary else "a", **({} if binary else {"encoding": "utf-8"})) as f:
+            f.write(data)
+        return
+    fd, tmp = tempfile.mkstemp(dir=folder, prefix=".tmp-")
+    try:
+        with os.fdopen(fd, "wb" if binary else "w", **({} if binary else {"encoding": "utf-8"})) as f:
+            f.write(data)
+        os.chmod(tmp, 0o644)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.lexists(tmp):
+            os.remove(tmp)
+        raise
+
+
 def write_boards():
     """Tell the agent about the added boards. The panel owns this file: it is rewritten before every run."""
     path = os.path.join(WS, "config", "my_boards.md")
@@ -809,9 +841,7 @@ def cleared_replies():
 
 
 def clear_reply(r):
-    os.makedirs(os.path.join(WS, "tracker"), exist_ok=True)
-    with open(os.path.join(WS, CLEARED), "a", encoding="utf-8") as f:
-        f.write(reply_sig(r).replace("\n", " ") + "\n")
+    safe_write(os.path.join(WS, CLEARED), reply_sig(r).replace("\n", " ") + "\n", append=True)
 
 
 def role_state(company, role, apps, said):
@@ -851,9 +881,7 @@ def mark(company, role, outcome, note="", thread="", stage="", when="", tz=""):
     row = {"date": now.strftime("%Y-%m-%d"), "at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "company": company.strip()[:120],
            "role": role.strip()[:160], "inbox": "You", "outcome": outcome, "subject": "Marked by you: " + what, "stage": stage, "when": when,
            "text": note.strip()[:2000], "reason": note.strip()[:300] if outcome == "rejected" else "", "thread": "" if company.strip() else thread.strip()[:200]}
-    os.makedirs(os.path.join(WS, "tracker"), exist_ok=True)
-    with open(os.path.join(WS, "tracker", "replies.jsonl"), "a", encoding="utf-8") as f:
-        f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    safe_write(os.path.join(WS, "tracker", "replies.jsonl"), json.dumps(row, ensure_ascii=False) + "\n", append=True)
     return True
 
 
@@ -983,10 +1011,7 @@ def resolve_waiting(date, job, state):
                 and not re.match(r"(DONE|QUEUED|SKIPPED)", cells[3], re.I)):
             cells[3] = f"{state} by you: {cells[3]}"
             lines[i] = "| " + " | ".join(cells) + " |\n"
-            tmp = path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                f.writelines(lines)
-            os.replace(tmp, path)  # ponytail: a row the crew appends in this instant can be lost; a lock if that bites
+            safe_write(path, "".join(lines))  # ponytail: a row the crew appends in this instant can be lost; a lock if that bites
             return True
     return False
 

@@ -709,7 +709,7 @@ def edition():
     E, c = main.EDITION, TestClient(main.app)
     assert E["name"] and E["version"] and main._ver("1.10") > main._ver("1.9") > main._ver("1.6")
     home = c.get("/").text  # the version sits in the footer, beside the day's line, and nowhere in the header
-    assert f'<footer class="foot"><span class="quote">“{main.QUOTES[dt.date.today().toordinal() % len(main.QUOTES)]}”</span><span>{E["name"]} v{E["version"]}</span></footer>' in home
+    assert f'<footer class="foot"><span class="quote">“{__import__("markupsafe").escape(main.QUOTES[dt.date.today().toordinal() % len(main.QUOTES)])}”</span><span>{E["name"]} v{E["version"]}</span></footer>' in home
     assert "pill ver" not in home and all(len(q) < 60 for q in main.QUOTES)
     assert f'href="/static/app.css?v={E["version"]}-' in home  # a new version never shows with an old, cached style
     css = c.get(f"/static/app.css?v={E['version']}").text
@@ -1140,6 +1140,16 @@ def review_fixes():
         assert hit(bad), bad
     for good in ("ls tracker", "cat config/preferences.md", "date -u", "echo a/b", "python3 -I scripts/selfcheck.py"):
         assert not hit(good), good
+    # bash removes quotes and expands variables and braces after the rules read the text: those forms are denied outright
+    denies = [r["commandRegex"] for r in rules if r.get("decision") == "deny" and "commandRegex" in r]
+    any_deny = lambda cmd: any(re.search('"command":"(?:' + rx + ")", '{\0"command":' + json.dumps(cmd) + '\0}') for rx in denies)
+    for bad in ("cat '/data/home/.claude/.cred'*", 'cat "/data/home/.claude/.cred"*', "cat \\/data/home/x", "cat $HOME/.claude/.cred*",
+                "cat ${HOME}/x", "cat '/pro'c/1/environ", "head -c 9 '/data/chr'ome/Default/Cookies", "cat {/data/home/x,y}",
+                "ls tracker && cat '/pro'c/1/environ"):
+        assert any_deny(bad), bad
+    for good in ("ls tracker", "cat config/preferences.md", "ls applications/*/report.md", "date -u +%Y-%m-%dT%H:%M:%SZ",
+                 "python3 -I scripts/inbox_seen.py m:1a2b 2:3c --mark"):
+        assert not any_deny(good), good
     # Gemini reads every pattern as RE2, which has no lookaround or backreferences: an invalid rule is skipped, not enforced
     for r in rules:
         for key in ("commandRegex", "argsPattern"):
@@ -1190,6 +1200,125 @@ def security():
     network_retry_and_signin_end()
     when_day_only()
     dotted_phones()
+    planted_links()
+    privacy_gates()
+    plan_notes_stay_text()
+
+
+def planted_links():
+    """Codex can make a link in the workspace that points anywhere; the panel must never write through one."""
+    import subprocess, sys
+    out = os.path.join(A.DATA, "outside.txt")
+    with open(out, "w") as f:
+        f.write("ORIGINAL")
+    t = os.path.join(A.WS, "tracker")
+    os.makedirs(t, exist_ok=True)
+    needs = os.path.join(t, "needs_me.md")
+    for p in (needs, needs + ".tmp"):
+        if os.path.lexists(p):
+            os.remove(p)
+    with open(needs, "w") as f:
+        f.write("| 2026-12-01 | Acme | https://x.example | WAITING: verify |\n")
+    os.symlink(out, needs + ".tmp")
+    assert A.resolve_waiting("2026-12-01", "Acme", "DONE")
+    assert open(out).read() == "ORIGINAL" and not os.path.islink(needs) and "DONE by you" in open(needs).read()
+    os.remove(needs + ".tmp")
+    os.remove(needs)
+    os.symlink(out, needs)  # the file itself is a link: the rewrite replaces the link, not what it points to
+    A.safe_write(needs, "new")
+    assert open(out).read() == "ORIGINAL" and not os.path.islink(needs)
+    cleared = os.path.join(A.WS, A.CLEARED)
+    if os.path.lexists(cleared):
+        os.remove(cleared)
+    os.symlink(out, cleared)
+    try:
+        A.clear_reply({"at": "x", "company": "c", "thread": "t", "subject": "s"})
+        raise AssertionError("appended through a link")
+    except OSError:
+        pass
+    assert open(out).read() == "ORIGINAL"
+    os.remove(cleared)
+    os.makedirs(os.path.join(A.WS, "linked"), exist_ok=True)
+    os.symlink(A.DATA, os.path.join(A.WS, "linked", "up"))  # a folder link out of the workspace
+    try:
+        A.safe_write(os.path.join(A.WS, "linked", "up", "outside.txt"), "x")
+        raise AssertionError("wrote through a folder link")
+    except OSError:
+        pass
+    shutil.rmtree(os.path.join(A.WS, "linked"))
+    # the CV text copy: a planted (dangling) link at its name is replaced, never written through
+    cv, txt = os.path.join(A.WS, "cv"), os.path.join(A.WS, "profile", "cv_text")
+    os.makedirs(cv, exist_ok=True)
+    os.makedirs(txt, exist_ok=True)
+    with open(os.path.join(cv, "planted.pdf"), "wb") as f:
+        f.write(b"%PDF-1.4 not really")
+    gone = os.path.join(A.DATA, "made-outside.txt")
+    os.symlink(gone, os.path.join(txt, "planted.txt"))
+    subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(A.__file__), "..", "..", "scripts", "extract_pdf_text.py"),
+                    "cv", "profile/cv_text"], cwd=A.WS, capture_output=True, timeout=60)  # this repo's copy, not the image's
+    assert not os.path.lexists(gone) and not os.path.islink(os.path.join(txt, "planted.txt"))
+    for p in (os.path.join(cv, "planted.pdf"), os.path.join(txt, "planted.txt"), out):
+        os.remove(p)
+    # the script's folders stay in the workspace, so a run can't make folders elsewhere with it
+    r = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(A.__file__), "..", "..", "scripts", "extract_pdf_text.py"),
+                        "cv", A.TERMINALS_CLOSED], cwd=A.WS, capture_output=True, timeout=60)
+    assert r.returncode != 0 and not os.path.lexists(A.TERMINALS_CLOSED)
+    # and a folder left where the terminals' lock file goes never keeps the run lock or stops the app starting
+    os.makedirs(A.TERMINALS_CLOSED)
+    init.main()
+    assert not os.path.lexists(A.TERMINALS_CLOSED)
+    # the terminals' password is checked by nginx, never put on a command line any program can read
+    here = os.path.join(os.path.dirname(A.__file__), "..")
+    assert 'crew:$APP_PASSWORD"' not in open(os.path.join(here, "entrypoint.sh")).read()
+    nginx = open(os.path.join(here, "nginx.conf.tmpl")).read()
+    assert "__TERM_AUTH__" in nginx and nginx.count("if ($term_ok = 0)") == 3
+
+
+def privacy_gates():
+    """A private figure in Arabic digits, or a term hidden in a JSON escape, still stops the public pages."""
+    import subprocess, sys
+    root = tempfile.mkdtemp()
+    shutil.copytree(os.path.join(os.path.dirname(A.__file__), "..", "..", "scripts"), os.path.join(root, "scripts"))
+    for d in ("config", "dashboard", "ashford/preps", "tracker/ashford"):
+        os.makedirs(os.path.join(root, d))
+    put = lambda rel, text: open(os.path.join(root, rel), "w", encoding="utf-8").write(text)
+    run = lambda script: subprocess.run([sys.executable, "-I", os.path.join(root, "scripts", script)], cwd=root,
+                                        capture_output=True, text=True, timeout=60)
+    put("config/private_terms.txt", "15000\nJosé Müller\n")
+    put("dashboard/replies.json", json.dumps([{"text": "راتبك المتوقع ١٥٠٠٠"}], ensure_ascii=False))
+    assert run("public_check.py").returncode == 1
+    assert "private_terms" in run("selfcheck.py").stdout
+    put("dashboard/replies.json", "[]")
+    put("ashford/preps/acme.json", json.dumps({"logistics": ["signed by José Müller"]}))  # ASCII escapes by default
+    assert run("public_check.py").returncode == 1 and "private_terms" in run("selfcheck.py").stdout
+    os.remove(os.path.join(root, "ashford/preps/acme.json"))
+    put("tracker/ashford/acme.json", json.dumps({"slug": "acme", "logistics": ["reply to ownerATexample.com"]}).replace("AT", "\\u0040"))  # an escaped @
+    r = run("ashford_sync.py")
+    assert r.returncode == 1 and "email" in r.stdout and not os.listdir(os.path.join(root, "ashford/preps")), r.stdout
+    src = open(os.path.join(root, "scripts", "export_dashboard.py"), encoding="utf-8").read()
+    ns = {"re": re}
+    exec(src[src.index("PRIVATE_Q = "):src.index("\nPHONE = ")], ns)
+    for q in ("When were you born?", "Are you married?", "الراتب المتوقع", "Expected salary"):
+        assert ns["private_q"](q), q
+    for q in ("Why do you want this role?", "Years of SQL experience?"):
+        assert not ns["private_q"](q), q
+    shutil.rmtree(root)
+
+
+def plan_notes_stay_text():
+    """A week's notes that start with "=" must not become a live formula in the learning-plan workbook."""
+    import openpyxl
+    from app import tasks as TK, xlsx_export as XL
+    os.makedirs(os.path.join(A.WS, "study"), exist_ok=True)
+    plan = os.path.join(A.WS, "study", "plan.json")
+    with open(plan, "w") as f:
+        json.dump({"goal": "g", "weeks": [{"week": 1, "focus": "f", "notes": "=HYPERLINK(\"https://x.invalid\",\"x\")", "hours": {"course": 2}},
+                                          {"week": 2, "focus": " =1+1", "notes": "  =3+3", "hours": {"course": 2}}]}, f)
+    wb = openpyxl.load_workbook(io.BytesIO(XL.plan_xlsx(TK.plan())))
+    ws = wb["Weekly Plan"]
+    texts = [c for row in ws.iter_rows(min_row=7, max_row=8) for c in row if isinstance(c.value, str) and c.value.lstrip().startswith(("=HYPERLINK", "=3+3", "=1+1"))]
+    assert texts and all(c.data_type == "s" for c in texts), [(c.coordinate, c.data_type, c.value) for c in texts]
+    os.remove(plan)
 
 
 def home_reset():
