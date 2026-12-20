@@ -621,6 +621,9 @@ print("wrote", out)
     rules = tomllib.load(open(policy, "rb"))["rule"]
     allowed = [p for r in rules if r["decision"] == "allow" for p in r["commandPrefix"]]
     assert all(f"python3 -I scripts/{n}.py" in allowed for n in A.SCRIPTS) and "python3" not in allowed
+    # Claude runs the same scripts by their short or full path (it often writes the full one); nothing else in python3
+    assert all(f"Bash(python3 -I {d}scripts/{n}.py:*)" in A.CLAUDE_TOOLS for n in A.SCRIPTS for d in ("", A.WS + "/"))
+    assert "Bash(python3:" not in A.CLAUDE_TOOLS and "Bash(python3 -I:" not in A.CLAUDE_TOOLS
     assert any(r["decision"] == "deny" and "commandPrefix" not in r and r["toolName"] == "run_shell_command" for r in rules)
     ux()
     edition()

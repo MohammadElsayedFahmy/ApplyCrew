@@ -44,7 +44,7 @@ SCRIPTS = ("ashford_sync", "build_index", "dash_changed", "dataset_doc", "export
            "init_workspace", "live_pages", "make_dashboard_page", "public_check", "selfcheck", "sterling_brief")
 CLAUDE_TOOLS = ("Read,Write,Edit,Glob,Grep,Agent,TodoWrite,WebSearch,WebFetch,mcp__playwright,mcp__claude_ai_Gmail,mcp__claude_ai_Speko,"
                 "Bash(date:*),Bash(ls:*),Bash(cat:*),Bash(echo:*),Bash(mkdir:*),Bash(tail:*),Bash(head:*),"
-                + ",".join(f"Bash(python3 -I scripts/{n}.py:*)" for n in SCRIPTS))
+                + ",".join(f"Bash(python3 -I {d}scripts/{n}.py:*)" for n in SCRIPTS for d in ("", WS + "/")))
 # A run must not rewrite the programs or permissions it runs under, plant anything in the agent's home (startup files,
 # hooks, extra servers), read saved sign-ins, or run its own code through the browser bridge
 CLAUDE_DENIED = ("Edit(scripts/**),Edit(.claude/**),Edit(.mcp.json),"

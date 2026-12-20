@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.51 (20 December 2026)
+
+- **Rounds can run the crew's own scripts again.** Claude sometimes ran the dashboard refresh, the privacy check, the handled-email list and the self-check by their full path, which the allowlist didn't recognise, so those steps were skipped. Both forms are now allowed; one-off Python and scripts written elsewhere are still refused.
+
 ## 1.50 (19 December 2026)
 
 - **Gemini can't be tricked into reading your sign-ins.** Its safety rules could be dodged by writing a command with quote marks or `$HOME`. Those commands are now refused, so a job page or email can't get Gemini to read your saved sign-ins, browser cookies or app password.
