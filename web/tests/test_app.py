@@ -237,7 +237,7 @@ m = re.search(r"Write ([\w/.-]+\.json) shaped", p)
 out = m.group(1)
 os.makedirs(os.path.dirname(out), exist_ok=True)
 data = {"generated": "2026-11-29"}
-if "questions/" in out:
+if "questions/" in out or "stages/" in out:
     data.update(company="Northwind", team="Data & Intelligence", role="SAE", summary="SQL and modelling",
                 sources=[{"title": "Northwind API docs", "url": "https://docs.northwind.example/api"}], not_verified=["Team size"],
                 sections=[{"letter": "1", "title": "What the interview tests", "questions": [],
@@ -301,13 +301,17 @@ print("wrote", out)
     write("applications/20261128_Northwind/report.md", "# Northwind\n## Job description\nWe need strong SQL and dimensional modelling.\n")
     c.post(f"/study/{k}/generate")
     assert wait("questions:" + k)["status"] == "done"
-    # one page per job: the next round's prep pack, then the study guide, each with its own ticks; old prep links land here
+    # one tab per round: the next round opens with its prep pack, then a guide for that round alone; old prep links land here
     hub = c.get(f"/study/{k}").text
-    assert hub.index('id="prep"') < hub.index('id="guide"') and "/progress/prep/northwind" in hub and "/progress/questions/" in hub, hub[-3000:]
-    assert "document.querySelector('#prep')" in hub and "document.querySelector('#guide')" in hub and 'id="ptickCount"' in hub
+    assert hub.index('id="prep"') < hub.index('id="guide"') and "/progress/prep/northwind" in hub and "/progress/questions/" not in hub, hub[-3000:]
+    assert "document.querySelector('#prep')" in hub and 'id="ptickCount"' in hub
+    assert f'action="/study/{k}/stage/northwind/generate"' in hub and "Write the guide for this round" in hub and "Fact table design" not in hub
+    assert 'aria-current="page">Technical' in hub and f'href="/study/{k}?show=all"' in hub  # the round's tab, and the whole-job guide's
     r = c.get("/prep?slug=northwind", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == f"/study/{k}?show=northwind", r.headers
-    page_ = hub[hub.index('id="guide"'):]  # the study guide part
+    whole = c.get(f"/study/{k}?show=all").text
+    assert "/progress/questions/" in whole and "document.querySelector('#guide')" in whole and "/progress/prep/" not in whole and 'aria-current="page">Whole job description' in whole
+    page_ = whole[whole.index('id="guide"'):]  # the study guide part
     assert "Fact table design" in page_ and "FILL IN" in page_ and "javascript:" not in page_ and "SELECT 1;" in page_
     # each "your angle" is checked against the owner's files; references must be https; tags as in the assessment
     q = TK.questions(k)
@@ -334,7 +338,7 @@ print("wrote", out)
     c.post(f"/progress/questions/{k}", data={"key": "K1", "done": "1"})
     c.post(f"/progress/questions/{k}", data={"key": "K1", "done": ""})
     assert TK.ticks("questions", k) == {"A1": True}
-    page_ = c.get(f"/study/{k}?show=guide").text
+    page_ = c.get(f"/study/{k}?show=all").text
     assert "1 of 4 practised" in page_ and re.search(r'data-key="A1" aria-label="Practised: A1\.[^"]*" checked', page_) and "1 of 2 practised" in page_
     assert c.post("/progress/questions/nope", data={"key": "A1", "done": "1"}).status_code == 404
     assert c.post("/progress/elsewhere/" + k, data={"key": "A1", "done": "1"}).status_code == 404
@@ -385,6 +389,28 @@ print("wrote", out)
     assert "**" not in text and any(r.bold and r.text == "grain" for p in doc.paragraphs for r in p.runs)
     assert "“Built a five-stage, 12+ check SQL pipeline that reports daily sales” (cv)" in text and "cv_text/" not in text  # file named once, plainly
     assert c.get("/study/unknown/export.docx", follow_redirects=False).status_code == 303
+    # a round's own guide: written from its scope, with its own ticks and Word file; another round's pack is refused
+    assert c.get(f"/study/{k}/stage/northwind/export.docx", follow_redirects=False).status_code == 303  # not written yet
+    c.post(f"/study/{k}/stage/northwind/generate")
+    assert wait("stage:northwind")["status"] == "done"
+    rnd = c.get(f"/study/{k}?show=northwind").text
+    assert "/progress/stage/northwind" in rnd and "Fact table design" in rnd and "/progress/questions/" not in rnd
+    assert c.post("/progress/stage/northwind", data={"key": "A1", "done": "1"}).json() == {"ok": True} and TK.ticks("stage", "northwind") == {"A1": True}
+    assert c.post("/progress/stage/nobody", data={"key": "A1", "done": "1"}).status_code == 404 and TK.ticks("questions", k) == {"A1": True}
+    r = c.get(f"/study/{k}/stage/northwind/export.docx")
+    assert r.status_code == 200 and "Northwind_Senior-Analytics-Engineer_Technical_Interview_Guide" in r.headers["content-disposition"]
+    c.post(f"/study/{k}/stage/somebody-else/generate")
+    assert "stage:somebody-else" not in (A.state().get("tasks") or {})
+    j = TK.job(k)
+    tech = TK.prompt_questions(j, {"slug": "northwind", "stage": "technical", "deadline": "2026-12-21T16:15:00+02:00",
+                                   "invitation": "A live SQL exercise on a payments dataset, then a dbt question. Background is covered separately."})
+    assert "study/stages/northwind.json" in tech and "live SQL exercise on a payments dataset" in tech and "tracker/ashford/*.json" not in tech
+    assert "most depth into what it names" in tech and "5 SQL toolkit" in tech
+    hr = TK.prompt_questions(j, {"slug": "nw-hr", "stage": "screening", "invitation": "A 30-minute intro call with the people team."})
+    assert "Your pitch" in hr and "SQL toolkit" not in hr and "No SQL or tool drills" in hr and "30-minute intro call" in hr
+    hm = TK.prompt_questions(j, {"slug": "nw-hm", "stage": "behavioral", "invitation": "Business impact and collaboration."})
+    assert "STAR" in hm and "SQL toolkit" not in hm and "Your pitch" not in hm
+    assert "tracker/ashford/*.json" in TK.prompt_questions(j) and "study/questions/" in TK.prompt_questions(j)
     c.post(f"/study/{k}/generate")  # a new assessment: the old ticks belonged to the old questions
     assert wait("questions:" + k)["status"] == "done" and TK.ticks("questions", k) == {}
     assert "too short" not in c.post("/study/jd", data={"company": "Acme", "role": "DE", "text": "short"}).text

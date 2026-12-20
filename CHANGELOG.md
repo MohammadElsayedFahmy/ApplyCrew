@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.52 (20 December 2026)
+
+- **Interviews: one tab per round.** A job's page has a tab for each round (HR, Hiring Manager, Technical). Each tab shows only that round: what the employer said it covers, its prep pack, and a study guide written for that round alone, with its own ticks and Word file.
+- **Round guides follow the invitation.** A round's guide is built from the scope in the invitation email first, then the job description. HR guides cover your pitch and likely questions with no SQL, Hiring Manager guides cover your stories for each topic they named, and technical guides go deepest on what the email names.
+- **The first guide is kept.** A study guide written for the whole job description stays under its own tab, with your ticks.
+
 ## 1.51 (20 December 2026)
 
 - **Rounds can run the crew's own scripts again.** Claude sometimes ran the dashboard refresh, the privacy check, the handled-email list and the self-check by their full path, which the allowlist didn't recognise, so those steps were skipped. Both forms are now allowed; one-off Python and scripts written elsewhere are still refused.

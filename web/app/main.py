@@ -63,6 +63,7 @@ T = Jinja2Templates(directory=os.path.join(HERE, "templates"))
 T.env.filters["blocks"] = TK.blocks
 T.env.filters["md"] = md
 T.env.filters["tick"] = TK.tick_key
+T.env.filters["stage"] = lambda v: A.STAGES[A.PREP_STAGES.get((v or "").lower(), "interview")]  # a prep pack's stage, as the stages list names it
 T.env.filters["when"] = lambda v: when(v)
 CHANNELS = {"linkedin-easy-apply": "LinkedIn Easy Apply", "company-site": "Company site", "company-portal": "Company portal"}
 T.env.filters["channel"] = lambda v: CHANNELS.get(v or "", (v or "").replace("-", " ").capitalize())
@@ -608,7 +609,7 @@ def prep_word(slug: str):
 @app.post("/progress/{kind}/{slug}")
 def progress_tick(kind: str, slug: str, key: str = Form(...), done: str = Form("")):
     """A tick on a question page or a prep pack: saved here, so it follows the owner to any browser and into Word."""
-    known = TK.job(slug) if kind == "questions" else any(x["slug"] == slug for x in A.preps()) if kind == "prep" else \
+    known = TK.job(slug) if kind == "questions" else any(x["slug"] == slug for x in A.preps()) if kind in ("prep", "stage") else \
         (slug == "cv" and TK.review() is not None) if kind == "review" else None
     if not known:
         return JSONResponse({"ok": False}, status_code=404)
@@ -774,19 +775,52 @@ def study_generate(k: str):
     return back(f"/study/{k}")
 
 
+def job_packs(j, apps):
+    """A job's prep packs, one per round, in date order."""
+    return sorted((p for p in A.preps() if A.pack_fits(p, j["company"], j["role"], apps)), key=lambda p: p["deadline"] or "9")
+
+
 @app.get("/study/{k}", response_class=HTMLResponse)
 def study_job(request: Request, k: str, show: str = ""):
-    """Everything for one job on one page: its stages, the prep pack for the next round (or the one asked for), then the study guide.
-    Each keeps its own ticks."""
+    """One job, one tab per round: that round's scope, its prep pack and a study guide written for it alone.
+    show=all (or a job with no rounds) gives the study guide for the whole job description. Each keeps its own ticks."""
     j = TK.job(k)
     if not j:
         return back("/study")
     reps = A.replies()
     apps = A.match_replies(A.applications(), reps)
-    packs = sorted((p for p in A.preps() if A.pack_fits(p, j["company"], j["role"], apps)), key=lambda p: p["deadline"] or "9")
-    pack = next((p for p in packs if p["slug"] == show), None) or next((p for p in packs if p["status"] == "upcoming"), None)
-    return page(request, "questions", j=j, q=TK.questions(k), task=TK.status("questions:" + k), packs=packs, p=pack,
-                rounds=job_rounds(j, reps, apps, A.preps()), ticks=TK.ticks("questions", k), pticks=TK.ticks("prep", pack["slug"]) if pack else {})
+    packs = job_packs(j, apps)
+    whole = TK.questions(k)
+    pack = None if show == "all" else (next((p for p in packs if p["slug"] == show), None) or
+                                       next((p for p in packs if p["status"] == "upcoming"), None) or (packs[-1] if packs else None))
+    if pack:  # one round: its own guide, ticks, task and buttons
+        guide = dict(q=TK.stage_guide(pack, j), task=TK.status("stage:" + pack["slug"]), ticks=TK.ticks("stage", pack["slug"]),
+                     base=f"/study/{k}/stage/{pack['slug']}", tick_url=f"/progress/stage/{pack['slug']}")
+    else:
+        guide = dict(q=whole, task=TK.status("questions:" + k), ticks=TK.ticks("questions", k),
+                     base=f"/study/{k}", tick_url=f"/progress/questions/{k}")
+    return page(request, "questions", j=j, packs=packs, p=pack, whole=whole is not None, task_name=("stage:" + pack["slug"]) if pack else "questions:" + k,
+                rounds=job_rounds(j, reps, apps, A.preps()), pticks=TK.ticks("prep", pack["slug"]) if pack else {}, **guide)
+
+
+@app.post("/study/{k}/stage/{s}/generate")
+def stage_generate(k: str, s: str):
+    j = TK.job(k)
+    p = next((p for p in job_packs(j, A.match_replies(A.applications(), A.replies())) if p["slug"] == s), None) if j else None
+    if p:
+        TK.start("stage:" + s, f"study/stages/{s}.json", TK.prompt_questions(j, p), timeout=3600)
+    return back(f"/study/{k}?show={urllib.parse.quote(s)}")
+
+
+@app.get("/study/{k}/stage/{s}/export.docx")
+def stage_word(k: str, s: str):
+    j = TK.job(k)
+    p = next((p for p in A.preps() if p["slug"] == s), None)
+    q = TK.stage_guide(p, j) if j and p else None
+    if not (q and q["sections"]):
+        return back(f"/study/{k}")
+    label = A.STAGES[A.PREP_STAGES.get(p["stage"].lower(), "interview")]
+    return word(DX.questions_docx(q, j, owner_name(), TK.ticks("stage", s)), f"{j['company']}_{j['role']}_{label}_Interview_Guide")
 
 
 @app.post("/study/plan")
@@ -1019,7 +1053,7 @@ def run_now(kind: str):
     return back("/logs")
 
 
-RUN_KINDS = {"round": "Application round", "inbox": "Inbox check", "task-questions": "Interview study guide", "task-plan": "Learning plan",
+RUN_KINDS = {"round": "Application round", "inbox": "Inbox check", "task-questions": "Interview study guide", "task-stage": "Study guide for one round", "task-plan": "Learning plan",
              "task-coach": "Coach questions", "task-review": "CV review", "task-tailor": "CV tailoring", "task-prep": "Interview prep"}
 RUN_SHOW = {"all": None, "round": ("round",), "inbox": ("inbox",), "other": (), "problems": ()}
 

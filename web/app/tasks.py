@@ -196,12 +196,70 @@ def job(k):
 
 
 # ---------------------------------------------------------------- the tasks
-def prompt_questions(j):
-    return (f"{RULES}\n\nTask: you are an expert interview coach for data roles (Analytics Engineer, Data Engineer, Data Analyst, BI). "
+# The question shape every guide uses, whatever the round
+QSHAPE = ('{"id": "P1", "title": "short title", "priority": "core|nice", "jd": "the exact job-description words it tests, or empty", '
+          '"q": "the question", "clarify": "what to clarify first, or empty", "model_answer": "the full model answer (SQL in a ```sql '
+          'fence where it is code), then any notes", "say_it": "what to say out loud: the reasoning and trade-offs", '
+          '"references": [{"title": "Vendor: page name", "url": "https://official documentation page"}]}')
+
+# A guide for one HR or hiring-manager round: its own sections, never the technical ones
+ROUND_SECTIONS = {
+    "hr": ("1 What this round covers: who you meet, how long, the format and every topic the invitation names, in its order. "
+           "2 The company in two minutes: what it does, its products and customers, recent news, in simple words. "
+           "3 Your pitch: a 60-second and a 2-minute version, from the CV and profile only. "
+           "4 Likely questions, with first-person model answers from the owner's real experience: background, why this company, "
+           "why this role, why now (describe employment status as config/preferences.md says), location, remote work and visa "
+           "as the preferences say, notice period and availability; for salary write only \"Fill in yourself.\". "
+           "5 Questions to ask them. 6 Checklist for the call: before, at the start, at the end."),
+    "hiring_manager": ("1 What this round covers: who you meet, how long, the format and every topic the invitation names, in its order. "
+                       "2 The company, its strategy and business model, and how this team supports it. "
+                       "3 How to answer: STAR, with impact only where the profile has the numbers. "
+                       "4 One sub-section of stories for each topic the invitation names (for example past experience, business "
+                       "impact, technical communication, cross-functional work): each likely question with a first-person model "
+                       "answer from a real story in the profile. "
+                       "5 Explaining a past project simply: the problem, the design, the trade-offs, the result. "
+                       "6 Why this company and this role. 7 Questions to ask the hiring manager. "
+                       "8 Checklist for the interview: before, at the start, at the end."),
+}
+
+
+def prompt_questions(j, p=None):
+    """The whole-job study guide, or, given a prep pack, the guide for that one round."""
+    stage = A.PREP_STAGES.get((p.get("stage") or "").lower(), "interview") if p else ""
+    out = f"study/stages/{p['slug']}.json" if p else f"study/questions/{j['slug']}.json"
+    if p:
+        inputs = (f"This guide is for ONE round only: the {A.STAGES[stage]} round" + (f" on {p['deadline']}" if p.get("deadline") else "")
+                  + f". What the employer said it covers (the 'invitation' in tracker/ashford/{p['slug']}.json): "
+                  + json.dumps(p.get("invitation") or "not stated", ensure_ascii=False) + ". Also read this round's invitation "
+                  "email in tracker/replies.jsonl (its 'text') for the exact scope, format, tools and length. Build the guide "
+                  "around that scope first, in the employer's order, then add only the job-description requirements that fit "
+                  "this kind of round. Leave out what the invitation says is covered elsewhere, and never mix in other rounds' "
+                  "content. If the invitation names no scope, say so in section 1 and use what this kind of round usually tests. ")
+    else:
+        inputs = ("The interview stage and format: read the invitation in tracker/ashford/*.json for this company if there is "
+                  "one; otherwise write that the format is not known. ")
+    head = (f"{RULES}\n\nTask: you are an expert interview coach for data roles (Analytics Engineer, Data Engineer, Data Analyst, BI). "
             f"Write a complete interview study guide for the {j['role']} role at {j['company']}. The job description is in {j['source']}"
             + (" (section '## Job description')" if j["kind"] == "application" else "") + ". "
-            "Inputs: the owner's name and background come from the profile and CVs. The interview stage and format: read the "
-            "invitation in tracker/ashford/*.json for this company if there is one; otherwise write that the format is not known. "
+            "Inputs: the owner's name and background come from the profile and CVs. " + inputs)
+    if stage in ROUND_SECTIONS:
+        return (head + "The interviewer: only if the files name one; never guess. "
+                "Step 1, research the company first: official sources, then reliable news; mark anything you cannot verify "
+                "'not confirmed'. Never invent a fact, story or number about the owner: where a story is missing write "
+                "'FILL IN (no story on file yet): <prompt>'. "
+                f"Step 2. Write {out} shaped like: "
+                '{"company": "...", "team": "the team if named", "role": "...", "generated": "YYYY-MM-DD", '
+                '"summary": "two lines on what this round will test", "dialect": "unknown", '
+                '"sources": [{"title": "every source you used", "url": "https://..."}], "not_verified": ["..."], '
+                '"sections": [{"letter": "1", "title": "...", "body": "markdown", "questions": []}]}. '
+                "These sections, letter \"1\" onwards: " + ROUND_SECTIONS[stage] + " "
+                "Put every likely question in its section's questions, each shaped like " + QSHAPE + ", with a full model "
+                "answer; never a question without its answer. No SQL or tool drills: this is not the technical round. "
+                "Writing style: simple, clear English, short sentences. Body markdown: '- ' bullets, '| a | b |' tables with a "
+                "'|---|---|' line under the header, **bold** for a few key words. Write the file in steps: first everything "
+                "except sections (\"sections\": []), then one section at a time with an edit. Check the file is valid JSON at the end.")
+    return (head + ("If the invitation names the format (for example a live SQL exercise, a take-home, a dbt question), put most "
+                    "depth into what it names and keep the other sections short. " if p else "") +
             "The interviewer: only if those files name one; never guess. The SQL dialect and tools: from the job description, "
             "else 'unknown' (then write portable SQL and note dialect differences). "
             "Step 1, research the company first (do not skip): what it does, its products, customers, industry, and the data each "
@@ -211,7 +269,7 @@ def prompt_questions(j):
             "claims such as customer results as \"company's own numbers\"; say clearly that the real interview tables are unknown "
             "and the guide is based on public information. If you cannot open web pages, build it from the job description and "
             "mark every company fact 'not confirmed'. "
-            f"Step 2. Write study/questions/{j['slug']}.json shaped like: "
+            f"Step 2. Write {out} shaped like: "
             '{"company": "...", "team": "the team if the job description names it", "role": "...", "generated": "YYYY-MM-DD", '
             '"summary": "two lines on what this interview will test", "dialect": "BigQuery|Snowflake|Postgres|unknown", '
             '"sources": [{"title": "every source you used", "url": "https://..."}], '
@@ -231,11 +289,7 @@ def prompt_questions(j):
             "money/units/currency, normalising messy values, performance tips for the dialect. "
             "6 Practice dataset in the company's domain: in body, a table of tables (table, grain, columns), the hidden data "
             "problems to expect, and one shared clean base CTE; then exactly 8 realistic business questions tied to the company's "
-            "products in questions, each shaped like "
-            '{"id": "P1", "title": "short title", "priority": "core|nice", "jd": "the exact job-description words it tests, or empty", '
-            '"q": "the business question", "clarify": "what to clarify first", "model_answer": "the full model SQL in a ```sql fence, '
-            'then any notes", "say_it": "what to say out loud: the reasoning and trade-offs", '
-            '"references": [{"title": "Vendor: page name", "url": "https://official documentation page"}]}. '
+            "products in questions, each shaped like " + QSHAPE + ". "
             "7 Code quality checklist. "
             "8 Tool essentials for the tools in the job description (for dbt: layers staging/intermediate/marts, ref() and source(), "
             "materializations, tests and severity, incremental models with late data, macros and when not to use them, seeds, "
@@ -372,8 +426,8 @@ def start(name, out_rel, prompt, then=None, timeout=1800):
             if ok:
                 # answers and ticks belong to the old questions and tasks, not the new ones
                 stale = {"coach": "coach_answers.json", "plan": "plan_progress.json"}.get(name)
-                if name.startswith("questions:"):  # a new assessment has new questions under the same ids
-                    stale = os.path.relpath(_ticks_rel("questions", name.split(":", 1)[1]), "study")
+                if name.split(":")[0] in ("questions", "stage"):  # a new guide has new questions under the same ids
+                    stale = os.path.relpath(_ticks_rel(*name.split(":", 1)), "study")
                 if stale and os.path.isfile(os.path.join(A.WS, "study", stale)):
                     os.remove(os.path.join(A.WS, "study", stale))
                 notes.append(second_opinion(name, out_rel, prompt, writer, timeout))
@@ -397,7 +451,7 @@ def _complete(name, data):
     """A result worth showing. Questions and plans are written in steps, so an empty skeleton doesn't count."""
     if not isinstance(data, dict):
         return False
-    need = {"questions": "sections", "plan": "weeks"}.get(name.split(":")[0])
+    need = {"questions": "sections", "stage": "sections", "plan": "weeks"}.get(name.split(":")[0])
     return not need or bool(isinstance(data.get(need), list) and data[need])
 
 
@@ -593,6 +647,12 @@ def questions(k, j=None):
     return validate(q, j) if j else None
 
 
+def stage_guide(p, j):
+    """The study guide written for one round (one prep pack), checked like a job's."""
+    q = _obj(_read(f"study/stages/{p['slug']}.json")) if re.fullmatch(r"[\w-]{1,160}", p.get("slug") or "") else None
+    return validate(q, j) if q else None
+
+
 def coach():
     c = _obj(_read("study/coach.json"))
     return _shape(c, {**_words("generated", "where_you_are"),
@@ -682,7 +742,7 @@ def _set_tick(rel, key, done):
 
 def _ticks_rel(kind, slug):
     """Ticks for one job's question page or prep pack. Only a plain slug: never a path from a form."""
-    if kind not in ("questions", "prep", "review") or not re.fullmatch(r"[\w-]{1,160}", slug or ""):
+    if kind not in ("questions", "prep", "review", "stage") or not re.fullmatch(r"[\w-]{1,160}", slug or ""):
         raise ValueError(slug)
     return f"study/progress/{kind}-{slug}.json"
 
