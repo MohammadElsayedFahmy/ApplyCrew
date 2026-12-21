@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.53 (21 December 2026)
+
+- **Use my Chrome ships with the app.** The Settings page tells you to open Use my Chrome to let the crew work in your own Chrome. `Use my Chrome.command` (Mac) and `Use my Chrome.bat` (Windows) are now kept in step with the app on every release, and a check makes sure they're present and use the app's browser-helper version.
+
 ## 1.52 (20 December 2026)
 
 - **Interviews: one tab per round.** A job's page has a tab for each round (HR, Hiring Manager, Technical). Each tab shows only that round: what the employer said it covers, its prep pack, and a study guide written for that round alone, with its own ticks and Word file.

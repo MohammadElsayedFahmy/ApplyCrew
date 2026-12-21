@@ -651,6 +651,15 @@ print("wrote", out)
     assert all(f"Bash(python3 -I {d}scripts/{n}.py:*)" in A.CLAUDE_TOOLS for n in A.SCRIPTS for d in ("", A.WS + "/"))
     assert "Bash(python3:" not in A.CLAUDE_TOOLS and "Bash(python3 -I:" not in A.CLAUDE_TOOLS
     assert any(r["decision"] == "deny" and "commandPrefix" not in r and r["toolName"] == "run_shell_command" for r in rules)
+    # every copy ships the helper the Settings page tells the owner to open, and the Mac one can be double-clicked
+    root = os.path.join(os.path.dirname(A.__file__), "..", "..")
+    assert "Use my Chrome.command" in c.get("/settings").text or "Use my Chrome" in open(os.path.join(root, "web/app/templates/settings.html")).read()
+    for n in ("Use my Chrome.command", "Use my Chrome.bat"):
+        assert os.path.isfile(os.path.join(root, n)), n
+    assert os.access(os.path.join(root, "Use my Chrome.command"), os.X_OK)
+    pinned = re.search(r"@playwright/mcp@([\d.]+)", open(os.path.join(root, "web/Dockerfile")).read()).group(1)
+    assert f'VERSION="{pinned}"' in open(os.path.join(root, "Use my Chrome.command")).read()  # the helper speaks the crew's version
+    assert f"@playwright/mcp@{pinned}" in open(os.path.join(root, "Use my Chrome.bat")).read()
     ux()
     edition()
     assistant()
