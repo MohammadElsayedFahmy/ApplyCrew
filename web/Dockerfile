@@ -52,6 +52,8 @@ RUN chmod -R a+rX /opt/applycrew
 COPY web/app /srv/app
 # Codex's limits: no command it runs may read the other sign-ins, the screen password or the browser's cookies
 COPY web/app/codex-requirements.toml /etc/codex/requirements.toml
+# Chromium must not sign itself in to Google: its account sync ("Dice") then signs Gmail out on the web at every restart
+COPY web/chromium-policy.json /etc/chromium/policies/managed/applycrew.json
 COPY edition.json /srv/edition.json
 COPY web/entrypoint.sh web/signin.sh web/setup.sh web/nginx.conf.tmpl /srv/
 WORKDIR /srv

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.55 (22 December 2026)
+
+- **Gmail stays signed in through restarts and updates.** The crew's browser tried to sign itself in to Google whenever you signed in to Gmail, and when it started again it signed Gmail out on the web. A browser policy now turns off the browser's own Google sign-in and sync, so updates and restarts leave your Gmail sign-in alone. You still sign in to Gmail on the website as before.
+
 ## 1.54 (22 December 2026)
 
 - **Rounds can use application agents again.** The crew's helpers added their log lines with a shell command (`>>`) that an unattended run isn't allowed to use, so rounds stopped handing jobs to helpers and applied one at a time. A new script, `scripts/log_append.py`, adds each line safely: one whole line per record even when several helpers write at once, only to the application, reply and action logs, and never through a link.

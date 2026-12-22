@@ -43,6 +43,6 @@ services:
     init: true
     hostname: applycrew   # the same "computer" on every rebuild: a new one each time looks like a stolen Google sign-in
     restart: unless-stopped
-    stop_grace_period: 40s   # time for Chrome to save its sign-ins; a cut-short save is what makes Google sign Gmail out
+    stop_grace_period: 40s   # time for Chrome to close cleanly and save its sign-ins
 volumes:
   applycrew-data:
