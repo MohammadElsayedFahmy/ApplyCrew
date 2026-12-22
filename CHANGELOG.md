@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.54 (22 December 2026)
+
+- **Rounds can use application agents again.** The crew's helpers added their log lines with a shell command (`>>`) that an unattended run isn't allowed to use, so rounds stopped handing jobs to helpers and applied one at a time. A new script, `scripts/log_append.py`, adds each line safely: one whole line per record even when several helpers write at once, only to the application, reply and action logs, and never through a link.
+
 ## 1.53 (21 December 2026)
 
 - **Use my Chrome ships with the app.** The Settings page tells you to open Use my Chrome to let the crew work in your own Chrome. `Use my Chrome.command` (Mac) and `Use my Chrome.bat` (Windows) are now kept in step with the app on every release, and a check makes sure they're present and use the app's browser-helper version.

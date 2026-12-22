@@ -15,7 +15,7 @@ commandPrefix = [
   "date", "ls", "cat", "echo", "mkdir", "tail", "head",
   "python3 -I scripts/ashford_sync.py", "python3 -I scripts/build_index.py", "python3 -I scripts/dash_changed.py",
   "python3 -I scripts/dataset_doc.py", "python3 -I scripts/export_dashboard.py", "python3 -I scripts/extract_pdf_text.py",
-  "python3 -I scripts/inbox_seen.py", "python3 -I scripts/init_workspace.py", "python3 -I scripts/live_pages.py",
+  "python3 -I scripts/inbox_seen.py", "python3 -I scripts/log_append.py", "python3 -I scripts/init_workspace.py", "python3 -I scripts/live_pages.py",
   "python3 -I scripts/make_dashboard_page.py", "python3 -I scripts/public_check.py", "python3 -I scripts/selfcheck.py",
   "python3 -I scripts/sterling_brief.py",
 ]

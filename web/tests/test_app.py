@@ -1241,6 +1241,7 @@ def security():
     planted_links()
     privacy_gates()
     plan_notes_stay_text()
+    log_append_safe()
 
 
 def planted_links():
@@ -1341,6 +1342,43 @@ def privacy_gates():
     for q in ("Why do you want this role?", "Years of SQL experience?"):
         assert not ns["private_q"](q), q
     shutil.rmtree(root)
+
+
+def log_append_safe():
+    """Agents add their log lines with scripts/log_append.py (an unattended run may not use >>): one whole line each,
+    even when many write at once, only to the three logs, never through a link, never half a record."""
+    import shutil
+    import subprocess
+    import sys
+    root = os.path.join(os.path.dirname(A.__file__), "..", "..")
+    ws = tempfile.mkdtemp()
+    os.makedirs(os.path.join(ws, "scripts")); os.makedirs(os.path.join(ws, "tracker"))
+    shutil.copy(os.path.join(root, "scripts", "log_append.py"), os.path.join(ws, "scripts"))
+    run = lambda *a: subprocess.run([sys.executable, "-I", "scripts/log_append.py", *a], cwd=ws, capture_output=True, text=True)  # noqa: E731
+    log = os.path.join(ws, "tracker", "applied_log.jsonl")
+    with open(log, "w") as f:
+        f.write('{"company": "Old"}')  # a line left without its newline
+    r = run("applied_log", '{\n "company": "Acme",\n "title": "AE"\n}')
+    assert r.returncode == 0 and "ADDED" in r.stdout, r
+    assert open(log).read().splitlines() == ['{"company": "Old"}', '{"company": "Acme", "title": "AE"}']
+    with open(os.path.join(ws, "tracker", ".record.json"), "w") as f:
+        json.dump({"thread": "t1", "action": "none"}, f)
+    assert run("reply_actions", "tracker/.record.json").returncode == 0  # agents that can't quote pass a file
+    assert json.loads(open(os.path.join(ws, "tracker", "reply_actions.jsonl")).read()) == {"thread": "t1", "action": "none"}
+    for bad in (("applied_log", "{not json"), ("applied_log", "[1, 2]"), ("applied_log", "{}"), ("needs_me", '{"a": 1}'),
+                ("applied_log", "../../etc/passwd"), ("applied_log", "/etc/hostname"), ("replies",)):
+        r = run(*bad)
+        assert r.returncode == 1 and "NOT ADDED" in r.stdout, (bad, r)
+    os.symlink("/tmp/elsewhere.jsonl", os.path.join(ws, "tracker", "replies.jsonl"))
+    assert run("replies", '{"a": 1}').returncode != 0 and not os.path.exists("/tmp/elsewhere.jsonl")  # never through a link
+    procs = [subprocess.Popen([sys.executable, "-I", "scripts/log_append.py", "applied_log", json.dumps({"n": i, "pad": "x" * 3000})],
+                              cwd=ws, stdout=subprocess.DEVNULL) for i in range(20)]
+    assert all(p.wait() == 0 for p in procs)
+    lines = open(log).read().splitlines()
+    assert len(lines) == 22 and sorted(json.loads(x)["n"] for x in lines[2:]) == list(range(20))  # every line whole
+    shutil.rmtree(ws)
+    brief = open(os.path.join(root, "AGENT_BRIEF.md")).read() + open(os.path.join(root, "RUN_ROUND.md")).read()
+    assert "Append one line, with `>>`" not in brief and brief.count("scripts/log_append.py") >= 4
 
 
 def plan_notes_stay_text():
