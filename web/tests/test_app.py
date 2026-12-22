@@ -651,6 +651,10 @@ print("wrote", out)
     assert all(f"Bash(python3 -I {d}scripts/{n}.py:*)" in A.CLAUDE_TOOLS for n in A.SCRIPTS for d in ("", A.WS + "/"))
     assert "Bash(python3:" not in A.CLAUDE_TOOLS and "Bash(python3 -I:" not in A.CLAUDE_TOOLS
     assert any(r["decision"] == "deny" and "commandPrefix" not in r and r["toolName"] == "run_shell_command" for r in rules)
+    # the crew's Chromium never signs itself in to Google: its account sync signed Gmail out on the web at every restart
+    pol = json.load(open(os.path.join(os.path.dirname(A.__file__), "..", "chromium-policy.json")))
+    assert pol == {"BrowserSignin": 0, "SyncDisabled": True}
+    assert "COPY web/chromium-policy.json /etc/chromium/policies/managed/" in open(os.path.join(os.path.dirname(A.__file__), "..", "Dockerfile")).read()
     # every copy ships the helper the Settings page tells the owner to open, and the Mac one can be double-clicked
     root = os.path.join(os.path.dirname(A.__file__), "..", "..")
     assert "Use my Chrome.command" in c.get("/settings").text or "Use my Chrome" in open(os.path.join(root, "web/app/templates/settings.html")).read()
