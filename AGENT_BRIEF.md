@@ -86,7 +86,7 @@ For real, checkable companies with no fitting role. The address must be a genera
 
 ## After every submission (mandatory)
 1. Create `applications/<YYYYMMDD>_<Company>_<Role>/report.md` from `templates/REPORT_TEMPLATE.md`, with date, channel, CV, URL, location, salary given and confirmation. Include "## Job description" with the posting's text copied before submitting, up to about 6000 characters, and "## Questions asked and exactly what we answered" as a `| Question | Answer |` table. Add the letter or email sent, and interview notes.
-2. Append one line, with `>>`, never rewriting the file:
+2. Add one line with `python3 -I scripts/log_append.py applied_log '<the JSON below>'` (or write the JSON to `tracker/.record.json` and pass that path instead), never by editing or rewriting the file, and never with `>>`, which an unattended run isn't allowed to use:
    `{"date":"YYYY-MM-DD","company":"...","title":"...","location":"...","url":"...","channel":"linkedin-easy-apply|greenhouse|email|general-email|linkedin-message|...","cv":"...","salary_given":"...","report":"applications/<folder>/report.md","status":"applied"}`
    Never put a recipient's address or a recruiter's personal name in this line: it reaches the dashboard. Keep those in report.md. Add `"at"`, the UTC time from `date -u +%Y-%m-%dT%H:%M:%SZ`, if you can.
 3. Run `python3 -I scripts/selfcheck.py --log`. If it fails, say so in your final message. Never rewrite the log to fix it: other agents are appending at the same time.
