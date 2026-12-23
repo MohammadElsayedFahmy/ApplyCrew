@@ -1193,8 +1193,10 @@ def review_fixes():
     for a in A.AGENTS.values():
         for rel in a["creds"]:
             path = os.path.join("/data/home", rel)
-            assert path in deny or os.path.dirname(path) + "/**" in deny, path
-    assert "/data/chrome/**" in deny and "/data/home/.kasmpasswd" in deny
+            assert path in deny or os.path.dirname(path) in deny, path
+    assert "/data/chrome" in deny and "/data/home/.kasmpasswd" in deny
+    # "folder/**" becomes one sandbox rule per file inside: the browser's thousands of files stopped Codex from starting
+    assert not any("**" in d for d in deny), deny
     assert "COPY web/app/codex-requirements.toml /etc/codex/requirements.toml" in open(os.path.join(os.path.dirname(A.__file__), "..", "Dockerfile")).read()
     # shell grep is gone (the agents' own search tools are held to the workspace); Gemini's shell stays in the workspace
     assert "Bash(grep:*)" not in A.CLAUDE_TOOLS
@@ -1234,7 +1236,7 @@ def security():
     # a friend run's decrypted folder is closed to the owner's runs (all three agents), and the browser opens no local files
     from app import people as PPL
     assert "Read(//data/runs/**)" in A.CLAUDE_DENIED.split(",") and "Read(//data/runs/**)" not in PPL.DENIED.split(",")
-    assert '"/data/runs/**"' in (pathlib.Path(A.__file__).parent / "codex-requirements.toml").read_text()
+    assert '"/data/runs"' in (pathlib.Path(A.__file__).parent / "codex-requirements.toml").read_text()
     gp = (pathlib.Path(A.__file__).parent / "gemini-policy.toml").read_text()
     assert "argsPattern = '(/data/people|/data/runs|/mail/|/reader/)'" in gp
     pol = next((x for x in (pathlib.Path("/etc/chromium/policies/managed/applycrew.json"), pathlib.Path(A.__file__).parent.parent / "chromium-policy.json") if x.exists()), None)
@@ -1812,7 +1814,7 @@ def mail_checks():
         assert "MAIL_APP_PASSWORD" not in A.agent_env("claude")
     finally:
         os.environ.pop("MAIL_APP_PASSWORD")
-    assert '"/mail/**"' in open(os.path.join(os.path.dirname(A.__file__), "codex-requirements.toml")).read()
+    assert '"/mail"' in open(os.path.join(os.path.dirname(A.__file__), "codex-requirements.toml")).read()
     # the page, and the crew can't write in the mail folder
     c = TestClient(main.app)
     html_ = c.get("/mail").text
@@ -2468,7 +2470,7 @@ def friend_profiles():
         # no agent may read friends' data or the key
         assert "Read(//data/people/**)" in A.CLAUDE_DENIED and "Read(//data/people.key)" in A.CLAUDE_DENIED
         app_dir = os.path.dirname(A.__file__)
-        assert '"/data/people/**"' in open(os.path.join(app_dir, "codex-requirements.toml")).read()
+        assert '"/data/people"' in open(os.path.join(app_dir, "codex-requirements.toml")).read()
         assert "(/data/people|" in open(os.path.join(app_dir, "gemini-policy.toml")).read()
     finally:
         main.PASSWORD = ""
@@ -3146,7 +3148,7 @@ def job_pool():
         assert any(fnmatch.fnmatch(path, r) for r in owner_reads) == blocked, path
     codex_deny = tomllib.loads(open(os.path.join(os.path.dirname(A.__file__), "codex-requirements.toml")).read())["permissions"]["filesystem"]["deny_read"]
     assert "/data/logs/*-friend-*" in codex_deny
-    assert "/data/home/.claude/projects/**" in tomllib.loads(open(os.path.join(os.path.dirname(A.__file__), "codex-requirements.toml")).read())["permissions"]["filesystem"]["deny_read"]
+    assert "/data/home/.claude/projects" in tomllib.loads(open(os.path.join(os.path.dirname(A.__file__), "codex-requirements.toml")).read())["permissions"]["filesystem"]["deny_read"]
     gp = tomllib.loads(open(os.path.join(os.path.dirname(A.__file__), "gemini-policy.toml")).read())["rule"]
     write_rule = next(r["argsPattern"] for r in gp if r.get("toolName") == ["write_file", "replace"] and "/data/approvals" in r.get("argsPattern", ""))
     assert re.search(write_rule, '"file_path":"/data/pool.json"')

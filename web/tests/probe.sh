@@ -26,6 +26,9 @@ E
 )
 check "run-code tools offered to agents" "$n" 0
 # Codex's sandbox hides the other sign-ins and the screen password (see app/codex-requirements.toml)
+# (first: does the sandbox start at all? If it doesn't, everything below looks "blocked")
+n=$(cd /data/workspace && codex sandbox -c 'sandbox_mode="workspace-write"' -- true >/dev/null 2>&1 && echo starts || echo broken)
+check "Codex's sandbox" "$n" starts
 f=/data/home/.claude/.credentials.json; [ -e "$f" ] || f=/data/home/.kasmpasswd
 n=$(cd /data/workspace && codex sandbox -c 'sandbox_mode="workspace-write"' -- cat "$f" >/dev/null 2>&1 && echo readable || echo blocked)
 check "Codex commands can't read sign-ins" "$n" blocked
