@@ -6,6 +6,7 @@ FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48
 RUN apt-get update && apt-get install -y --no-install-recommends \
       chromium matchbox-window-manager xdotool nginx-light tzdata \
       python3 python3-venv git curl ca-certificates fonts-liberation fonts-noto-core procps \
+      libreoffice-writer-nogui \
     && rm -rf /var/lib/apt/lists/*
 ARG TARGETARCH
 # KasmVNC: streams the crew's browser to your browser, sharp, resizing, with copy and paste. Official release, pinned.
@@ -38,7 +39,7 @@ RUN python3 -m venv /opt/venv && pip install --no-cache-dir --require-hashes --n
     && pip uninstall -y setuptools pip
 
 # The original ApplyCrew instructions and scripts (only public files: see .dockerignore)
-COPY CLAUDE.md SETUP.md RUN_ROUND.md AGENT_BRIEF.md ASHFORD_BRIEF.md README.md LICENSE NOTICE /opt/applycrew/
+COPY CLAUDE.md SETUP.md RUN_ROUND.md AGENT_BRIEF.md ASHFORD_BRIEF.md FRIEND_BRIEF.md README.md LICENSE NOTICE /opt/applycrew/
 COPY blank /opt/applycrew/blank
 COPY scripts /opt/applycrew/scripts
 COPY templates /opt/applycrew/templates
@@ -63,7 +64,7 @@ RUN echo 'export PATH=/opt/venv/bin:$PATH' > /etc/profile.d/venv.sh
 # Nothing in the app runs npm or yarn, and their bundled packages carry most of the published advisories
 RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-* \
     && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
-RUN useradd --create-home --uid 10001 crew && mkdir -p /data && chown crew /data && chmod -R a+rX /srv && chmod +x /srv/entrypoint.sh /srv/signin.sh /srv/setup.sh
+RUN useradd --create-home --uid 10001 crew && mkdir -p /data /mail /reader && chown crew /data /mail /reader && chmod 700 /mail /reader && chmod -R a+rX /srv && chmod +x /srv/entrypoint.sh /srv/signin.sh /srv/setup.sh
 USER crew
 VOLUME ["/data"]
 

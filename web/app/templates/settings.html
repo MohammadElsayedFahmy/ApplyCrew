@@ -8,7 +8,7 @@
   <form method="post" action="/run/round"><button class="btn" {% if not agent_ok or not setup_done or s.running %}disabled title="{{ 'A run is going' if s.running else ('Sign in to an AI agent first' if not agent_ok else 'Finish setup first') }}"{% endif %}>{{ 'A run is going…' if s.running else 'Run a round now' }}</button></form>
 {% endcall %}
 {% if saved %}<div class="alert ok" role="status">Saved.</div>{% endif %}
-{% if note %}<div class="alert {{ 'ok' if note.startswith('Restored') else 'warn' }}" role="status">{{ note }}</div>{% endif %}
+{% if note %}<div class="alert {{ 'ok' if note.startswith(('Restored', 'Key restored')) else 'warn' }}" role="status">{{ note }}</div>{% endif %}
 {% if not setup_done %}<div class="alert warn">Automatic rounds start only after <a href="/setup">setup</a> is complete.</div>{% else %}{% include "_rounds.html" %}{% endif %}
 <nav class="row" style="--gap:8px" aria-label="On this page">
   {% for k, label in (('agents', 'Agents'), ('browser', 'Browser'), ('pace', 'Pace'), ('phone', 'Phone alerts'), ('backup', 'Backup')) %}<a class="chip" href="#{{ k }}">{{ label }}</a>{% endfor %}
@@ -85,6 +85,8 @@
     <h2>Pace</h2>
     <label class="row" style="flex-wrap:nowrap;cursor:pointer;min-height:44px"><input type="checkbox" name="auto" value="1" {% if s.auto %}checked{% endif %} style="width:20px;height:20px;flex:none">
       <span><strong>Run automatically</strong><br><span class="hint">Rounds keep running while this container runs. No 7-day limit.</span></span></label>
+    <label class="row" style="flex-wrap:nowrap;cursor:pointer;min-height:44px"><input type="checkbox" name="auto_approve" value="1" {% if s.auto_approve %}checked{% endif %} style="width:20px;height:20px;flex:none">
+      <span><strong>Send applications that fit without asking me</strong><br><span class="hint">Yours and your friends': a match of 70% or more, and every line of the letter and answers traced to the resume. A friend's goes only through sites that need no sign-in. Anything else waits on Approvals.</span></span></label>
     <div class="grid" style="--min:220px;max-width:640px">
       <label class="field">Application round every (hours)<input type="number" name="round_hours" min="0.5" max="48" step="0.5" value="{{ '%g'|format((s.round_hours or 3)|float) }}"></label>
       <label class="field">Inbox check every (minutes)<input type="number" name="inbox_minutes" min="10" max="1440" step="5" value="{{ '%g'|format((s.inbox_minutes or 30)|float) }}"></label>
@@ -92,6 +94,13 @@
     <p class="hint" style="margin:0">Each round uses your AI plan. On a Pro plan, every 3 to 6 hours is a sensible pace.</p>
     <label class="row" style="flex-wrap:nowrap;cursor:pointer;min-height:44px"><input type="checkbox" name="linkedin_inbox" value="1" {% if s.linkedin_inbox %}checked{% endif %} style="width:20px;height:20px;flex:none">
       <span><strong>Also read my LinkedIn messages</strong><br><span class="hint">At most every 2 hours, with the inbox check. The crew reads only the message list, so nothing is marked as read. Recruiter messages appear on Replies with a draft answer, and you get an email. It never replies for you. Sign in to LinkedIn on Accounts first.</span></span></label>
+    <h3 style="margin:8px 0 0">Job pool</h3>
+    <p class="hint" style="margin:0">Every job a round reads is saved once and offered to each profile it fits, before any search. Matching is done by code, with no AI.</p>
+    <div class="grid" style="--min:220px;max-width:640px">
+      <label class="field">Lowest code match for a pool job (%)<input type="number" name="pool_min" min="0" max="100" step="5" value="{{ s.get('pool_min', 50) }}"></label>
+    </div>
+    <label class="row" style="flex-wrap:nowrap;cursor:pointer;min-height:44px"><input type="checkbox" name="pool_share" value="1" {% if s.pool_share %}checked{% endif %} style="width:20px;height:20px;flex:none">
+      <span><strong>Let two people apply to the same job</strong><br><span class="hint">Off: once a pool job is prepared or emailed for one person, nobody else gets it.</span></span></label>
   </section>
   <div class="card row between" style="position:sticky;bottom:12px;z-index:2;padding:12px 16px;box-shadow:0 4px 16px rgba(15,23,42,.08)">
     <span class="small muted">Agents, browser and pace apply from the next run.</span>
@@ -134,6 +143,12 @@
   <div class="ans stack">
   <p class="small body">One zip with your CVs, profile, settings, results and added job boards. It does <strong>not</strong> include your AI or website sign-ins, so you sign in again after restoring. It holds your personal documents: keep it as private as a password.</p>
   <div class="row"><a class="btn" href="/backup.zip">Download backup</a></div>
+  <div class="stack" style="--gap:6px;border-top:1px solid var(--line);padding-top:12px">
+    <strong class="small">Friends' data key</strong>
+    <p class="small body" style="margin:0">Friends' resumes and answers are stored encrypted, and the backup holds them encrypted. The key is <strong>not</strong> in the backup, so a lost backup can't be read. Save the key somewhere safe, apart from the backup: restoring friends' data needs both.</p>
+    <div class="row" style="--gap:8px"><a class="btn" href="/settings/people.key">Save the key</a>
+      <form method="post" action="/settings/people.key" enctype="multipart/form-data" class="row" style="--gap:8px"><input type="file" name="file" required aria-label="Saved key file"><button class="btn">Restore the key</button></form></div>
+  </div>
   <form method="post" action="/backup/restore" enctype="multipart/form-data" class="stack" style="--gap:8px"
     onsubmit="return confirm('Restore this backup? Files in it replace your files with the same name; your other files stay. Make sure no round is running.')">
     <label class="field">Restore a backup made with Download backup (up to 200 MB)

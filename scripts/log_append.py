@@ -1,10 +1,13 @@
 # Adds one record to a tracker log, safely while other agents add theirs (shell ">>" needs approval in an unattended run).
 #   python3 -I scripts/log_append.py applied_log '{"date": "...", ...}'
 #   python3 -I scripts/log_append.py replies tmp/record.json      (a file with the record: for agents that can't quote)
-# Logs: applied_log, replies, reply_actions (tracker/<name>.jsonl). Prints ADDED, or why not and exits 1.
+# Logs: applied_log, replies, reply_actions, pending, submit_results, self_apply, jobs (tracker/<name>.jsonl). Prints ADDED, or why not and exits 1.
+# jobs: one line per job read, skipped ones too, for the app's job pool. Only the job's own fields, never anyone's details:
+#   {"url": "https://...", "company": "...", "title": "...", "location": "...", "jd": "<the posting's text>", "closed": false}
 import fcntl, json, os, pathlib, sys
 
-LOGS = ("applied_log", "replies", "reply_actions")
+LOGS = ("applied_log", "replies", "reply_actions", "pending", "submit_results", "self_apply", "jobs")
+JOB_FIELDS = {"url", "company", "title", "location", "jd", "closed", "channel", "date"}
 WS = pathlib.Path(__file__).resolve().parent.parent
 
 
@@ -27,6 +30,13 @@ except ValueError as e:
     fail(f"not valid JSON ({e})")
 if not isinstance(rec, dict) or not rec:
     fail("the record must be one JSON object")
+if sys.argv[1] == "jobs":  # the job pool: the job and nothing else
+    extra = sorted(set(rec) - JOB_FIELDS)
+    if extra:
+        fail("a jobs line has only url, company, title, location, jd and closed; not " + ", ".join(extra))
+    if not str(rec.get("url") or "").startswith("https://") or not str(rec.get("company") or "").strip() or not str(rec.get("title") or "").strip():
+        fail("a jobs line needs the posting's https link, the company and the title")
+    rec["jd"] = str(rec.get("jd") or "")[:4000]
 line = json.dumps(rec, ensure_ascii=False)  # one line, however it was written
 if len(line) > 20000:
     fail("the record is too long")

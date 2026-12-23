@@ -1,0 +1,88 @@
+{% extends "shell.html" %}
+{% block title %}{{ person_label(p) }} · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% set title %}{{ person_label(p) }}{% endset %}{% set lead %}{{ p.email }} · joined {{ p.joined|when }} · {{ 'by your invitation' if p.invite else 'wrote in' }}{% endset %}
+{% call head(title, lead) %}<span class="pill {{ {'active': 's-applied', 'new': 's-needs_you', 'waiting_yes': 's-needs_you', 'paused': '', 'stopped': 's-rejected', 'removed': 's-rejected'}[p.state] }}">{{ states[p.state] }}</span>{% endcall %}
+{% if msg %}<div class="alert" role="status">{{ msg }}</div>{% endif %}
+{% if stats %}<div class="grid kpis keepnote" style="--min:150px" aria-label="Their applications">
+  {% for lbl, n, note in [('Applications sent', stats.sent, stats.week ~ ' this week'), ('Waiting for you', stats.waiting, 'on Approvals'), ('Going out', stats.going, 'being sent now'),
+                          ('To apply themselves', stats.self, 'jobs emailed to them'),
+                          ('Jobs found for them', stats.pool + stats.searched, stats.pool ~ ' from the job pool, ' ~ stats.searched ~ ' from new searches')] %}
+  <div class="card kpi stack" style="--gap:4px;padding:16px"><span class="small muted" style="font-weight:600">{{ lbl }}</span><span class="n">{{ n }}</span><span class="small muted">{{ note }}</span></div>
+  {% endfor %}
+</div>{% endif %}
+
+<section class="card stack" style="--gap:10px{{ ';border-color:#FED7AA' if need and p.state in ('new', 'waiting_yes') }}" aria-label="What needs attention">
+  <h2>What's next</h2>
+  {% if p.state == 'removed' %}<p class="body" style="margin:0">Removed{{ ' and blocked' if p.blocked }}. Nothing happens for them, and their emails are dropped.</p>
+  {% elif p.state == 'stopped' %}<p class="body" style="margin:0">They replied stop. Nothing more happens for them. Their data stays until you remove them.</p>
+  {% elif p.state == 'paused' %}<p class="body" style="margin:0">They paused. Nothing happens until they reply resume.</p>
+  {% elif need %}<p class="body" style="margin:0">Waiting for them to send:</p><ul class="body" style="margin:0">{% for x in need %}<li>{{ x }}</li>{% endfor %}</ul>
+    <p class="small muted" style="margin:0">They were asked by email. Nothing is searched or sent for them until it's complete and they reply yes.</p>
+  {% elif p.state == 'waiting_yes' %}<p class="body" style="margin:0">Everything is here. Waiting for them to reply yes to confirm their details.</p>
+  {% else %}<p class="body" style="margin:0">Confirmed{{ ' ' ~ p.confirmed|when if p.confirmed }}. {% if auto_approve() %}Their applications that fit go out by themselves; the rest wait for you on <a href="/show?who={{ p.id }}&back_to=/approve">Approvals</a>.{% else %}Their applications appear on <a href="/show?who={{ p.id }}&back_to=/approve">Approvals</a> for you to approve, one by one.{% endif %}</p>
+    <form method="post" action="/people/{{ p.id }}/run" class="row" style="--gap:12px"><button class="btn primary">Run a round for them</button>
+      <span class="small muted">Claude Code searches company career pages for them in a clean browser with none of your sign-ins, and prepares applications{% if auto_approve() %}: the ones that fit then go out by themselves, the rest wait for you{% else %} for you to approve. Nothing is sent{% endif %}.</span></form>{% endif %}
+</section>
+
+<div class="row" style="align-items:flex-start;--gap:16px">
+<section class="card stack" style="flex:2 1 420px;min-width:0;--gap:8px" aria-labelledby="detH">
+  <h2 id="detH">Their details</h2>
+  <div class="row between" style="border-top:1px solid var(--line);padding-top:8px"><span class="small muted">Resume</span>
+    <span>{% if p.cv %}<a href="/people/{{ p.id }}/resume" target="_blank" rel="noopener">{{ p.cv.name }} ↗</a>{% else %}<span class="muted">Not received yet</span>{% endif %}</span></div>
+  <div class="row between" style="border-top:1px solid var(--line);padding-top:8px"><span class="small muted">Master resume (Word)</span>
+    <span>{% if p.master %}<a href="/people/{{ p.id }}/master">{{ p.master.name }}</a> <span class="small muted">· {{ 'confirmed by them' if p.master.friend_ok else 'waiting for their yes' }} · {{ 'confirmed by you' if p.master.owner_ok else 'you confirm it with their first approval' }}</span>
+      {% elif p.cv %}<span class="muted">Their PDF couldn't be rebuilt exactly: a Word file was asked for</span>{% else %}<span class="muted">—</span>{% endif %}</span></div>
+  {% for k, q in fields %}<div class="row between" style="border-top:1px solid var(--line);padding-top:8px;flex-wrap:nowrap;--gap:16px">
+    <span class="small muted" style="flex:1 1 50%">{{ loop.index }}. {{ q }}</span><span class="body" style="flex:1 1 50%;text-align:right;overflow-wrap:anywhere">{{ p.answers.get(k) or '—' }}</span></div>{% endfor %}
+  <p class="hint" style="margin:0">Only what they wrote, read by number. Stored encrypted; the AI agents can't open it.</p>
+</section>
+<section class="card stack" style="flex:1 1 280px;min-width:0;--gap:8px" aria-labelledby="histH">
+  <h2 id="histH">History</h2>
+  {% for h in (p.history or [])|reverse %}<div class="small" style="border-top:1px solid var(--line);padding-top:6px"><span class="muted">{{ h.at|when }}</span><br>{{ h.what }}</div>{% endfor %}
+  {% if apps %}<a href="/show?who={{ p.id }}&back_to=/approve">{{ apps|length }} application{{ '' if apps|length == 1 else 's' }} on Approvals</a>{% endif %}
+</section>
+</div>
+
+{% if report.jds %}
+<section class="card stack" id="skills" style="--gap:12px" aria-labelledby="skillsH">
+  <div class="stack" style="--gap:2px"><h2 id="skillsH">Skills their jobs ask for</h2>
+    <span class="small muted">From the {{ report.jds }} job descriptions found for them · {{ report.recent }} in the last 30 days, {{ report.earlier }} in the 30 before.</span></div>
+  {% if report.gaps %}<div class="alert warn small" style="margin:0"><div><strong>Gaps:</strong> asked for in 1 in 5 of their jobs or more, and not in their resume.
+    <ul style="margin:6px 0 0">{% for x in report.gaps %}<li><strong>{{ x.skill }}</strong> · {{ x.n }} of {{ report.jds }} jobs ({{ x.share }}%){% if x.examples %} · e.g. {{ x.examples|join(', ') }}{% endif %}</li>{% endfor %}</ul></div></div>{% endif %}
+  <div class="scroll"><table class="small skilltable" style="min-width:560px">
+    <thead><tr><th style="text-align:left">Skill</th><th style="text-align:right">Asked for</th><th class="trend" style="text-align:right">Last 30 days</th><th class="trend" style="text-align:right">30 before</th><th style="text-align:left;padding-left:16px">In their resume</th></tr></thead>
+    <tbody>{% for x in report.skills[:25] %}<tr><td>{{ x.skill }} <span class="muted">· {{ x.group }}</span></td><td style="text-align:right"><strong>{{ x.share }}%</strong> <span class="muted">({{ x.n }})</span></td>
+      <td class="trend" style="text-align:right">{{ '—' if x.now is none else x.now ~ '%' }}</td><td class="trend" style="text-align:right">{{ '—' if x.before is none else x.before ~ '%' }}</td>
+      <td style="padding-left:16px"><span class="pill {{ {'yes': 's-applied', 'confirmed': 's-ready', 'no': 's-rejected'}[x.have] }}">{{ {'yes': 'Yes', 'confirmed': 'Confirmed by them', 'no': 'No'}[x.have] }}</span></td></tr>{% endfor %}</tbody></table></div>
+  {% if report.tips %}<div class="stack small" style="--gap:4px"><strong>Suggestions</strong>{% for t in report.tips %}<span class="body">{{ loop.index }}. {{ t }}</span>{% endfor %}</div>{% endif %}
+  <p class="hint" style="margin:0">Counted from a fixed list of common data, cloud and analytics skills. "Confirmed by them" means they replied that they've used it; a gap is never added to their resume unless they confirm it. {{ 'Their weekly email goes only when this changes.' if p.summary else 'Their weekly email is off: they replied no summary.' }}</p>
+</section>
+{% endif %}
+
+{% if self_apply %}
+<section class="card flush" aria-labelledby="selfH">
+  <div style="padding:16px 20px;border-bottom:1px solid var(--line)"><h2 id="selfH">Sent to them to apply themselves · {{ self_apply|length }}</h2>
+    <span class="small muted">Good fits that need a sign-in or an email the app never uses for them. They got the links by email.</span></div>
+  {% for x in self_apply %}<div class="row between" style="padding:12px 20px;border-bottom:1px solid var(--line);flex-wrap:nowrap;--gap:16px">
+    <span class="stack" style="--gap:2px;min-width:0"><strong>{{ x.title }} · {{ x.company }}</strong><span class="small muted" style="overflow-wrap:anywhere">{{ x.location ~ ' · ' if x.location }}{{ x.date }}{{ ' · ' ~ x.why if x.why }}</span></span>
+    <span class="row" style="--gap:8px;flex:none">{% if x.score is not none %}<span class="pill">{{ x.score|round|int }}%</span>{% endif %}<a class="btn" href="{{ x.url|safe_url }}" target="_blank" rel="noopener noreferrer">Open</a></span></div>{% endfor %}
+</section>
+{% endif %}
+
+{% if p.state != 'removed' %}
+<details class="q card" style="padding:0" id="remove">
+  <summary>Remove</summary>
+  <div class="ans stack">
+    <p class="small body" style="margin:0">Nothing more is searched, sent or emailed for {{ person_label(p) }}. If you keep their data, emails from {{ p.email }} are dropped. This can't be undone from here.</p>
+    {% if not locked %}<p class="small" style="margin:0"><strong>Set a password first:</strong> add <code>APP_PASSWORD=</code> and a password of at least 6 characters to the <code>.env</code> file, then restart ApplyCrew.</p>{% endif %}
+    <form method="post" action="/people/{{ p.id }}/remove" class="row" style="--gap:8px" onsubmit="return confirm((this.querySelector('[name=data]:checked').value === 'delete' ? 'Remove {{ person_label(p)|e }} and delete all their data? This cannot be undone.' : 'Remove {{ person_label(p)|e }}? Their data is kept.') + (this.querySelector('[name=block]').checked ? ' Their address will also be blocked.' : ''))">
+      <label class="row" style="--gap:6px"><input type="radio" name="data" value="keep" checked> Keep their data</label>
+      <label class="row" style="--gap:6px"><input type="radio" name="data" value="delete"> Delete their data</label>
+      <label class="row" style="--gap:6px"><input type="checkbox" name="block" value="yes"> Also block {{ p.email }}</label>
+      <button class="btn danger" {% if not locked %}disabled title="Set a password for the app first"{% endif %}>Remove</button>
+    </form>
+  </div>
+</details>{% endif %}
+{% endblock %}

@@ -1,0 +1,84 @@
+{% extends "shell.html" %}
+{% block title %}Friends · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% set title %}Friends{% endset %}{% set lead %}Invite a friend and the crew can search and apply for them too, in their own name. They install nothing: they reply to your invitation, or email {{ st.address or 'your mailbox' }} with the subject ApplyCrew. {% if auto_approve() %}Their applications that fit go out by themselves; the rest wait for you on Approvals.{% else %}You approve every application.{% endif %}{% endset %}
+{{ head(title, lead) }}
+{% if msg %}<div class="alert" role="status">{{ msg }}</div>{% endif %}
+{% if not locked %}<div class="alert err" role="alert"><strong>Set a password first.</strong> Add <code>APP_PASSWORD=</code> and a password of at least 6 characters to the <code>.env</code> file, then run <code>docker compose up -d</code>. Until then, inviting is turned off.</div>{% endif %}
+{% if not mail_ok %}<div class="alert warn" role="status">Email isn't connected, so invitations can't be sent from your mailbox. Set it up on <a href="/mail">Email and quarantine</a>.</div>{% endif %}
+{% if st.test_only %}<div class="alert warn small"><strong>Test mode is on:</strong> invitations from your mailbox come to you, marked TEST, instead of going to your friend. Switch it off in <code>mail.env</code> when you're happy with them.</div>{% endif %}
+
+{% set active_n = progress|selectattr('state', 'eq', 'active')|list|length %}
+<section class="card flush" aria-labelledby="peopleH">
+  <div class="row between" style="padding:16px 20px;border-bottom:1px solid var(--line)"><h2 id="peopleH">Your friends · {{ progress|length }}</h2>
+    <span class="row" style="--gap:8px">{% if active_n %}<form method="post" action="/friends/run"><button class="btn">Run a round for every active friend</button></form>{% endif %}
+    <a class="btn primary" href="#invite">Invite a friend</a></span></div>
+  {% set inv = {'sent': 'Invitation sent, no reply yet', 'replied': 'Replied to the invitation', 'joined': 'Accepted the invitation', 'expired': 'Invitation expired'} %}
+  {% set tone = {'active': 's-applied', 'new': 's-needs_you', 'waiting_yes': 's-needs_you', 'paused': '', 'stopped': 's-rejected', 'removed': 's-rejected'} %}
+  {% for r in progress %}
+  {% set rowstyle = "padding:14px 20px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit;--gap:12px" %}
+  {% if r.id %}<a href="/people/{{ r.id }}" class="row between personrow progrow" style="{{ rowstyle }}">{% else %}<div class="row between personrow progrow" style="{{ rowstyle }}">{% endif %}
+    <span class="stack" style="--gap:3px;min-width:0;flex:1 1 260px"><strong>{{ r.name }}</strong>
+      <span class="small muted" style="overflow-wrap:anywhere">{{ r.email }} · {{ inv.get(r.invite, 'Wrote in by themselves') if r.invite or r.id else '' }}{{ ' · sent ' ~ r.invited|when if r.invite == 'sent' }}</span></span>
+    <span class="row" style="--gap:6px;flex:0 1 auto;justify-content:flex-end">
+      {% if r.id %}
+      <span class="stat"><b>{{ r.sent }}</b> sent</span>
+      <span class="pill {{ tone.get(r.state, '') }}">{{ states[r.state] }}</span>
+      {% else %}<span class="pill {{ 's-rejected' if r.invite == 'expired' else '' }}">{{ 'Not joined yet' if r.invite != 'expired' else 'Expired' }}</span>{% endif %}
+    </span>{% if r.id %}</a>{% else %}</div>{% endif %}
+  {% else %}<p class="muted" style="padding:20px;margin:0">No friends yet. Invite one below, or they can email {{ st.address or 'your mailbox' }} with the subject ApplyCrew.</p>{% endfor %}
+</section>
+
+{% if gaps %}
+<section class="card flush" aria-labelledby="gapsH">
+  <div style="padding:16px 20px;border-bottom:1px solid var(--line)"><h2 id="gapsH">Skills gaps, everyone</h2>
+    <span class="small muted">Skills asked for in 1 in 5 of each friend's jobs or more that their resume doesn't name, most asked first.</span></div>
+  {% for p, r in gaps %}<a class="row between personrow" href="/people/{{ p.id }}#skills" style="padding:12px 20px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit;flex-wrap:nowrap;--gap:16px">
+    <span class="stack" style="--gap:2px;min-width:0"><strong>{{ person_label(p) }}</strong><span class="small muted">{{ r.jds }} job{{ '' if r.jds == 1 else 's' }} looked at</span></span>
+    <span class="small" style="text-align:right">{% for x in r.gaps[:4] %}<span class="skilltag gap">{{ x.skill }} <b>{{ x.share }}%</b></span> {% else %}<span class="muted">No gaps</span>{% endfor %}</span></a>{% endfor %}
+</section>
+{% endif %}
+
+{% if preview %}
+<section class="card stack" id="invite" style="--gap:14px" aria-labelledby="invH">
+  <h2 id="invH">Check the invitation to {{ preview.name }}</h2>
+  <dl class="invmeta"><dt>To</dt><dd>{{ preview.email }}</dd><dt>Subject</dt><dd>{{ preview.subject }}</dd></dl>
+  <textarea readonly rows="{{ [preview.body.count('\n') + 3, 50]|min }}" id="invite-text" aria-label="The invitation">{{ preview.body }}</textarea>
+  <p class="hint" style="margin:0">Your mailbox adds your usual signature when it sends this.</p>
+  <div class="row" style="--gap:8px">
+    <form method="post" action="/friends/invite" class="row" style="--gap:8px"><input type="hidden" name="name" value="{{ preview.name }}"><input type="hidden" name="email" value="{{ preview.email }}"><input type="hidden" name="sender" value="{{ preview.sender }}">
+      <button class="btn primary" name="how" value="send" {% if not locked or not mail_ok %}disabled{% endif %}>Send it from my mailbox</button>
+      <button class="btn" name="how" value="self" {% if not locked %}disabled{% endif %} title="Copy the text first">I'll send it myself</button></form>
+    <button type="button" class="btn" onclick="navigator.clipboard.writeText('Subject: ' + {{ preview.subject|tojson }} + '\n\n' + document.getElementById('invite-text').value); this.textContent='Copied'">Copy subject and text</button>
+    <a class="btn" href="/friends">Cancel</a>
+  </div>
+  {% if not locked %}<p class="small" style="margin:0"><strong>Both buttons are off until the app has a password.</strong> Add <code>APP_PASSWORD=</code> and a password of at least 6 characters to the <code>.env</code> file in the ApplyCrew folder, then restart ApplyCrew. The password stops other programs on this computer from sending email from your mailbox.</p>
+  {% elif not mail_ok %}<p class="small" style="margin:0"><strong>"Send it from my mailbox" is off because email isn't connected.</strong> See the Email page. You can still copy the text and send it yourself.</p>{% endif %}
+  <p class="hint" style="margin:0">Sending it yourself? Keep the subject as it is, so their reply reaches the app. Press "I'll send it myself" so the app expects them.</p>
+</section>
+{% else %}
+<section class="card stack" id="invite" style="--gap:14px" aria-labelledby="invH">
+  <h2 id="invH">Invite a friend</h2>
+  <form method="post" action="/friends/preview" class="invgrid">
+    <label class="field">Their name<input type="text" name="name" required maxlength="80"></label>
+    <label class="field">Their email<input type="email" name="email" required maxlength="200"></label>
+    <label class="field">Your name, as they know you<input type="text" name="sender" value="{{ sender }}" required maxlength="80"></label>
+    <button class="btn primary">Preview</button>
+  </form>
+  {% if not locked %}<p class="small" style="margin:0"><strong>To send invitations, the app needs a password.</strong> Add <code>APP_PASSWORD=</code> and a password of at least 6 characters to the <code>.env</code> file in the ApplyCrew folder, then restart ApplyCrew. You can preview an invitation now.</p>{% endif %}
+  <p class="hint" style="margin:0">At most {{ limit }} invitations a day, and never the same address twice in 30 days. One reminder goes out after 3 days without a reply; an invitation expires after 14.</p>
+</section>
+{% endif %}
+
+<section class="card flush" aria-labelledby="invsH">
+  <div style="padding:16px 20px;border-bottom:1px solid var(--line)"><h2 id="invsH">Invitations · {{ rows|length }}</h2></div>
+  {% set pill = {'sent': '', 'replied': 's-ready', 'joined': 's-applied', 'expired': 's-rejected'} %}
+  {% for r in rows %}
+  <div class="row between" style="padding:12px 20px;border-bottom:1px solid var(--line);flex-wrap:nowrap;--gap:16px">
+    <span class="stack" style="--gap:2px;min-width:0"><strong>{{ r.name }}</strong><span class="small muted" style="overflow-wrap:anywhere">{{ r.email }} · {{ r.at|when }} · {{ 'sent by you' if r.by == 'you' else 'sent from your mailbox' }}</span></span>
+    <span class="row" style="--gap:8px;flex:none">{% if r.reminded and r.state == 'sent' %}<span class="small muted">reminded {{ r.reminded|when }}</span>{% endif %}<span class="pill {{ pill.get(r.state, '') }}">{{ r.state|capitalize }}</span></span>
+  </div>
+  {% else %}<p class="muted" style="padding:20px;margin:0">No invitations yet.</p>{% endfor %}
+</section>
+{% endblock %}

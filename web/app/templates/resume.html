@@ -5,13 +5,14 @@
 {% set title %}Resume{% endset %}{% set lead %}A review of your CV against the jobs you want, and a version tailored to any job. Your AI agent only rewords and reorders: every fact comes from your real CV.{% endset %}
 {{ head(title, lead) }}
 
+{% if msg %}<div class="alert {{ 'ok' if msg.startswith(('Saved', 'Removed')) else 'err' }}" role="status">{{ msg }}</div>{% endif %}
 {% if not writer_ok %}<div class="alert warn"><a href="/#steps">Sign in to an AI agent</a> first: it does the writing here.</div>{% endif %}
 {% set fixes = review.fixes or [] if review else [] %}
 <section class="card stack">
   <div class="row between" style="align-items:flex-start">
     <div class="stack" style="--gap:8px;min-width:0;flex:1 1 320px"><h2>Your CV</h2>
-      <div class="row" style="--gap:8px">{% for c in cvs %}<a class="chip" href="/cv/{{ c|urlencode }}" target="_blank" rel="noopener">{{ c }} ↗</a>{% else %}<span class="muted">No CV yet. <a href="/#steps">Upload one</a>.</span>{% endfor %}
-        {% if cvs %}<a class="small" href="/#steps" style="font-weight:600;align-self:center">Upload, replace or remove</a>{% endif %}</div></div>
+      <div class="row" style="--gap:8px">{% for c in cvs %}<a class="chip" href="/cv/{{ c|urlencode }}" target="_blank" rel="noopener">{{ c }} ↗</a>{% else %}<span class="muted">No CV yet. <a href="#steps">Upload one</a>.</span>{% endfor %}
+        {% if cvs %}<a class="small" href="#cvs" style="font-weight:600;align-self:center">Upload, replace or remove</a>{% endif %}</div></div>
     <form method="post" action="/resume/review"><button class="btn {{ '' if review else 'primary' }}" {% if review %}onclick="return confirm('Replace the current review? This uses your AI plan, and your ticks start over.')"{% endif %} {% if review_task.status == 'running' or not cvs or not writer_ok %}disabled{% endif %}>{{ 'Review again' if review else 'Review my CV' }}</button></form>
   </div>
   {% with name='review', task=review_task %}{% include "_task.html" %}{% endwith %}
@@ -71,4 +72,5 @@
     {% else %}<p class="muted">Applications show up here. To tailor for any other job, paste its description on <a href="/study">Interviews</a> first.</p>{% endfor %}
   </div>
 </section>
+<section class="card stack" id="cvs">{% include "_cvfiles.html" %}</section>
 {% endblock %}

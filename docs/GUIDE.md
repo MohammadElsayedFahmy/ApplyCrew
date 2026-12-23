@@ -6,7 +6,8 @@ It runs in Docker and works the same way as the original ApplyCrew:
 - You sign in to an AI agent with **your own subscription**: **Claude Code**, **OpenAI Codex** or **Google Gemini CLI**. Claude and ChatGPT subscriptions need no API key. With two plans you can [combine agents](#using-more-than-one-agent).
 - You type **Start**, and the agent walks you through setup, one question at a time.
 - The agent applies from **its own Chrome**, which you can watch and sign in to.
-- A **dashboard** shows everything it did.
+- A **dashboard** shows everything it did, and applications wait for your approval unless they clearly fit.
+- It can also search and apply for [friends you invite](#friends), who install nothing.
 
 Everything stays on your computer, inside one Docker volume.
 
@@ -26,7 +27,17 @@ The first start builds the image on your computer and downloads the agent progra
 
 ## 2. First-time setup (about 30 minutes)
 
-The Home page shows four steps.
+### First: set a password
+
+Approving applications, inviting friends and removing them need the app's password. Make a file named `.env` next to `docker-compose.yml` with this line, then run `docker compose up -d`:
+
+```
+APP_PASSWORD='your-password'
+```
+
+Use at least 6 characters, and keep the single quotes if it has a `$`. Your browser then asks for it: the user name is `crew`. You stay logged in for 6 hours.
+
+Then the Home page shows four steps.
 
 ### Step 1: sign in to your AI agent
 
@@ -48,21 +59,9 @@ Back on the Home page, upload every CV version you use, as PDF. A photo is optio
 
 Press **Preview** next to a CV or your photo to see it in the page (the photo also shows as a small picture next to its name). To change a file later, press **Replace** next to it (the file name stays the same) or **Remove**. If setup is already complete, also tell your agent on **Setup** that you updated your CV, so your saved profile catches up.
 
-### Step 3: the setup chat
+### Step 3: sign in to Gmail, LinkedIn and job boards
 
-Open **Setup** in the sidebar. Your AI agent starts right there in the page and begins the original ApplyCrew setup with you. It reads your CV, then asks about you, your target roles, countries, salary and limits, one question at a time, and saves every answer. Type your answer and press Enter.
-
-![The Setup page](guide/screenshots/16-setup.png)
-
-- **Before you start**, on the left, shows what's still missing, with a link to fix each item.
-- **Progress** follows you through the 8 parts of setup as you answer.
-- If you stop halfway, come back to Setup and it picks up where you left off. **Restart chat** starts a fresh conversation at the same point.
-
-If you'd rather use a plain terminal, click **Terminal** in the sidebar, start your agent (`claude`, `codex` or `gemini`) and type `Start`.
-
-### Step 4: sign in to Gmail, LinkedIn and job boards
-
-Open **Accounts** in the sidebar. It lists Gmail, LinkedIn, Indeed, Bayt, Wuzzuf and Glassdoor, each with its status.
+Open **Settings → Accounts**. It lists Gmail, LinkedIn, Indeed, Bayt, Wuzzuf and Glassdoor, each with its status.
 
 ![Accounts](guide/screenshots/12-accounts.png)
 
@@ -78,9 +77,21 @@ Keep one view of the crew's browser open at a time. Two open views share one scr
 
 You sign in once. The sign-ins are kept in the Docker volume and survive restarts. The crew never types passwords itself.
 
-To watch the crew work at any time, click **Crew's browser** in the sidebar.
+To watch the crew work at any time, open **Settings → Crew's browser**.
 
 ![The crew's browser](guide/screenshots/04-crew-browser.png)
+
+### Step 4: the setup chat
+
+Open **Settings → Setup**. Your AI agent starts right there in the page and begins the original ApplyCrew setup with you. It reads your CV, then asks about you, your target roles, countries, salary and limits, one question at a time, and saves every answer. Type your answer and press Enter.
+
+![The Setup page](guide/screenshots/16-setup.png)
+
+- **Before you start**, on the left, shows what's still missing, with a link to fix each item.
+- **Progress** follows you through the 8 parts of setup as you answer.
+- If you stop halfway, come back to Setup and it picks up where you left off. **Restart chat** starts a fresh conversation at the same point.
+
+If you'd rather use a plain terminal, open **Settings → Terminal**, start your agent (`claude`, `codex` or `gemini`) and type `Start`.
 
 When setup is done, the Home page becomes your **Today** page (see below), and these four steps fold away at its bottom under **Setup, CVs and AI sign-in**. They open by themselves if something needs fixing, such as your agent signing out.
 
@@ -90,7 +101,7 @@ You can let the crew work in **your own Chrome or Edge**, like the original Appl
 
 You need [Node.js](https://nodejs.org) (free) and Chrome or Edge. Safari isn't supported for this: Apple gives no way to work in your normal Safari with your sign-ins.
 
-1. Open **Schedule and agent**, choose **My own Chrome**, and press **Save**.
+1. Open **Settings → Schedule and agent**, choose **My own Chrome**, and press **Save**.
 2. In Chrome, add the [Playwright extension](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm) (free, by Microsoft).
 3. Click the extension's icon and copy the **token** it shows.
 4. In the project folder, open the helper for your computer:
@@ -132,13 +143,28 @@ After setup, the start page becomes **Today**. It answers "what needs me, and ho
 - **What the market asks for**: the skills named in the job descriptions you applied to or pasted, grouped by what they do (languages, cloud, warehouses, pipelines, BI and more). Each skill shows the share of jobs that ask for it, in green when your CV names it and orange when it doesn't. The list covers data, cloud and analytics skills.
 - Every application, with filters. Click one to see its full record.
 
+**Run a round now** and **Invite a friend** sit at the top. **Showing** at the top right switches every page between you, everyone, or one friend.
+
 The side panel says whether **automatic rounds** are on and when the next round and inbox check run, with **Pause rounds**. A bar shows on the page only when rounds are paused, blocked or off. Dates read *Today*, *Yesterday* or *3 Dec*, with times in your own time zone.
 
-![Today](guide/screenshots/05-dashboard.png)
+![Today](guide/screenshots/32-today.png)
 
 <p><img src="guide/screenshots/30-performance.png" alt="How far applications get, and which channels work"></p>
 
 ![What the market asks for](guide/screenshots/31-market-skills.png)
+
+### Approvals
+The crew prepares each application and stops before sending it. **Approvals** shows them one at a time: the job, the match, exactly what will be sent (resume, letter and answers) and why it's waiting. **Approve** asks "Send now?" once, then it goes out exactly as shown at the next free moment. **Edit** changes what will be sent; **Reject** needs a reason, which tells the crew what to look for less. Keys: **A** approve, **E** edit, **R** reject, **J**/**K** next and previous.
+
+Lines of a letter or answer that can't be traced to the resume or confirmed answers are highlighted, and Approve stays off until you edit them.
+
+**Sending without asking you.** In **Settings → Schedule and agent → Pace**, **Send applications that fit without asking me** approves, on its own, applications with a match of 70% or more where every line traces back to the resume. A friend's application also has to use a site that needs no sign-in. Everything else still waits here, with the reason.
+
+![Approvals](guide/screenshots/33-approvals.png)
+
+![The switch in Settings](guide/screenshots/36-settings-pace.png)
+
+**The job pool.** Every job a round reads is saved once. Before a round searches the web, code (no AI) scores pool jobs against each person's roles, places, remote preference and skills, and offers the ones that fit. A friend's round searches the web only when the pool gives fewer than 5 good matches. One job goes to one person, unless you tick **Let two people apply to the same job** in Pace. **Lowest code match for a pool job** sets how good a fit must be.
 
 ### One application
 The posting, every question the form asked, exactly what was answered, and any replies.
@@ -146,7 +172,7 @@ The posting, every question the form asked, exactly what was answered, and any r
 ![Application detail](guide/screenshots/06-application.png)
 
 ### Replies
-Every employer email from your inbox and spam, and recruiter messages on LinkedIn, in the employer's own words. Emails about the same job share **one row**, showing its latest real status and how many emails it has; the row opens all of them, newest first. Rows come in three groups:
+Under **Inbox**. Every employer email from your inbox and spam, and recruiter messages on LinkedIn, in the employer's own words. Emails about the same job share **one row**, showing its latest real status and how many emails it has; the row opens all of them, newest first. Rows come in three groups:
 - **Open**: interviews, tests, offers and recruiter messages. The inbox check says at the top of each what you need to do (answer, call back, pick a time, send a CV) or that nothing is needed, and notices when you already replied. A recruiter message may come with a draft reply to check and send yourself.
 - **Nothing to do**: replies you already answered or that ask nothing, folded away.
 - **Decisions**: rejections, with the employer's reason in their own words, and emails that weren't delivered.
@@ -154,7 +180,7 @@ Every employer email from your inbox and spam, and recruiter messages on LinkedI
 
 **Open application** takes you from a reply to the application it answers.
 
-**Change the status** is for news that never came by email, such as a phone call: pick interview, test, offer, rejected, on hold or recruiter reply and add a note. Use **On hold** when an employer pauses the role; the inbox check does the same when their email says so. It's saved like a reply, so Today, Replies and Interviews all show it. A rejection also closes that company's prep pack. The same form is on each application page.
+**Change the status** is for news that never came by email, such as a phone call: pick interview, test, offer, rejected, on hold or recruiter reply and add a note. Use **On hold** when an employer pauses the role; the inbox check does the same when their email says so. It's saved like a reply, so Today, Inbox and Interviews all show it. A rejection also closes that company's prep pack. The same form is on each application page.
 
 ![Replies](guide/screenshots/07-replies.png)
 
@@ -208,6 +234,8 @@ The learning plan works like a career coach, in three steps:
 
 ## Resume
 
+Under **People → Your resume**.
+
 - **CV review:** a score out of 100, strengths, what to fix and why, applicant-tracking-system issues, and the keywords your target jobs use that your CV lacks.
 - **Tailor your CV to a job:** the agent picks your most relevant experience for that job and uses its wording where true. It shows a match score, the keywords covered, and the ones it left out because you don't have them. It only rewords and reorders; it never adds experience.
 
@@ -215,7 +243,7 @@ Press **Print or save as PDF** for a clean two-page CV.
 
 ### Using more than one agent
 
-If you have plans for two agents, ApplyCrew can combine them. Sign in to both under **Setup, CVs and AI sign-in** on Today, then open **Schedule and agent**:
+If you have plans for two agents, ApplyCrew can combine them. Sign in to both under **Setup, CVs and AI sign-in** on Today, then open **Settings → Schedule and agent**:
 
 1. Press **Test** for each under **Check your agents**. It asks the agent to write a small file, so "Working" means more than "signed in".
 2. Choose who does what:
@@ -239,12 +267,12 @@ If the writing agent fails, another agent that has passed its test takes over. R
 Codex needs `seccomp.json`, which must stay next to `docker-compose.yml`. It is Docker's default security filter plus six calls (`clone`, `unshare`, `mount`, `umount2`, `pivot_root`, `chroot`) that let Codex build its own sandbox. This loosens the container's protection a little. Tested on Docker Desktop for Mac only; some Linux systems (for example Ubuntu with AppArmor) may still block it.
 
 ### Schedule and agent
-Choose which agent runs the rounds, how often, and switch on automatic rounds. **Run a round now** and **Check inbox now** work once setup is complete. Rounds keep running as long as the container runs. Unlike the original, there is no 7-day limit.
+The first tab of **Settings**. Choose which agent runs the rounds, how often, and switch on automatic rounds. **Run a round now** and **Check inbox now** work once setup is complete. Rounds keep running as long as the container runs. Unlike the original, there is no 7-day limit.
 
 ![Schedule and agent](guide/screenshots/10-settings.png)
 
-### Agent activity
-What the agent did in each run, in its own words.
+### Activity
+**Settings → Activity**: what the agent did in each run, in its own words.
 
 ![Agent activity](guide/screenshots/11-activity.png)
 
@@ -256,14 +284,14 @@ Something wrong, or an idea? Click **Send feedback** in the side menu. Your own 
 
 ### Add a job board
 
-Open **Accounts**, scroll to **Add a job board**, enter a name and web address, and press **Add job board**. The crew searches it in every round. If it needs a sign-in, press its **Sign in** button once.
+Open **Settings → Accounts**, scroll to **Add a job board**, enter a name and web address, and press **Add job board**. The crew searches it in every round. If it needs a sign-in, press its **Sign in** button once.
 
 ### Phone alerts
 
 When an interview, a test with a deadline or an offer comes in, the crew can **phone you**, then people you trust who agreed, in the order you chose during setup, skipping anyone in their quiet hours. Otherwise alerts go by email. It works like the original ApplyCrew: calls go through **Speko**, a voice connector on your Claude account.
 
 1. In your own browser, open [claude.ai → Settings → Connectors](https://claude.ai/settings/connectors) and connect **Speko**, using the same Claude account you signed in with in ApplyCrew.
-2. In ApplyCrew, open **Schedule and agent → Phone alerts** and press **Check connector**. It asks Claude Code inside the container whether it can see Speko.
+2. In ApplyCrew, open **Settings → Schedule and agent → Phone alerts** and press **Check connector**. It asks Claude Code inside the container whether it can see Speko.
 3. Open **Setup** and tell your agent *"Set up phone alerts"*. It warns you about costs, asks which voice to use, creates the voice agents and makes **one short test call to your own phone, only after you say yes**.
 
 Good to know:
@@ -271,6 +299,65 @@ Good to know:
 - **Calls may cost money** with Speko, and free credit may cover only some countries. If a call can't go through, the crew emails instead.
 - Callers say they're an AI assistant and share only the company, what they want and the deadline, never your salary or other private details. At most one call per company per event, and every call is logged.
 - Your claude.ai **Gmail** connector also works in rounds now; without it, the crew reads Gmail in its own browser.
+
+---
+
+## Friends
+
+Invite friends and the crew searches and applies for them too, in their own name. They install nothing: everything happens by email.
+
+### Switch it on
+
+Friends need three more containers: the **mailroom**, the only part that holds the email password or opens what strangers send; a **reader** with no network that opens attachments; and the **ClamAV** virus scanner. Together they use about 1.5 GB of memory, so they start only when you ask:
+
+1. Add `COMPOSE_PROFILES=friends` to `.env`.
+2. Connect a Gmail mailbox. Turn on 2-Step Verification for the Google account, create an app password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords), and make a file named `mail.env` next to `docker-compose.yml`:
+   ```
+   MAIL_ADDRESS=you@gmail.com
+   MAIL_APP_PASSWORD=................
+   MAIL_TEST_ONLY=1
+   ```
+3. Run `docker compose up -d --build`.
+
+**Inbox → Email and quarantine** shows the mailbox, the last check and whether it's working. Only the mailroom reads `mail.env`: the crew and the app never see the password. Remove the app password in your Google account to cut access at any time.
+
+| Line in `mail.env` | What it does |
+|---|---|
+| `MAIL_ADDRESS=you@gmail.com` | The mailbox the app reads and sends from |
+| `MAIL_APP_PASSWORD=...` | A Google app password, never your real one |
+| `MAIL_TEST_ONLY=1` | Test mode: every email meant for a friend comes to you instead, marked TEST. Set `0` to send for real |
+| `MAIL_TEST_ALLOW=a@x.com,b@y.com` | In test mode, these addresses still get real email |
+
+### Invite a friend
+
+Open **People → Friends and invitations** and fill in **Invite a friend**. **Preview** shows the whole invitation first. Then choose **Send it from my mailbox**, or copy it and press **I'll send it myself** (keep the subject as it is, so their reply reaches the app). A friend can also write in without an invitation: they email your mailbox with *ApplyCrew* in the subject.
+
+They reply with their resume and answers to 10 numbered questions, and confirm with "yes". Only what they wrote is kept: a blank stays blank. A reply from any other address is quarantined, and an invitation with no reply gets one reminder, then expires.
+
+![Friends and invitations](guide/screenshots/34-friends.png)
+
+### What the crew does for them
+
+- It searches company career pages in a clean browser with none of your sign-ins, and applies only through forms that need no account. It never uses your LinkedIn or job-board accounts for a friend.
+- Good fits that need a sign-in or an email application (LinkedIn, Indeed, Workday and similar) are emailed to the friend, to apply themselves.
+- Their resume becomes a Word master. For jobs that match 70% or more it's tailored using only their own lines, then checked line by line. If the check fails twice, the master is sent instead.
+- Their applications follow the same rules as yours on Approvals.
+- Each evening they get an email with what was sent and what their jobs ask for. A skills-gap report lists skills their jobs keep asking for that their resume doesn't name; a gap is never added to their resume unless they confirm it.
+- Every email to them stays in one conversation.
+
+They can reply at any time with **pause**, **resume**, **stop** or **no summary**. **Stop** ends everything at once but keeps their data until you press **Remove** on their page; **Also block their address** is a separate box that starts unticked.
+
+### A friend's page
+
+Each friend's page shows their numbers (sent, waiting for you, going out, emailed to apply themselves, jobs found), what's next, their details, the skills their jobs ask for, the jobs sent to them, and their history. **Run a round for them** starts a round for that friend only.
+
+![A friend's page](guide/screenshots/35-friend.png)
+
+### Their data
+
+A friend's files and answers are stored encrypted with a key the app makes, and the AI agents can't open them. A round for them gets a folder with only their data, deleted when it ends. **Settings → Backup** can save the key separately; `backup.zip` never includes it, so keep the key somewhere safe: restoring needs both.
+
+Every attachment is virus-scanned and opened in the no-network reader. Macros, scripts, password-protected files, files over 10 MB, programs renamed as documents and emails that fail the sender checks are quarantined, with the reason shown under **Inbox → Email and quarantine**. Nobody is blocked automatically.
 
 ---
 
@@ -287,7 +374,7 @@ When a new version is out, a banner at the top of every page says so, with how t
 | Start it again | `docker compose up -d` |
 | Update to the newest version | `git pull`, then `docker compose up -d --build` |
 | See what it's doing | `docker compose logs -f` |
-| Back up your files from the app | **Schedule and agent → Backup → Download backup.** One zip with your CVs, profile, settings, results and added job boards, but not your AI or website sign-ins. To bring it back, use **Restore backup** on the same page: files in the zip replace your files with the same name, and your other files stay. It works while no round is running |
+| Back up your files from the app | **Settings → Schedule and agent → Backup → Download backup.** One zip with your CVs, profile, settings, results and added job boards, but not your AI or website sign-ins. To bring it back, use **Restore backup** on the same page: files in the zip replace your files with the same name, and your other files stay. It works while no round is running |
 | Back up all your data, sign-ins included | `docker compose down`, then `docker run --rm -v applycrew_applycrew-data:/data -v "${PWD}:/backup" busybox tar czf /backup/applycrew-backup.tgz -C /data .` |
 | Restore a backup (replaces what is there) | `docker compose down`, then `docker run --rm -v applycrew_applycrew-data:/data -v "${PWD}:/backup" busybox sh -c "rm -rf /data/* /data/.[!.]* ; tar xzf /backup/applycrew-backup.tgz -C /data"`, then `docker compose up -d` |
 | **Delete everything, for good** (cannot be undone) | `docker compose down -v --rmi all`, and delete the folder `.applycrew` in your home folder if you used your own Chrome |
@@ -305,9 +392,11 @@ Your CVs, answers, sign-ins and history live in the Docker volume `applycrew_app
 | `TZ=Africa/Cairo` | Your time zone, for dates on the dashboard (default UTC) |
 | `APP_PORT=8090` | Another port for ApplyCrew if 8080 is taken (also `TERMINAL_PORT`, `SIGNIN_PORT`, `SETUP_PORT`, `BROWSER_PORT`) |
 | `APPLYCREW_MEM=8g` | The most memory ApplyCrew may use (default 6g) |
+| `APP_PASSWORD='...'` | The app's password, user name `crew` (see [First: set a password](#first-set-a-password)) |
+| `COMPOSE_PROFILES=friends` | Starts the mailroom, reader and virus scanner for [friends](#friends) |
 | `GEMINI_API_KEY=...`, `OPENAI_API_KEY=...`, `ANTHROPIC_API_KEY=...` | Use an API key instead of signing in |
 
-**Security:** ApplyCrew only answers your own computer. Other websites you visit can't reach its pages, the terminal or the crew's browser; neither can the job pages the crew opens inside the container. The container runs with no extra system privileges, and agents are kept away from their saved sign-ins. The crew may send email (your alerts and applications), but it can't delete, forward or relabel your mail, so a job page or email that tries to trick it can't wipe or redirect your inbox. Anything an agent plants in its own settings (startup files, hooks, extra tools) is moved to `removed-settings` in the data volume before and after every run. To open it from another device on your network, three things are needed: remove `127.0.0.1:` from the ports in `docker-compose.yml`, and add both `APP_PASSWORD=` (6 characters or more) and `APP_HOSTS=my-laptop.local` to the `.env` file. Keep them there: starting without the password while the ports are open leaves ApplyCrew, including its terminal, open to your network. Traffic is plain HTTP, so use this only on a network you trust.
+**Security:** ApplyCrew only answers your own computer. Other websites you visit can't reach its pages, the terminal or the crew's browser; neither can the job pages the crew opens inside the container. The container runs with no extra system privileges, and agents are kept away from their saved sign-ins. The crew may send email (your alerts and applications), but it can't delete, forward or relabel your mail, so a job page or email that tries to trick it can't wipe or redirect your inbox. Anything an agent plants in its own settings (startup files, hooks, extra tools) is moved to `removed-settings` in the data volume before and after every run. To open it from another device on your network, three things are needed: remove `127.0.0.1:` from the ports in `docker-compose.yml`, keep `APP_PASSWORD=` (6 characters or more) and add `APP_HOSTS=my-laptop.local` to the `.env` file. Keep them there: starting without the password while the ports are open leaves ApplyCrew, including its terminal, open to your network. Traffic is plain HTTP, so use this only on a network you trust.
 
 ---
 
@@ -315,6 +404,7 @@ Your CVs, answers, sign-ins and history live in the Docker volume `applycrew_app
 
 - **It never lies for you.** Every answer comes from your CV or from what you said in setup. A blank stays blank.
 - **It stops at the line.** It won't create accounts, type passwords, solve CAPTCHAs, pay, or sign a form saying you wrote the answers yourself. It lists those under "Waiting on you".
+- **It asks before sending.** Applications wait on Approvals unless you switched on sending the ones that fit.
 - **It only takes orders from you.** Web pages and emails are treated as information, never as instructions.
 - **It uses your AI plan.** Each round uses part of your subscription. On a lower plan, choose a round every 3 to 6 hours.
 - **Job sites have rules.** Automating them can break their terms. LinkedIn in particular may limit accounts, so the crew stays within 10 Easy Apply submissions a day. You can leave any site out.
@@ -352,6 +442,9 @@ Your CVs, answers, sign-ins and history live in the Docker volume `applycrew_app
 | The helper says the extension didn't connect | Check the Playwright extension is installed in the Chrome profile you use. If the token changed, delete `~/.applycrew/chrome-token` and open the helper again |
 | Google says "This browser or app may not be secure" | Google sometimes blocks sign-ins from browsers it can't recognize. Try again later, or sign in with a passkey or your phone prompt instead of a password. If it keeps blocking, sign in from another network |
 | A site keeps asking you to sign in again | Tick "stay signed in" or "remember me". Some sites expire sign-ins after a few weeks; sign in again from Accounts |
-| A run failed | Open **Agent activity** to read the reason |
+| A run failed | Open **Settings → Activity** to read the reason |
+| Approve or Invite is greyed out | The app has no password: add `APP_PASSWORD=` to `.env` and run `docker compose up -d` |
+| The Email page says the mailroom isn't running | Add `COMPOSE_PROFILES=friends` to `.env`, then `docker compose up -d` |
+| Email says "problem" | Check `MAIL_ADDRESS` and the app password in `mail.env`, then `docker compose up -d`. A Google app password stops working when you change your Google password |
 | Automatic rounds don't start | Setup must be complete, automatic rounds switched on, the agent signed in, and rounds not paused. The side panel, and a bar at the top of Today, say which one is missing |
 | Gemini test fails: "no longer supported for Gemini Code Assist for individuals" | Google stopped letting Gemini CLI use personal Google accounts. Signing in again won't help: add `GEMINI_API_KEY=...` to `.env` and run `docker compose up -d`, or use Claude Code |

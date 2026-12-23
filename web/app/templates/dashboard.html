@@ -4,10 +4,10 @@
 {% from "_ui.html" import head, rounds %}
 {% set title %}Today{% endset %}{% set lead %}What needs you first, then how your search is going.{% endset %}
 {% call head(title, lead) %}
-  <form method="post" action="/run/round"><button class="btn primary" {% if s.running or not agent_ok or not setup_done %}disabled title="{{ 'A run is going' if s.running else ('Sign in to an AI agent first' if not agent_ok else 'Finish setup first') }}"{% endif %}>{{ 'A run is going…' if s.running else 'Run a round now' }}</button></form>
+  <form method="post" action="/run/round"><button class="btn" {% if s.running or not agent_ok or not setup_done %}disabled title="{{ 'A run is going' if s.running else ('Sign in to an AI agent first' if not agent_ok else 'Finish setup first') }}"{% endif %}>{{ 'A run is going…' if s.running else 'Run a round now' }}</button></form>
+  <a class="btn" href="/friends#invite">Invite a friend</a>
 {% endcall %}{% if not setup_done %}<div class="alert warn">Setup isn't finished yet. <a href="/setup">Finish it on the Setup page</a>, then the crew can start sending.</div>
 {% elif not agent_ok and needs is not defined %}<div class="alert warn">Your AI agent isn't signed in, so no round can run. <a href="/#steps">Sign in</a>.</div>{% endif %}
-{% if setup_done %}{% include "_rounds.html" %}{% endif %}
 {% if needs is defined %}<section class="card stack" style="--gap:10px;{{ 'border-color:#FED7AA' if needs }}" aria-label="What needs you">
   <div class="row between"><h2>What needs you</h2><span class="pill {{ 's-needs_you' if needs else 's-applied' }}">{{ needs|length or 'Nothing' }}</span></div>
   {% for text, href, cta in needs %}<div class="row between" style="flex-wrap:nowrap;border-top:1px solid var(--line);padding-top:10px">
@@ -15,6 +15,7 @@
   {% else %}<p class="small muted" style="margin:0">Nothing right now. The crew keeps applying and checking your inbox.</p>{% endfor %}
   <a class="small" href="/waiting" style="align-self:flex-start">Jobs only you can finish, and the ones you finished or skipped</a>
 </section>{% endif %}
+{% if setup_done %}{% include "_rounds.html" %}{% endif %}
 
 {% if not total %}
 <section class="card stack" style="align-items:flex-start;padding:32px">
@@ -91,21 +92,23 @@
 <section class="card stack" id="skills" style="--gap:14px" aria-labelledby="skillsH">
   <div class="row between" style="align-items:flex-start"><div class="stack" style="--gap:2px"><h2 id="skillsH">What the market asks for</h2>
     <span class="small muted">Skills named in the {{ market.jds }} job descriptions you applied to or pasted, and whether your CV names them.</span></div>
-    <a class="btn" href="/resume">Work on your CV</a></div>
+    <a class="btn" href="/resume#cvs">Work on your CV</a></div>
   {% if gaps %}<div class="alert warn small" style="margin:0"><span><strong>Asked for in 1 in 5 jobs or more, not in your CV:</strong> {{ gaps|join(', ') }}. Add the ones that are true for you, or learn them with the <a href="/study#plan">career learning plan</a>.</span></div>{% endif %}
-  <div class="skillcols">{% for col in market.cols %}<div class="skillcol">
+  <details class="more" id="skillsMore"><summary>Details: every skill, by group</summary>
+  <div class="skillcols" style="margin-top:12px">{% for col in market.cols %}<div class="skillcol">
     {% for g in col %}{% set known = g.skills[0].in_cv is not none %}{% set have = g.skills|selectattr('in_cv')|list|length %}
     <section class="skillgroup" aria-label="{{ g.name }}" style="order:{{ g.rank }}">
       <h3>{{ g.name }}</h3>{% if known %}<div class="small muted" style="margin-top:2px">{{ have }} of {{ g.skills|length }} in your CV</div>{% endif %}
       <div class="skilltags">{% for x in g.skills %}{{ skill_tag(x, known) }}{% endfor %}</div>
     </section>{% endfor %}
   </div>{% endfor %}</div>
-  <p class="hint" style="margin:0">Green ✓ your CV names it, orange ✗ it does not. The percentage is the share of the {{ market.jds }} job descriptions that ask for it; hover a skill for the number of jobs. Groups are ordered by their most-asked skill, and each skill sits in the group for what it does. Counted by matching a list of common data, cloud and analytics skills; a job counts once per skill. "In your CV" checks the text of your uploaded CVs.</p>
+  <p class="hint" style="margin:12px 0 0">Green ✓ your CV names it, orange ✗ it does not. The percentage is the share of the {{ market.jds }} job descriptions that ask for it; hover a skill for the number of jobs. Groups are ordered by their most-asked skill, and each skill sits in the group for what it does. Counted by matching a list of common data, cloud and analytics skills; a job counts once per skill. "In your CV" checks the text of your uploaded CVs.</p>
+  </details>
 </section>{% endif %}
 
-<section class="card flush" id="apps">
-  <div class="row between" style="padding:16px 20px;border-bottom:1px solid var(--line)">
-    <h2>Applications</h2>
+<details class="card flush apps" id="apps" {% if request.query_params.get('f') %}open{% endif %}>
+  <summary style="padding:16px 20px"><h2 style="display:inline">Applications</h2> <span class="muted small">· {{ total }} · details, search, filters and sorting</span></summary>
+  <div class="row between" style="padding:0 20px 16px;border-bottom:1px solid var(--line)">
     <nav class="row" aria-label="Filter" style="--gap:6px">
       {% for k in ['all', 'applied', 'received', 'recruiter_reply', 'interview', 'assessment', 'offer', 'on_hold', 'rejected', 'bounced'] %}{% if k == 'all' or counts.get(k) or f == k %}
       <a class="chip {{ 'on' if f == k }}" href="/?f={{ k }}#apps" {% if f == k %}aria-current="true"{% endif %}>{{ 'All' if k == 'all' else k|state }} · {{ total if k == 'all' else counts.get(k, 0) }}</a>{% endif %}{% endfor %}
@@ -113,10 +116,10 @@
     {% if apps|length > 8 %}<input type="search" id="appSearch" placeholder="Search company, role or place" aria-label="Search applications" style="flex:1 1 220px;max-width:320px;min-height:38px">{% endif %}
   </div>
   <div class="scroll"><table class="cards" style="min-width:780px">
-    <thead><tr><th style="padding-left:20px">Company and role</th><th>Location</th><th>Channel</th><th>Sent</th><th>Status</th></tr></thead>
+    <thead><tr>{% for k, label in [('company', 'Company and role'), ('location', 'Location'), ('channel', 'Channel'), ('date', 'Sent'), ('status', 'Status')] %}<th {% if loop.first %}style="padding-left:20px"{% endif %} aria-sort="none"><button type="button" class="sortbtn" data-k="{{ k }}">{{ label }}<span aria-hidden="true" class="arrow"></span></button></th>{% endfor %}</tr></thead>
     <tbody>
     {% for a in apps %}
-      <tr class="app-row"><td style="padding-left:20px"><a href="/application/{{ a.i }}" class="rowlink">{{ a.company }}</a><div class="small muted">{{ a.title }}</div></td>
+      <tr class="app-row" data-company="{{ a.company|lower }}" data-location="{{ a.location|lower }}" data-channel="{{ a.channel|channel|lower }}" data-date="{{ a.date }}" data-status="{{ a.state|state|lower }}"><td style="padding-left:20px"><a href="/application/{{ a.i }}" class="rowlink">{{ a.company }}</a><div class="small muted">{{ a.title }}</div></td>
         <td class="body">{{ a.location }}</td><td class="body">{{ a.channel|channel }}</td><td class="body" style="white-space:nowrap">{{ a.date|when }}</td>
         <td><span class="pill s-{{ 'received' if a.state == 'applied' else a.state }}">{{ a.state|state }}</span></td></tr>
     {% else %}
@@ -125,10 +128,29 @@
     </tbody>
   </table></div>
   <div class="row" style="padding:12px 20px" id="moreBox" hidden><button class="btn" type="button" id="moreBtn">Show more</button><span class="small muted" id="noMatch" hidden>No application matches.</span></div>
-</section>
+</details>
 <script>
   (function () {
-    const rows = [...document.querySelectorAll('tr.app-row')], box = document.getElementById('moreBox'), btn = document.getElementById('moreBtn'),
+    const store = (k, v) => { try { v === undefined ? 0 : localStorage.setItem('apps-' + k, v); return localStorage.getItem('apps-' + k); } catch (e) { return null; } };
+    const box_ = document.getElementById('apps'), here = new URLSearchParams(location.search);
+    if (!here.get('f') && store('f') && store('f') !== 'all') { location.replace('/?f=' + encodeURIComponent(store('f')) + '#apps'); return; }  // the last filter you chose
+    if (here.get('f')) store('f', here.get('f'));
+    if (store('open') === '1') box_.open = true;
+    box_.addEventListener('toggle', () => store('open', box_.open ? '1' : '0'));
+    const tbody = document.querySelector('#apps tbody');
+    let rows = [...document.querySelectorAll('tr.app-row')];
+    function sort(k, dir) {
+      rows.sort((a, b) => (a.dataset[k] < b.dataset[k] ? -1 : a.dataset[k] > b.dataset[k] ? 1 : 0) * dir);
+      rows.forEach((r) => tbody.appendChild(r));
+      document.querySelectorAll('#apps th').forEach((th) => { const on = th.querySelector('[data-k]').dataset.k === k;
+        th.setAttribute('aria-sort', on ? (dir > 0 ? 'ascending' : 'descending') : 'none');
+        th.querySelector('.arrow').textContent = on ? (dir > 0 ? ' ↑' : ' ↓') : ''; });
+      store('sort', k + ':' + dir);
+    }
+    document.querySelectorAll('#apps .sortbtn').forEach((b) => b.onclick = () => {
+      const [k, d] = (store('sort') || 'date:-1').split(':'); sort(b.dataset.k, k === b.dataset.k ? -d : (b.dataset.k === 'date' ? -1 : 1)); show(); });
+    const saved = store('sort'); if (saved) { const [k, d] = saved.split(':'); sort(k, +d); }
+    const box = document.getElementById('moreBox'), btn = document.getElementById('moreBtn'),
       search = document.getElementById('appSearch'), none = document.getElementById('noMatch'), PAGE = 50;
     let limit = PAGE;
     function show() {
@@ -142,13 +164,14 @@
       box.hidden = btn.hidden && none.hidden;
     }
     btn.onclick = () => { limit += PAGE; show(); };
-    if (search) search.oninput = () => { limit = PAGE; show(); };
+    if (search) { search.value = store('q') || ''; search.oninput = () => { limit = PAGE; store('q', search.value); show(); }; }
     show();
   })();
 </script>
 {% endif %}
-{% if needs is defined %}
-<details class="q card setupbox" id="steps" style="padding:0" {% if steps_fix or msg %}open{% endif %}>
+{% if needs is defined and (steps_fix or msg) %}
+<details class="q card setupbox" id="steps" style="padding:0" {% if msg %}open{% endif %}>
+<script>{ const d = document.currentScript.parentElement, o = () => { if (location.hash === '#steps') d.open = true; }; o(); addEventListener('hashchange', o); }</script>
   <summary><span>Setup, CVs and AI sign-in {% if steps_fix %}<span class="pill s-needs_you">Needs you</span>{% endif %}</span></summary>
   <div class="ans stack">{% if msg %}<div class="alert {{ 'ok' if msg.startswith(('Saved', 'Removed', 'Signed in')) else 'err' }}" role="status">{{ msg }}</div>{% endif %}
     {% include "_steps.html" %}</div>

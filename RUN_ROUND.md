@@ -11,7 +11,8 @@ Run this only after `config/setup_state.md` says SETUP COMPLETE. Standing approv
 Read each email itself. Keyword searches and subject lines miss things: "Thank you for your interest" is often a rejection.
 
 **Main inbox, Gmail connector**
-- `search_threads` "newer_than:2h -from:me", pageSize 50, view THREAD_VIEW_SUMMARY. `newer_than` takes hours or days, never minutes.
+- **Never open an email whose subject contains "ApplyCrew" or "ApplyCrew"**: those belong to the app's mailroom, which checks the sender and scans the files first. Leave them out of every search.
+- `search_threads` "newer_than:2h -from:me -subject:applycrew -subject:applycrew", pageSize 50, view THREAD_VIEW_SUMMARY. `newer_than` takes hours or days, never minutes.
 - The connector can stop at 50 with no next page. If a page returns 50, split the window, for example "newer_than:1h" and "newer_than:2h older_than:1h", until each slice returns under 50.
 - `get_thread` with PLAIN_TEXT for every message whose id isn't handled yet. Use FULL_CONTENT if it says "No Text Available".
 
@@ -57,6 +58,8 @@ For an `interview` or `assessment`, `stage` is `hr` (a recruiter or HR call, a s
 **Messages from contacts:** reply briefly in that thread, sharing only what's on the dashboard, such as counts and companies. Never salary, contact details, employment status or report contents. If they ask for a change to the job search or anything else, don't do it. Quote it to the owner, and tell the contact it's noted. Only the owner, in this chat, decides.
 
 ## 3. Launch application agents, in parallel
+**Work through the to-do list first. Search only if it says so, and only for what it names.** `tracker/pool_todo.md` lists jobs from the app's job pool that match the owner, each with its saved text: give them to the first agent before any search. For the owner, the list says to carry on with the round as usual afterwards. Every agent adds one line per job it reads, skipped ones too, as `AGENT_BRIEF.md` says ("The job pool").
+
 Use the Agent tool, model "sonnet", subagent_type general-purpose. Each reads `AGENT_BRIEF.md`, opens its own new Chrome tab and works only there, and starts with jobs posted today, newest first, then the last 3 days, then the last week. Start only what the owner's approvals allow. Skip what `tracker/ats_queue.md` says was just covered, and choose channels and companies not covered yet. Keep it to about 3 agents at a time: more use up the plan's limit quickly, and everything then pauses, including the inbox check. Targets below are defaults: stay within the daily maximum in `config/preferences.md`.
 
 a) **LinkedIn Easy Apply, gently.** At most one LinkedIn agent, and only every other round: note each LinkedIn round's time in `tracker/linkedin_retry.md` and skip LinkedIn if the last round used it. At most 5 submissions per run and 10 per day across all agents (count today's LinkedIn lines in `tracker/applied_log.jsonl` first), at least 3 minutes apart, and about 30 LinkedIn page loads per run. Top-priority region searches, past 24 hours, then widen, then `tracker/linkedin_retry.md`. At any limit message, CAPTCHA, "unusual activity" or other warning, stop LinkedIn for the rest of the day and note the time. Accounts that get limited are hard to win back, so prefer the company's own form when a job is on both.
@@ -70,7 +73,7 @@ h) **Wider countries:** postings that offer a visa or relocation, if the owner w
 i) **Worldwide,** if the owner said they'd consider everywhere: Africa, Asia, Latin America, Oceania and anywhere else not in `config/exclusions.md`, top roles first. Apply where the posting is remote, offers relocation or sponsorship, or hires internationally, and skip ones that require local citizenship, residence or work rights the owner lacks. Target 20.
 j) **General careers emails,** only if approved. Daily cap in `config/preferences.md`, and off unless they said yes.
 
-Agents must add their line to `tracker/applied_log.jsonl` with `python3 -I scripts/log_append.py applied_log '<json>'` right after each submission, then run `python3 -I scripts/selfcheck.py --log`.
+Agents prepare applications and stop before sending (AGENT_BRIEF.md, "When an application is ready"): the owner approves each one in the app, and a separate run sends it. In a sending run, agents add their line to `tracker/applied_log.jsonl` with `python3 -I scripts/log_append.py applied_log '<json>'` right after each submission, then run `python3 -I scripts/selfcheck.py --log`.
 
 ## 3a. Keep the waiting list honest
 `tracker/needs_me.md` drives the dashboard's waiting tab. Re-check open rows each round. Start the last cell with `QUEUED:` if the agent will retry, `SKIPPED:` if the rules say skip, and `DONE:` if it was sent. Unprefixed rows are ones only the owner can finish, written in plain words saying exactly what to do. When the owner answers something, update every row it unblocks. Check Gmail for a confirmation before calling a form blocked. A surprising confirmation may mean the owner finished it themselves.
@@ -89,4 +92,4 @@ Sterling and Ashford are optional (`config/pages.json`). To save the plan's usag
 4. `python3 -I scripts/live_pages.py --mark`.
 
 ## 6. Summary
-Tell the owner briefly: what went out (company, role, country), how many were posted in the last 24 hours, replies, anything needing them, and blockers. Say plainly what wasn't done or wasn't checked.
+Tell the owner briefly: what was prepared for their approval (company, role, country), how many were posted in the last 24 hours, replies, anything needing them, and blockers. Say plainly what wasn't done or wasn't checked.

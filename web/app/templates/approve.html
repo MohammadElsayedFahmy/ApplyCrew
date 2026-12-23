@@ -1,0 +1,100 @@
+{% extends "shell.html" %}
+{% block title %}Waiting for my approval · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% set title %}Waiting for my approval{% endset %}{% set lead %}The crew prepares each application and stops before sending it.{% if auto_approve() %} Applications that fit (a match of 70% or more, every line traced to the resume) go out by themselves; only the rest wait here, with the reason.{% endif %} Check it, then approve it and it goes out exactly as you see it here, at the next free moment. Edit changes what will be sent; reject tells the crew what to look for less.{% endset %}
+{{ head(title, lead) }}
+{% if msg %}<div class="alert" role="status">{{ msg }}</div>{% endif %}
+{% if not locked %}<div class="alert err" role="alert"><strong>Set a password first.</strong> Anyone who can open this app could approve applications in your name. Add <code>APP_PASSWORD=</code> and a password of at least 6 characters to the <code>.env</code> file in the app's folder, then run <code>docker compose up -d</code>. Until then, approving, editing and rejecting are turned off.</div>{% endif %}
+
+{% set states = {'waiting': ('Waiting for you', 's-needs_you'), 'needs_you': ('A new question', 's-needs_you'), 'approved': ('Approved, waiting to go out' if send_blocker else 'Approved, goes out next', 's-ready'),
+  'submitting': ('Being sent', 's-ready'), 'applied': ('Sent', 's-applied'), 'failed': ('Not sent', 's-rejected'), 'expired': ('Job closed', ''), 'rejected': ('Rejected by you', 's-rejected')} %}
+
+{% set r = current %}
+<div class="approvals">
+<nav class="card flush apprlist" aria-label="Applications">
+  {% for group, rows_ in groups %}{% if rows_ %}
+  <details class="apprgroup" {% if loop.first or (r and r in rows_) %}open{% endif %}><summary>{{ group }} · {{ rows_|length }}</summary>
+    {% for x in rows_ %}<a href="/approve?open={{ x.id }}" class="apprrow{% if r and x.id == r.id %} on{% endif %}" data-id="{{ x.id }}">
+      <strong>{{ x.title }}{% if r and x.id == r.id %}<span class="sr"> (open)</span>{% endif %}</strong>
+      <span class="small muted">{{ x.company }} · for {{ x.for }}{% if x.score is not none %} · {{ x.score }}%{% endif %}</span></a>{% endfor %}
+  </details>{% endif %}{% endfor %}
+  {% if not total %}<p class="muted" style="margin:0;padding:16px 18px">Nothing here yet. Applications the crew prepares appear here for you to approve{% if auto_approve() %}, unless they fit well enough to go by themselves{% endif %}.</p>{% endif %}
+</nav>
+
+{% if r %}
+<section class="card stack apprdetail" style="--gap:12px" aria-labelledby="apprH">
+  <div class="row between" style="--gap:8px;align-items:flex-start">
+    <div class="stack" style="--gap:4px;min-width:0">
+      <h2 id="apprH" style="margin:0">{% if r.url|safe_url %}<a href="{{ r.url|safe_url }}" target="_blank" rel="noopener noreferrer">{{ r.title }} ↗</a>{% else %}{{ r.title }}{% endif %}</h2>
+      <div class="body">{{ r.company }}{% if r.location %} · {{ r.location }}{% endif %} · {{ r.channel or 'form' }} · prepared {{ r.date|when }}</div>
+    </div>
+    <div class="row" style="--gap:6px"><span class="pill {{ states[r.status][1] }}">{{ states[r.status][0] }}</span>{% if r.edited %}<span class="pill">edited by you</span>{% endif %}</div>
+  </div>
+  <div class="row" style="--gap:16px"><span><span class="small muted">For</span> <strong style="color:var(--blue-ink)">{{ r.for }}</strong></span>
+    {% if r.score is not none %}<span><span class="small muted">Match</span> <strong>{{ r.score }}%</strong>{% if r.why %}<span class="body"> · {{ r.why }}</span>{% endif %}</span>{% endif %}</div>
+  {% if r.master %}<div class="alert small"><strong>Master resume:</strong> <a href="/people/{{ r.person }}/master">{{ r.master.name }}</a>{{ ' (rebuilt from their PDF)' if r.master.from == 'pdf' }} ·
+    {% if r.master.owner_ok %}confirmed by you{% else %}not yet confirmed by you: approving this confirms it too, so check it first{% endif %}{% if not r.master.friend_ok %} · not yet confirmed by them{% endif %}</div>{% endif %}
+  {% if r.tailor_note %}<div class="stack small" style="--gap:6px;border:1px solid var(--line);border-radius:12px;padding:12px 14px">
+    <div><strong>Resume for this job:</strong> {% if r.cv_file %}<a href="/people/{{ r.person }}/files/{{ r.cv_file }}" target="_blank" rel="noopener">{{ r.cv }} ↗</a>{% else %}{{ r.cv }}{% endif %} · {{ r.tailor_note }}</div>
+    {% set ch = r.tailor_changes %}{% if ch.summary_new %}<div><span class="muted">Summary in the master:</span> <del class="was">{{ ch.summary_old }}</del></div>
+    <div><span class="muted">Summary for this job:</span> <ins class="now">{{ ch.summary_new }}</ins></div>{% endif %}
+    {% if ch.reordered %}<div><span class="muted">Reordered for this job:</span> {{ ch.reordered|join(', ') }}</div>{% endif %}
+    {% if ch.left_out %}<div><span class="muted">Left out for this job:</span>{% for x in ch.left_out %}<br><del class="was">{{ x }}</del>{% endfor %}</div>{% endif %}
+  </div>{% endif %}
+  {% if r.truth %}<div class="alert err small" role="alert"><strong>{{ r.truth|length }} line{{ '' if r.truth|length == 1 else 's' }} can't be traced to their resume or confirmed answers.</strong> Approve stays off until you edit {{ 'it' if r.truth|length == 1 else 'them' }}; your edits count as your own words.
+    <ul style="margin:6px 0 0">{% for t in r.truth %}<li><span class="muted">{{ t.where }}:</span> <mark>{{ t.line }}</mark> <span class="muted">(not in their resume: {{ t.claims|join(', ') }})</span></li>{% endfor %}</ul></div>{% endif %}
+  {% if r.question %}<div class="alert warn small">The form now also asks: <strong>{{ r.question }}</strong>. Answer it with Edit, then approve.</div>{% endif %}
+  {% if r.note %}<div class="alert small">{{ r.note }}</div>{% endif %}
+  {% if r.auto_why %}<div class="alert warn small"><strong>Waiting for you:</strong> it wasn't sent automatically because {{ r.auto_why }}.</div>{% endif %}
+  {% if r.reason %}<div class="small body">Your reason: {{ r.reason }}</div>{% endif %}
+
+  {% if editing %}
+  <form method="post" action="/approve/{{ r.id }}/edit" class="stack" style="--gap:14px" data-confirm-approve="Send {{ r.title }} at {{ r.company }} for {{ r.for }} with your changes now? It can't be taken back.">
+    <input type="hidden" name="next" value="{{ next_id }}">
+    <label>Resume file<input type="text" name="cv" value="{{ r.cv }}" maxlength="200"></label>
+    <label>{{ 'Email' if r.to else 'Cover letter' }}<textarea name="cover_letter" rows="10" maxlength="8000">{{ r.cover_letter }}</textarea></label>
+    {% for a in r.answers %}<label><span>{{ a.q }}</span><input type="hidden" name="q" value="{{ a.q }}"><textarea name="a" rows="2" maxlength="4000">{{ a.a }}</textarea></label>{% endfor %}
+    {% if r.question %}<label><span>{{ r.question }} <span class="pill s-needs_you">new question</span></span><input type="hidden" name="q" value="{{ r.question }}"><textarea name="a" rows="2" maxlength="4000"></textarea></label>{% endif %}
+    <div class="row" style="--gap:8px"><button class="btn primary" name="then" value="approve" {% if not locked %}disabled{% endif %}>Save and approve</button>
+      <button class="btn" name="then" value="save" {% if not locked %}disabled{% endif %}>Save</button><a class="btn" href="/approve?open={{ r.id }}">Cancel</a></div>
+  </form>
+  {% else %}
+  <div class="sendbox stack" style="--gap:8px">
+    <h3 class="small muted" style="margin:0;text-transform:uppercase;letter-spacing:.06em">What will be sent</h3>
+    <p class="small" style="margin:0"><strong>Resume:</strong> {{ r.cv or 'none' }}{% if r.to %} · <strong>To:</strong> {{ r.to }}{% endif %}</p>
+    {% if r.cover_letter %}<p class="small" style="margin:0"><strong>{{ 'Email' if r.to else 'Cover letter' }}:</strong></p><div class="small body" style="white-space:pre-wrap">{{ r.cover_letter }}</div>{% endif %}
+    {% if r.answers %}<table class="small"><tbody>{% for a in r.answers %}<tr><td style="padding:4px 12px 4px 0;vertical-align:top;color:var(--muted)">{{ a.q }}</td><td class="body" style="padding:4px 0">{{ a.a }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+  </div>
+  {% if r.status in ('waiting', 'needs_you', 'failed', 'approved') %}
+  <div class="row" style="--gap:8px;border-top:1px solid var(--line);padding-top:14px">
+    {% if r.status != 'approved' and not r.question %}<form method="post" action="/approve" data-confirm="{{ ('Approve ' ~ r.title ~ ' at ' ~ r.company ~ ' for ' ~ r.for ~ '? ' ~ send_blocker ~ ' Then it goes out exactly as shown.') if send_blocker else ('Send ' ~ r.title ~ ' at ' ~ r.company ~ ' for ' ~ r.for ~ ' now? It goes out exactly as shown and can\'t be taken back.') }}"><input type="hidden" name="id" value="{{ r.id }}"><input type="hidden" name="next" value="{{ next_id }}"><button class="btn primary" id="approveBtn" {% if not locked or r.truth %}disabled{% endif %}{% if r.truth %} title="Edit the lines marked above first"{% endif %}>Approve</button></form>{% endif %}
+    <a class="btn" id="editLink" href="/approve?open={{ r.id }}&edit=1">Edit</a>
+    <form method="post" action="/approve/{{ r.id }}/reject" class="row" style="--gap:8px;margin-left:auto">
+      <input type="hidden" name="next" value="{{ next_id }}">
+      <select name="reason" id="rejectReason" required style="width:auto" aria-label="Why reject {{ r.title }}"><option value="" selected disabled>Why reject?</option>{% for k, v in reasons.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+      <input type="text" name="note" placeholder="Note (optional)" maxlength="300" aria-label="Note" style="width:170px">
+      <button class="btn danger" {% if not locked %}disabled{% endif %}>Reject</button></form>
+  </div>
+  <p class="hint" style="margin:0">Keys: <kbd>A</kbd> approve · <kbd>E</kbd> edit · <kbd>R</kbd> reject · <kbd>J</kbd> / <kbd>K</kbd> next and previous. After each decision the next one opens.</p>
+  {% endif %}{% endif %}
+</section>
+{% endif %}
+</div>
+<script>
+  document.querySelectorAll('form[data-confirm]').forEach((f) => f.addEventListener('submit', (e) => { if (!confirm(f.dataset.confirm)) e.preventDefault(); }));
+  document.querySelectorAll('form[data-confirm-approve]').forEach((f) => f.addEventListener('submit', (e) => {
+    if (e.submitter && e.submitter.value === 'approve' && !confirm(f.dataset.confirmApprove)) e.preventDefault(); }));
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+    const q = (s) => document.querySelector(s), k = e.key.toLowerCase();
+    if (k === 'a' && q('#approveBtn') && !q('#approveBtn').disabled) { e.preventDefault(); q('#approveBtn').click(); }
+    else if (k === 'e' && q('#editLink')) { e.preventDefault(); location = q('#editLink').href; }
+    else if (k === 'r' && q('#rejectReason')) { e.preventDefault(); q('#rejectReason').focus(); }
+    else if (k === 'j' || k === 'k') {
+      const rows = [...document.querySelectorAll('.apprrow')], i = rows.findIndex((x) => x.classList.contains('on')), n = rows[i + (k === 'j' ? 1 : -1)];
+      if (n) { e.preventDefault(); location = n.href; }
+    }
+  });
+</script>
+{% endblock %}
