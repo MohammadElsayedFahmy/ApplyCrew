@@ -1246,6 +1246,7 @@ def security():
     privacy_gates()
     plan_notes_stay_text()
     log_append_safe()
+    open_actions_list()
 
 
 def planted_links():
@@ -1383,6 +1384,44 @@ def log_append_safe():
     shutil.rmtree(ws)
     brief = open(os.path.join(root, "AGENT_BRIEF.md")).read() + open(os.path.join(root, "RUN_ROUND.md")).read()
     assert "Append one line, with `>>`" not in brief and brief.count("scripts/log_append.py") >= 4
+
+
+def open_actions_list():
+    """scripts/open_actions.py: each job's newest email from the last 30 days that isn't judged "none" and isn't marked done."""
+    import datetime as _dt
+    import shutil
+    import subprocess
+    import sys
+    root = os.path.join(os.path.dirname(A.__file__), "..", "..")
+    ws = tempfile.mkdtemp()
+    os.makedirs(os.path.join(ws, "scripts")); os.makedirs(os.path.join(ws, "tracker"))
+    shutil.copy(os.path.join(root, "scripts", "open_actions.py"), os.path.join(ws, "scripts"))
+    run = lambda: subprocess.run([sys.executable, "-I", "scripts/open_actions.py"], cwd=ws, capture_output=True, text=True).stdout  # noqa: E731
+    assert run().strip() == "NONE OPEN"  # no files yet
+    ago = lambda d: (_dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(days=d)).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+    reps = [{"at": ago(5), "company": "Acme", "role": "AE", "thread": "a1", "outcome": "received", "subject": "Thanks"},
+            {"at": ago(2), "company": "Acme", "role": "AE", "thread": "a2", "outcome": "interview", "subject": "Let's talk"},
+            {"at": ago(3), "company": "Birch", "role": "DE", "thread": "b1", "outcome": "rejected", "subject": "Sorry"},
+            {"at": ago(4), "company": "Cedar", "role": "BI", "thread": "c1", "outcome": "interview", "subject": "Next step"},
+            {"at": ago(1), "company": "Dune", "role": "DA", "thread": "d1", "outcome": "recruiter_reply", "subject": "Quick question"},
+            {"at": ago(40), "company": "Elm", "role": "AE", "thread": "e1", "outcome": "interview", "subject": "Old"},
+            {"at": ago(6), "company": "", "role": "", "thread": "li:x", "outcome": "recruiter_reply", "subject": "InMail"}]
+    acts = [{"thread": "a2", "at": ago(1), "action": "reply"}, {"thread": "b1", "at": ago(2), "action": "none"},
+            {"thread": "c1", "at": ago(3), "action": "none"}, {"thread": "c1", "at": ago(2), "action": "schedule"},
+            {"thread": "li:x", "at": ago(7), "action": "none"}]  # judged before the email came: judge it again
+    with open(os.path.join(ws, "tracker", "replies.jsonl"), "w") as f:
+        f.write("\n".join(json.dumps(r) for r in reps) + "\nnot json\n")
+    with open(os.path.join(ws, "tracker", "reply_actions.jsonl"), "w") as f:
+        f.write("\n".join(json.dumps(r) for r in acts) + "\n")
+    with open(os.path.join(ws, "tracker", "replies_cleared.txt"), "w") as f:
+        f.write(f"{ago(1)}||d1|Quick question\n")  # the owner pressed Done on Dune
+    out = run()
+    listed = {line.split(" | ")[0]: line for line in out.splitlines() if " | " in line}
+    assert set(listed) == {"a2", "c1", "li:x"}, out  # Birch judged none, Dune done, Elm too old, Acme's older email ignored
+    assert "action reply" in listed["a2"] and "action schedule" in listed["c1"] and "not judged yet" in listed["li:x"]
+    assert out.strip().endswith("3 open")
+    shutil.rmtree(ws)
+    assert "python3 -I scripts/open_actions.py" in open(os.path.join(root, "RUN_ROUND.md")).read()
 
 
 def plan_notes_stay_text():

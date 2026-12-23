@@ -40,7 +40,7 @@ AGENTS = {
 # brings in when signed in with the owner's account. Without them listed, unattended runs can't use them.
 # Python is limited to the scripts that ship with the app. This narrows what a hostile page could ask for; the container
 # is still the real boundary (reading files and fetching pages are allowed, because rounds need both).
-SCRIPTS = ("ashford_sync", "build_index", "dash_changed", "dataset_doc", "export_dashboard", "extract_pdf_text", "inbox_seen", "log_append",
+SCRIPTS = ("ashford_sync", "build_index", "dash_changed", "dataset_doc", "export_dashboard", "extract_pdf_text", "inbox_seen", "log_append", "open_actions",
            "init_workspace", "live_pages", "make_dashboard_page", "public_check", "selfcheck", "sterling_brief")
 CLAUDE_TOOLS = ("Read,Write,Edit,Glob,Grep,Agent,TodoWrite,WebSearch,WebFetch,mcp__playwright,mcp__claude_ai_Gmail,mcp__claude_ai_Speko,"
                 "Bash(date:*),Bash(ls:*),Bash(cat:*),Bash(echo:*),Bash(mkdir:*),Bash(tail:*),Bash(head:*),"
