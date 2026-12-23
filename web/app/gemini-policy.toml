@@ -15,7 +15,7 @@ commandPrefix = [
   "date", "ls", "cat", "echo", "mkdir", "tail", "head",
   "python3 -I scripts/ashford_sync.py", "python3 -I scripts/build_index.py", "python3 -I scripts/dash_changed.py",
   "python3 -I scripts/dataset_doc.py", "python3 -I scripts/export_dashboard.py", "python3 -I scripts/extract_pdf_text.py",
-  "python3 -I scripts/inbox_seen.py", "python3 -I scripts/log_append.py", "python3 -I scripts/open_actions.py", "python3 -I scripts/init_workspace.py", "python3 -I scripts/live_pages.py",
+  "python3 -I scripts/inbox_seen.py", "python3 -I scripts/log_append.py", "python3 -I scripts/open_actions.py", "python3 -I scripts/approved.py", "python3 -I scripts/init_workspace.py", "python3 -I scripts/live_pages.py",
   "python3 -I scripts/make_dashboard_page.py", "python3 -I scripts/public_check.py", "python3 -I scripts/selfcheck.py",
   "python3 -I scripts/sterling_brief.py",
 ]
@@ -45,7 +45,7 @@ denyMessage = "Redirection is not allowed in an unattended run."
 
 [[rule]]
 toolName = ["write_file", "replace"]
-argsPattern = '"file_path":"(/data/home/|/data/panel\.json|/tmp/nginx\.conf|~)'
+argsPattern = '"file_path":"(/data/home/|/data/panel\.json|/data/approvals\.json|/data/pool\.json|/data/people|/mail/|/reader/|/tmp/nginx\.conf|~)'
 decision = "deny"
 priority = 900
 denyMessage = "A run must not change the agent's home folder or the app's own files."
@@ -82,3 +82,10 @@ commandRegex = '''[^\x00]*(['\\${\[])'''
 decision = "deny"
 priority = 900
 denyMessage = "Quotes, backslashes, variables and braces are not allowed in an unattended run."
+
+[[rule]]
+toolName = ["read_file", "read_many_files", "glob", "search_file_content", "list_directory"]
+argsPattern = '(/data/people|/data/runs|/mail/|/reader/)'
+decision = "deny"
+priority = 900
+denyMessage = "Friends' data and the app's mail are not for the crew to read."

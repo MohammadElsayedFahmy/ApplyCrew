@@ -5,6 +5,7 @@ import datetime as dt
 import json
 import logging
 import hashlib
+import hmac
 import os
 import re
 import subprocess
@@ -25,7 +26,7 @@ from starlette.exceptions import HTTPException
 
 from starlette.background import BackgroundTask
 
-from . import agents as A, backup as BK, docx_export as DX, init, tasks as TK, xlsx_export as XL
+from . import agents as A, approvals as AP, backup as BK, mailbox as MB, people as PP, docx_export as DX, init, tasks as TK, xlsx_export as XL
 from .md import md
 
 HERE = os.path.dirname(__file__)
@@ -39,6 +40,20 @@ async def scheduler():
     while True:
         await asyncio.sleep(30)
         try:
+            try:
+                MB.tick()  # approval emails out, the owner's replies in
+            except Exception:
+                logging.getLogger("applycrew").exception("mailbox")
+            try:
+                PP.process()  # friends' emails the mailroom filed -> their profiles
+                PP.weekly()  # each friend's weekly summary, only when something changed
+                PP.daily()  # the end-of-day emails: each friend's, and the owner's covering everyone
+            except Exception:
+                logging.getLogger("applycrew").exception("people")
+            try:
+                AP.auto_approve()  # with it switched on: what fits goes without asking
+            except Exception:
+                logging.getLogger("applycrew").exception("auto approve")
             kind = A.due()
             if kind:
                 A.start(kind, A.scheduled_agent())  # another tested agent stands in while the chosen one waits for its limit
@@ -52,6 +67,7 @@ async def lifespan(_):
     if A.state().get("running"):  # a restart interrupted it
         A.save_state(running=None, last_msg="The last run was interrupted by a restart.")
     TK.interrupted()
+    PP.clear_runs()  # a friend's files decrypted for a run a restart cut short
     task = asyncio.create_task(scheduler())
     yield
     task.cancel()
@@ -73,13 +89,31 @@ T.env.filters["mins"] = lambda n: "within a minute" if n < 1 else f"in {n} min" 
 T.env.filters["safe_url"] = lambda u: u if isinstance(u, str) and re.match(r"(?i)^https?://", u) else ""
 
 
+SESSION, SESSION_HOURS = "applycrew_session", 6  # after a login the browser is remembered this long, even once it forgets the password
+
+
+def _session(exp):
+    """A login that holds until exp (Unix time): signed with the password, so changing it logs everyone out."""
+    return f"{exp}." + hmac.new(PASSWORD.encode(), f"applycrew-session:{exp}".encode(), hashlib.sha256).hexdigest()
+
+
+def _session_ok(v):
+    try:
+        exp = int(v.split(".", 1)[0])
+    except (AttributeError, ValueError):
+        return False
+    return exp > time.time() and secrets.compare_digest(v, _session(exp))
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
+    fresh = False
     if PASSWORD and not request.url.path.startswith(("/static", "/health")):
-        h, ok = request.headers.get("authorization", ""), False
-        if h.startswith("Basic "):
+        ok = _session_ok(request.cookies.get(SESSION, ""))
+        h = request.headers.get("authorization", "")
+        if not ok and h.startswith("Basic "):
             try:
-                ok = secrets.compare_digest(base64.b64decode(h[6:]).split(b":", 1)[1], PASSWORD.encode())  # any language
+                ok = fresh = secrets.compare_digest(base64.b64decode(h[6:]).split(b":", 1)[1], PASSWORD.encode())  # any language
             except Exception:
                 ok = False
         if not ok:
@@ -88,7 +122,11 @@ async def guard(request: Request, call_next):
         origin = request.headers.get("origin") or request.headers.get("referer") or ""
         if origin and urllib.parse.urlparse(origin).netloc != request.headers.get("host", ""):
             return Response("Cross-site request refused.", status_code=403)
-    return await call_next(request)
+    response = await call_next(request)
+    if fresh:
+        response.set_cookie(SESSION, _session(int(time.time()) + SESSION_HOURS * 3600), max_age=SESSION_HOURS * 3600,
+                            httponly=True, samesite="strict", path="/")
+    return response
 
 
 @app.exception_handler(Exception)
@@ -162,6 +200,7 @@ def _edition():
 
 
 EDITION = _edition()
+T.env.globals["auto_approve"] = lambda: bool(A.state().get("auto_approve"))  # "Send applications that fit without asking me"
 T.env.globals["asset_v"] = (EDITION.get("version") or "0") + "-" + hashlib.md5(b"".join(  # in style and script links: any change loads fresh copies
     open(os.path.join(HERE, "static", n), "rb").read() for n in sorted(os.listdir(os.path.join(HERE, "static"))) if n.endswith((".css", ".js")))).hexdigest()[:8]
 # A line for the footer, a different one each day. Our own words, so nobody is misquoted.
@@ -212,10 +251,30 @@ def feedback_link(request, s):
         {"subject": f"{EDITION['name']} feedback", "body": body}, quote_via=urllib.parse.quote)
 
 
+def showing(request):
+    """Whose data is on screen: "you", "all", or a friend's id, as the switcher in the top bar last set it."""
+    v = request.cookies.get("showing", "you")
+    return v if v in ("you", "all") or PP.get(v) else "you"
+
+
+@app.get("/show")
+def show(who: str = "you", back_to: str = "/"):
+    if who not in ("you", "all") and not PP.get(who):
+        who = "you"
+    dest = back_to if re.fullmatch(r"/[A-Za-z0-9_/?=&.%-]{0,200}", back_to) and not back_to.startswith("//") else "/"
+    if who not in ("you", "all") and not dest.startswith("/approve"):
+        dest = f"/people/{who}"  # only Approvals is shared; elsewhere a friend's own page stands in
+    elif who in ("you", "all") and dest.startswith("/people/"):
+        dest = "/" if who == "you" else "/friends"
+    r = RedirectResponse(dest, status_code=303)
+    r.set_cookie("showing", who, max_age=365 * 86400, httponly=True, samesite="strict")
+    return r
+
+
 def page(request, tpl, **ctx):
     s = {**A.state(), "agent": A.current_agent()}
     ctx.update(request=request, nav=tpl, s=s, wait=A.limit_wait(), stand_in=A.scheduled_agent() if A.limit_wait() else None, agents=A.AGENTS, setup_done=A.setup_complete(), agent_ok=A.signed_in(s["agent"]),
-               writer_ok=A.signed_in(A.writing_agent()), next_due=A.next_due(), edition=EDITION, newer=newer_version(), owner_tz=str(A.owner_tz()), quote=QUOTES[dt.date.today().toordinal() % len(QUOTES)],
+               writer_ok=A.signed_in(A.writing_agent()), to_approve=sum(1 for r in AP.items() if r["status"] in ("waiting", "needs_you")), quarantine_n=len(MB.quarantine()), friends_list=PP.everyone(), showing=showing(request), person_label=PP.label, next_due=A.next_due(), edition=EDITION, newer=newer_version(), owner_tz=str(A.owner_tz()), quote=QUOTES[dt.date.today().toordinal() % len(QUOTES)],
                feedback_url=feedback_link(request, s), terminal_url=service(request, TERMINAL_PORT),
                browser_url=service(request, BROWSER_PORT) + "/?show_control_bar=1&resize=remote")
     return T.TemplateResponse(request, f"{tpl}.html", ctx)
@@ -245,6 +304,14 @@ def home(request: Request, msg: str = "", f: str = "all"):
     o = overview(f)
     agent = A.current_agent()
     needs = []  # what only the owner can do, most urgent first: (text, link, link text)
+    for p in PP.unseen():
+        needs.append((f"New friend: {PP.label(p)} ({p['email']}) joined. Check their details, or remove them.", f"/people/{p['id']}", "Open"))
+    waiting = sum(1 for r in AP.items() if r["status"] in ("waiting", "needs_you"))
+    if waiting:
+        needs.append((f"{waiting} application{'' if waiting == 1 else 's'} wait{'s' if waiting == 1 else ''} for your approval.", "/approve", "Review"))
+    held = MB.quarantine()
+    if held:
+        needs.append((f"{len(held)} email{'' if len(held) == 1 else 's'} held in quarantine: {held[0].get('reason', '')}", "/mail#quarantine", "Look"))
     if not status.get(agent) or (A.state().get("checks") or {}).get(agent, {}).get("ok") is False:
         needs.append(("Your AI agent isn't working, so no round or inbox check can run.", "/settings#agents", "Fix it"))
     ends = A.state().get(f"signin_ends_{agent}")
@@ -284,7 +351,7 @@ def home(request: Request, msg: str = "", f: str = "all"):
     shown = {A.company_key(a["company"]) for a in o["invited"]}  # already under Your interviews, with their stages
     good = past_asked([r for r in reps if r.get("outcome") in POSITIVE and r.get("outcome") != "recruiter_reply"  # recruiters: counted in what needs you
                        and not r.get("closed") and A.company_key(r.get("company") or "") not in shown][:3])
-    return page(request, "dashboard", **o, needs=needs, good=good, market=skills, steps_fix=not cvs or not status.get(agent) or not A.setup_complete(), **steps)
+    return page(request, "dashboard", **o, needs=needs, good=good, market=skills, steps_fix=not cvs or not status.get(agent) or not A.setup_complete() or (A.state().get("checks") or {}).get(agent, {}).get("ok") is False, **steps)
 
 
 @app.get("/dashboard")
@@ -370,15 +437,20 @@ def refresh_cv_text(name):
             pass
 
 
+def _home_or_resume(where, msg):
+    """Back to the page the form was on, Today's setup steps or Your resume, with a message."""
+    return back(("/resume?msg=" if where == "/resume" else "/?msg=") + urllib.parse.quote(msg) + ("#cvs" if where == "/resume" else "#steps"))
+
+
 @app.post("/remove")
-def remove(kind: str = Form(...), name: str = Form(...)):
+def remove(kind: str = Form(...), name: str = Form(...), where: str = Form("/")):
     folder, allowed = ("profile", photo_files()) if kind == "photo" else ("cv", cv_files())
     if name not in allowed:  # only a file that is listed: no paths from the form
-        return back("/?msg=" + urllib.parse.quote("That file isn't there any more.") + "#steps")
+        return _home_or_resume(where, "That file isn't there any more.")
     os.remove(os.path.join(A.WS, folder, name))
     if folder == "cv":
         refresh_cv_text(name)
-    return back("/?msg=" + urllib.parse.quote(f"Removed {name}.") + "#steps")
+    return _home_or_resume(where, f"Removed {name}.")
 
 
 @app.get("/signin/{agent}", response_class=HTMLResponse)
@@ -473,18 +545,18 @@ def browser_type(text: str = Form(""), enter: str = Form("")):
 
 
 @app.post("/upload")
-async def upload(file: UploadFile = File(...), kind: str = Form("cv"), replace: str = Form("")):
+async def upload(file: UploadFile = File(...), kind: str = Form("cv"), replace: str = Form(""), where: str = Form("/")):
     raw = await file.read(15_000_001)  # never read more than the largest file we accept
     name = os.path.basename(file.filename or "")
     if kind == "photo":
         ext = os.path.splitext(name)[1].lower()
         real = raw.startswith(b"\xff\xd8\xff") if ext in (".jpg", ".jpeg") else raw.startswith(b"\x89PNG\r\n\x1a\n")
         if ext not in (".jpg", ".jpeg", ".png") or not real or len(raw) > 8_000_000:
-            return back("/?msg=" + urllib.parse.quote("Photos must be JPG or PNG under 8 MB.") + "#steps")
+            return _home_or_resume(where, "Photos must be JPG or PNG under 8 MB.")
         dest = os.path.join(A.WS, "profile", "photo" + (".jpg" if ext == ".jpeg" else ext))
     else:
         if not raw.startswith(b"%PDF") or len(raw) > 15_000_000:
-            return back("/?msg=" + urllib.parse.quote("CVs must be PDF files under 15 MB.") + "#steps")
+            return _home_or_resume(where, "CVs must be PDF files under 15 MB.")
         stem = name[:-4] if name.lower().endswith(".pdf") else name
         stem = re.sub(r"[^\w .()-]", "_", stem).strip(" .")[:60] or "cv"  # \w keeps Arabic and other letters
         dest = os.path.join(A.WS, "cv", stem + ".pdf")
@@ -498,7 +570,7 @@ async def upload(file: UploadFile = File(...), kind: str = Form("cv"), replace: 
                 os.remove(os.path.join(A.WS, "profile", other))
     else:
         await asyncio.to_thread(refresh_cv_text, saved)
-    return back("/?msg=" + urllib.parse.quote(f"Saved {saved}.") + "#steps")
+    return _home_or_resume(where, f"Saved {saved}.")
 
 
 # ---------------------------------------------------------------- dashboard pages
@@ -561,6 +633,256 @@ def replies_clear(sel: int = Form(...)):
     if job:
         A.clear_reply(job["replies"][0])
     return back("/replies")
+
+
+# ---------------------------------------------------------------- the owner approves each application before it is sent
+APPROVE_GROUPS = (("Waiting for you", ("waiting", "needs_you")), ("Going out", ("approved", "submitting")), ("Not sent", ("failed",)),
+                  ("Sent", ("applied",)), ("Closed or rejected", ("expired", "rejected")))
+
+
+@app.get("/approve", response_class=HTMLResponse)
+def approve_page(request: Request, open: str = "", edit: str = "", msg: str = ""):
+    who = showing(request)
+    rows = [r for r in AP.items() if who == "all" or (r.get("person") or "owner") == ("owner" if who == "you" else who)]
+    friends = {p["id"]: p for p in PP.everyone(include_removed=True)}
+    for r in rows:
+        f = friends.get(r.get("person"))
+        r["for"] = "You" if (r.get("person") or "owner") == "owner" else (PP.label(f) if f else "Someone removed")
+        r["master"] = (f or {}).get("master")
+    groups = [(g, [r for r in rows if r["status"] in st][:50 if g in ("Waiting for you", "Going out", "Not sent") else 15]) for g, st in APPROVE_GROUPS]
+    open_ = open or (edit if re.fullmatch(r"[0-9a-f]{12}", edit) else "")  # ?edit=<id> from older links
+    shown = [r for _, rs in groups for r in rs]
+    waiting = [r["id"] for r in groups[0][1]]
+    cur = next((r for r in shown if r["id"] == open_), None) or (groups[0][1][0] if waiting else (shown[0] if shown else None))
+    after = waiting[waiting.index(cur["id"]) + 1:] + waiting[:waiting.index(cur["id"])] if cur and cur["id"] in waiting else waiting
+    return page(request, "approve", groups=groups, total=len(rows), reasons=AP.REASONS, locked=bool(PASSWORD), msg=msg, send_blocker=_send_blocker(),
+                current=cur, next_id=(after or [""])[0],
+                editing=cur if edit and cur and cur["status"] in ("waiting", "needs_you", "failed", "approved") else None)
+
+
+def _next(nxt, msg=""):
+    """Back to Approvals with the next application open."""
+    q = {k: v for k, v in (("open", nxt if re.fullmatch(r"[0-9a-f]{12}", nxt or "") else ""), ("msg", msg)) if v}
+    return back("/approve" + ("?" + urllib.parse.urlencode(q) if q else ""))
+
+
+def _send_blocker():
+    """Why approved applications can't go out right now, in plain words, or ""."""
+    if A.state().get("paused"):
+        return "Automatic work is paused, so it waits until you resume on Settings."
+    if not A.setup_complete():
+        return "Setup isn't finished, so it waits until it is."
+    if not A.signed_in(A.current_agent()):
+        return "No AI agent is signed in, so it waits until you sign one in on Settings."
+    return ""
+
+
+def _send_now():
+    """Approved applications go out now if nothing is running, otherwise right after the current run."""
+    if not A.state().get("running") and not A.state().get("paused") and A.setup_complete() and A.signed_in(A.current_agent()):
+        A.start("submit", A.scheduled_agent())
+
+
+def _need_password(where="/approve"):
+    if not PASSWORD:
+        return back(where + "?msg=" + urllib.parse.quote("Set a password for the app first (see the red box)."))
+
+
+@app.post("/approve")
+def approve_ids(id: list[str] = Form(default=[]), next: str = Form("")):
+    if (r := _need_password()):
+        return r
+    ids = [i for i in id if re.fullmatch(r"[0-9a-f]{12}", i)]
+    if len(set(ids)) != 1:  # every application is approved on its own: never several at once
+        return back("/approve?msg=" + urllib.parse.quote("Nothing was approved. Approve one application at a time, with its own Approve button."))
+    if (why := AP.approve(ids[:1])):
+        return _next(ids[0], "Not approved: " + why + ".")
+    _send_now()
+    return _next(next, "Approved 1. " + (_send_blocker() or "It goes out now, or right after the run that's going. Watch it on Agent activity."))
+
+
+@app.post("/approve/{i}/reject")
+def approve_reject(i: str, reason: str = Form(""), note: str = Form(""), next: str = Form("")):
+    if (r := _need_password()):
+        return r
+    if reason not in AP.REASONS:  # a reason is chosen every time, never assumed
+        return _next(i, "Nothing was rejected: choose why first.")
+    AP.reject(i, reason, note)
+    return _next(next, "Rejected.")
+
+
+@app.post("/approve/{i}/edit")
+def approve_edit(i: str, cv: str = Form(""), cover_letter: str = Form(""), q: list[str] = Form(default=[]), a: list[str] = Form(default=[]),
+                 then: str = Form("save"), next: str = Form("")):
+    if (r := _need_password()):
+        return r
+    answers = [{"q": x, "a": y} for x, y in zip(q, a)]
+    if not AP.edit(i, cv.strip()[:200], cover_letter[:8000], answers[:200]):
+        return back("/approve?msg=" + urllib.parse.quote("That application is already being sent, so it can't be changed."))
+    if then == "approve":
+        if (why := AP.approve([i])):
+            return _next(i, "Saved, but not approved: " + why + ".")
+        _send_now()
+        return _next(next, "Saved and approved.")
+    return _next(i, "Saved. Approve it when you're ready.")
+
+
+# ---------------------------------------------------------------- email: the mailroom's results, quarantine, blocked senders
+@app.get("/mail", response_class=HTMLResponse)
+def mail_page(request: Request, msg: str = ""):
+    return page(request, "mail", st=MB.status(), quarantined=MB.quarantine(), accepted=MB.accepted(), blocked=MB.blocked(),
+                log=MB.audit(), outgoing=MB.sent(), msg=msg, locked=bool(PASSWORD))
+
+
+@app.post("/mail/block")
+def mail_block(who: str = Form(""), drop: str = Form("")):
+    if (r := _need_password("/mail")):
+        return r
+    if not MB.block(who) and not drop:
+        return back("/mail?msg=" + urllib.parse.quote("Type an email address (name@example.com) or a domain (example.com) to block."))
+    if drop:
+        MB.drop_quarantined(drop)
+    return back("/mail")
+
+
+@app.post("/mail/unblock")
+def mail_unblock(who: str = Form(...)):
+    if (r := _need_password("/mail")):
+        return r
+    MB.unblock(who)
+    return back("/mail")
+
+
+@app.post("/mail/drop")
+def mail_drop(name: str = Form(...)):
+    if (r := _need_password("/mail")):
+        return r
+    MB.drop_quarantined(name)
+    return back("/mail")
+
+
+# ---------------------------------------------------------------- friends: invitations (profiles come next)
+def _friends(request, msg="", preview=None, sender=""):
+    rows = sorted(MB.invites(), key=lambda r: r.get("at", ""), reverse=True)
+    gaps = [(p, PP.skills_report(p)) for p in PP.everyone() if p.get("state") in ("active", "paused")]
+    return page(request, "friends", progress=PP.progress(), gaps=[(p, r) for p, r in gaps if r["jds"]], people=PP.everyone(include_removed=True), states=PP.STATES, missing=PP.missing, rows=rows, st=MB.status(), mail_ok=MB.ready(), locked=bool(PASSWORD), msg=msg, preview=preview,
+                sender=sender or A.state().get("invite_sender") or MB.owner_name(), limit=MB.INVITE_LIMIT)
+
+
+@app.get("/people/{i}", response_class=HTMLResponse)
+def person(request: Request, i: str, msg: str = ""):
+    p = PP.get(i)
+    if not p:
+        return back("/friends?msg=" + urllib.parse.quote("That person isn't here any more."))
+    PP.mark_seen(i)
+    apps = [r for r in AP.items() if r.get("person") == i]
+    return page(request, "person", p=p, need=PP.missing(p), report=PP.skills_report(p), states=PP.STATES, fields=list(zip(PP.FIELDS, MB.QUESTIONS)), apps=apps,
+                self_apply=PP.self_apply(p), stats=next((r for r in PP.progress() if r["id"] == i), None),
+                locked=bool(PASSWORD), msg=msg)
+
+
+@app.get("/people/{i}/resume")
+def person_resume(i: str):
+    p = PP.get(i)
+    data = PP.read_file(p, (p or {}).get("cv", {}).get("stored")) if p else None
+    if not data:
+        return back(f"/people/{i}")
+    kind = "application/pdf" if p["cv"]["stored"].endswith(".pdf") else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    return Response(data, media_type=kind, headers={"Content-Disposition": "inline", "Cache-Control": "no-store"})
+
+
+@app.post("/people/{i}/run")
+def person_run(i: str):
+    p = PP.get(i)
+    if not p or p.get("state") != "active":
+        return back(f"/people/{i}?msg=" + urllib.parse.quote("Rounds run only for friends who confirmed with yes."))
+    threading.Thread(target=PP.run_round, args=(i,), daemon=True).start()
+    return back(f"/people/{i}?msg=" + urllib.parse.quote("Round started. Their applications appear on Approvals as they're prepared."))
+
+
+@app.post("/friends/run")
+def friends_run():
+    threading.Thread(target=PP.run_all, daemon=True).start()
+    return back("/friends?msg=" + urllib.parse.quote("Rounds started for every active friend, one after another."))
+
+
+@app.get("/people/{i}/files/{stored}")
+def person_file(i: str, stored: str):
+    """A resume made for one of their applications: only files their own applications name."""
+    p = PP.get(i)
+    if not p or stored not in {r.get("cv_file") for r in PP.pending_all().values() if r.get("person") == i}:
+        return back(f"/people/{i}")
+    data = PP.read_file(p, stored)
+    if not data:
+        return back(f"/people/{i}")
+    kind = "application/pdf" if stored.endswith(".pdf") else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    return Response(data, media_type=kind, headers={"Content-Disposition": "inline", "Cache-Control": "no-store"})
+
+
+@app.get("/people/{i}/master")
+def person_master(i: str):
+    p = PP.get(i)
+    m = (p or {}).get("master") or {}
+    data = PP.read_file(p, m.get("stored")) if p else None
+    if not data:
+        return back(f"/people/{i}")
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": f'attachment; filename="{m["name"]}"', "Cache-Control": "no-store"})
+
+
+@app.post("/people/{i}/remove")
+def person_remove(i: str, data: str = Form("keep"), block: str = Form("")):
+    if (r := _need_password(f"/people/{i}")):
+        return r
+    if not PP.remove(i, delete_data=data == "delete", block=block == "yes"):
+        return back("/friends")
+    return back("/friends?msg=" + urllib.parse.quote(("Removed and blocked. " if block == "yes" else "Removed. ")
+                                                     + ("Their data is deleted." if data == "delete" else "Their data is kept.")))
+
+
+@app.get("/settings/people.key")
+def people_key():
+    if not PASSWORD:
+        return back("/settings?note=" + urllib.parse.quote("Set a password for the app first.") + "#backup")
+    return Response(PP.key_bytes(), media_type="application/octet-stream",
+                    headers={"Content-Disposition": 'attachment; filename="applycrew-friends.key"', "Cache-Control": "no-store"})
+
+
+@app.post("/settings/people.key")
+async def people_key_put(file: UploadFile = File(...)):
+    if (r := _need_password("/settings")):
+        return r
+    why = PP.set_key(await file.read(200))
+    return back("/settings?note=" + urllib.parse.quote(why or "Key restored: friends' data can be read again.") + "#backup")
+
+
+@app.get("/friends", response_class=HTMLResponse)
+def friends(request: Request, msg: str = ""):
+    return _friends(request, msg)
+
+
+@app.post("/friends/preview", response_class=HTMLResponse)
+def friends_preview(request: Request, name: str = Form(...), email: str = Form(...), sender: str = Form(...)):
+    name, email, sender = " ".join(name.split())[:80], email.strip().lower()[:200], " ".join(sender.split())[:80]
+    why = MB.can_invite(email) or ("" if name and sender else "Fill in every field.")
+    if why:
+        return _friends(request, why, sender=sender)
+    subject, body = MB.invitation(name, sender)
+    return _friends(request, preview={"name": name, "email": email, "sender": sender, "subject": subject, "body": body}, sender=sender)
+
+
+@app.post("/friends/invite")
+def friends_invite(name: str = Form(...), email: str = Form(...), sender: str = Form(...), how: str = Form("send")):
+    if (r := _need_password("/friends")):
+        return r
+    if how == "send" and not MB.ready():
+        return back("/friends?msg=" + urllib.parse.quote("Email isn't connected, so it can't be sent from your mailbox."))
+    sender = " ".join(sender.split())[:80]
+    A.save_state(invite_sender=sender)
+    why = MB.invite(name, email, sender, by_me=how == "self")
+    done = (f"Invitation to {email} queued: it goes out within 5 minutes." if how == "send" else
+            f"Noted: the app now expects {email}'s reply. Send them the text you copied, with its subject.")
+    return back("/friends?msg=" + urllib.parse.quote(why or done))
 
 
 @app.get("/waiting", response_class=HTMLResponse)
@@ -842,12 +1164,12 @@ def task_state(name: str):
 
 # ---------------------------------------------------------------- resume: review and tailored versions
 @app.get("/resume", response_class=HTMLResponse)
-def resume(request: Request):
+def resume(request: Request, msg: str = ""):
     jobs = TK.jobs()
     for j in jobs:
         j["ready"] = TK.tailored(j["slug"]) is not None
         j["task"] = TK.status("tailor:" + j["slug"])
-    return page(request, "resume", cvs=A.files("cv"), review=TK.review(), review_task=TK.status("review"), ticks=TK.ticks("review", "cv"), jobs=newest_first(one_per_role(jobs)))
+    return page(request, "resume", cvs=cv_files(), photos=photo_files(), photo_v=photo_version(), where="/resume", step_no="", msg=msg, review=TK.review(), review_task=TK.status("review"), ticks=TK.ticks("review", "cv"), jobs=newest_first(one_per_role(jobs)))
 
 
 @app.post("/resume/review")
@@ -1006,14 +1328,16 @@ def ask_state():
 @app.post("/settings")
 def settings_save(agent: str = Form("claude"), round_hours: float = Form(3), inbox_minutes: float = Form(30), auto: str = Form(""),
                   browser: str = Form("crew"), writing: str = Form(""),
-                  reviewer: str = Form(""), linkedin_inbox: str = Form("")):
+                  reviewer: str = Form(""), linkedin_inbox: str = Form(""), auto_approve: str = Form(""),
+                  pool_min: str = Form("50"), pool_share: str = Form("")):
     browser = "own" if browser == "own" else "crew"
     if browser != A.state().get("browser", "crew"):
         init.set_browser(browser)  # rewires all three agents to the chosen browser
     A.save_state(agent=agent if agent in A.AGENTS else "claude", round_hours=max(0.5, min(round_hours, 48)),
                  inbox_minutes=max(10, min(inbox_minutes, 1440)), auto=bool(auto), browser=browser,
                  writing=writing if writing in A.AGENTS else "",
-                 reviewer=reviewer if reviewer in A.AGENTS else "", linkedin_inbox=bool(linkedin_inbox))
+                 reviewer=reviewer if reviewer in A.AGENTS else "", linkedin_inbox=bool(linkedin_inbox), auto_approve=bool(auto_approve),
+                 pool_min=max(0, min(int(pool_min), 100)) if pool_min.strip().isdigit() else 50, pool_share=bool(pool_share))
     return back("/settings?saved=1")
 
 
@@ -1053,7 +1377,7 @@ def run_now(kind: str):
     return back("/logs")
 
 
-RUN_KINDS = {"round": "Application round", "inbox": "Inbox check", "task-questions": "Interview study guide", "task-stage": "Study guide for one round", "task-plan": "Learning plan",
+RUN_KINDS = {"round": "Application round", "inbox": "Inbox check", "submit": "Sending approved applications", "task-questions": "Interview study guide", "task-stage": "Study guide for one round", "task-plan": "Learning plan",
              "task-coach": "Coach questions", "task-review": "CV review", "task-tailor": "CV tailoring", "task-prep": "Interview prep"}
 RUN_SHOW = {"all": None, "round": ("round",), "inbox": ("inbox",), "other": (), "problems": ()}
 

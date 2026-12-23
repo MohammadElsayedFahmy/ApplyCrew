@@ -3,6 +3,7 @@ Sign-ins (the AI agents' and the websites') are never included: sign in again af
 import datetime as dt
 import json
 import os
+import re
 import tempfile
 import zipfile
 
@@ -13,6 +14,7 @@ MARK = "APPLYCREW-BACKUP.json"  # a zip without this is not one of ours
 SKIP = {".claude", ".gemini", ".codex", ".agents", ".mcp.json", "CLAUDE.md", "CONTAINER.md", "AGENTS.md", "GEMINI.md",
         "CLAUDE.local.md", "AGENTS.override.md", MARK}
 MAX_FILES, MAX_BYTES = 20_000, 500_000_000
+FRIENDS, FRIEND_FILE = "_friends/", re.compile(r"[0-9a-f]{12}/(profile|files/[0-9a-f]{16}\.(pdf|docx))\.enc")  # encrypted; the key stays out
 
 
 def make():
@@ -37,6 +39,12 @@ def make():
                     if total > MAX_BYTES or count > MAX_FILES:
                         raise ValueError("Your files are too big for one backup (over 500 MB). Remove large files first.")
                     z.write(p, os.path.relpath(p, A.WS))
+            people = os.path.join(A.DATA, "people")
+            for root, dirs, files in os.walk(people, followlinks=False):  # friends' data, still encrypted: never the key
+                for f in files:
+                    rel = os.path.relpath(os.path.join(root, f), people)
+                    if FRIEND_FILE.fullmatch(rel) and not os.path.islink(os.path.join(root, f)):
+                        z.write(os.path.join(root, f), FRIENDS + rel)
     except BaseException:
         os.remove(out.name)
         raise
@@ -86,6 +94,12 @@ def restore(fileobj):
                 return "That backup contains a link, which is never restored. Nothing was changed."
             if i.filename == MARK or i.filename.split("/")[0] in SKIP:
                 continue
+            if i.filename.startswith(FRIENDS):
+                rel = i.filename[len(FRIENDS):]
+                if not FRIEND_FILE.fullmatch(rel):
+                    return f"That backup has an entry that isn't allowed ({i.filename[:60]}). Nothing was changed."
+                todo.append((i, os.path.join(A.DATA, "people", rel)))
+                continue
             dest = _dest(i.filename)
             if dest is None:
                 return f"That backup has an entry that isn't allowed ({i.filename[:60]}). Nothing was changed."
@@ -109,6 +123,8 @@ def restore(fileobj):
                 added += not A.add_board(b["label"], b["url"])
         init.restore_rules()
         A.write_boards()
-        return f"Restored {len(todo)} files" + (f" and {added} job boards" if added else "") + ". Sign in to your AI agent and websites again if you need to."
+        friends = any(i.filename.startswith(FRIENDS) for i, _ in todo)
+        return (f"Restored {len(todo)} files" + (f" and {added} job boards" if added else "") + ". Sign in to your AI agent and websites again if you need to."
+                + (" Friends' data is back, encrypted: if this is a new install, restore the friends' key under Backup and restore." if friends else ""))
     finally:
         A._lock.release()

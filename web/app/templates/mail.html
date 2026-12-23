@@ -1,0 +1,70 @@
+{% extends "shell.html" %}
+{% block title %}Email and quarantine · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% set title %}Email and quarantine{% endset %}{% set lead %}The mailroom reads emails whose subject names the app, checks each one, and files it here. Emails that fail a check stay in quarantine and are never processed. Nothing in an email is ever run or followed.{% endset %}
+{{ head(title, lead) }}
+{% if msg %}<div class="alert" role="status">{{ msg }}</div>{% endif %}
+{% if not locked %}<div class="alert err" role="alert"><strong>Set a password first.</strong> Add <code>APP_PASSWORD=</code> and a password of at least 6 characters to the <code>.env</code> file, then run <code>docker compose up -d</code>. Until then, blocking and removing are turned off.</div>{% endif %}
+
+<section class="card">
+  <h2 style="margin-top:0">Mailbox</h2>
+  {% if not st.alive %}
+  <p class="body">The mailroom isn't running. In the app's folder, make sure the <code>.env</code> file has the line <code>COMPOSE_PROFILES=friends</code>, which switches on the mailroom, the file reader and the virus scanner (about 1.5 GB of memory), then run <code>docker compose up -d</code>.</p>
+  {% elif not st.configured %}
+  <p class="body">Not connected yet. To connect your Gmail:</p>
+  <ol class="body">
+    <li>Turn on 2-Step Verification for the Google account, if it isn't on.</li>
+    <li>Create an app password at <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener noreferrer">myaccount.google.com/apppasswords</a> (name it "ApplyCrew").</li>
+    <li>Make a file named <code>mail.env</code> next to <code>docker-compose.yml</code> with these lines, and your password in place of the dots:<br>
+      <code>MAIL_ADDRESS=you@gmail.com</code><br><code>MAIL_APP_PASSWORD=................</code><br><code>MAIL_TEST_ONLY=1</code></li>
+    <li>Run <code>docker compose up -d</code>.</li>
+  </ol>
+  <p class="hint">Only the mailroom container reads that file: the crew and the app never see the password. Remove the app password in your Google account to cut access at any time.</p>
+  {% else %}
+  <p class="body"><strong>{{ st.address }}</strong> · last check {{ st.at|when }} ·
+    {% if st.ok %}<span class="pill s-applied">working</span>{% else %}<span class="pill s-rejected">problem</span> {{ st.error }}{% endif %}</p>
+  {% if st.test_only %}<div class="alert warn small"><strong>Test mode is on.</strong> Every email meant for someone else goes to {{ st.owner }} instead, marked TEST, so you can read it first. When you're happy, set <code>MAIL_TEST_ONLY=0</code> in <code>mail.env</code> and run <code>docker compose up -d</code>.</div>{% endif %}
+  {% endif %}
+</section>
+
+<h2 class="small muted" style="margin:22px 0 10px;text-transform:uppercase;letter-spacing:.06em">Quarantine · {{ quarantined|length }}</h2>
+<section class="card flush"><div class="scroll"><table class="cards" style="min-width:720px">
+  <thead><tr><th style="padding-left:20px">Received</th><th>From</th><th>Why it was held</th><th></th></tr></thead>
+  <tbody>
+  {% for q in quarantined %}
+  <tr><td style="padding-left:20px;white-space:nowrap" class="body">{{ q.received|when }}</td>
+    <td style="overflow-wrap:anywhere"><strong>{{ q.from }}</strong><br><span class="small body">{{ q.subject }}</span>{% if q.files %}<br><span class="small muted">{{ q.files|select|join(', ') }}</span>{% endif %}</td>
+    <td class="body">{{ q.reason }}<br><span class="small muted">{{ q.step }}</span></td>
+    <td style="white-space:nowrap;padding-right:20px"><div class="row" style="--gap:8px;flex-wrap:nowrap">
+      <form method="post" action="/mail/block"><input type="hidden" name="who" value="{{ q.from }}"><input type="hidden" name="drop" value="{{ q.file }}"><button class="btn danger" {% if not locked %}disabled{% endif %}>Block sender</button></form>
+      <form method="post" action="/mail/drop"><input type="hidden" name="name" value="{{ q.file }}"><button class="btn" {% if not locked %}disabled{% endif %}>Remove</button></form></div></td></tr>
+  {% else %}<tr><td colspan="4" class="muted" style="padding:24px 20px">Nothing in quarantine.</td></tr>{% endfor %}
+  </tbody>
+</table></div></section>
+
+<h2 class="small muted" style="margin:22px 0 10px;text-transform:uppercase;letter-spacing:.06em">Accepted · {{ accepted|length }}</h2>
+<section class="card">
+  {% for x in accepted[:20] %}<p class="body" style="margin:0 0 8px"><strong>{{ x.from }}</strong> · {{ x.subject }} · {{ x.received|when }} · {{ (x.files or [])|length }} file(s){% if x.command %} · reply: {{ x.command }}{% endif %}</p>
+  {% else %}<p class="muted" style="margin:0">No accepted emails yet.</p>{% endfor %}
+  {% if accepted %}<p class="hint" style="margin:8px 0 0">These passed every check. Turning them into friend profiles comes in the next step of this feature.</p>{% endif %}
+</section>
+
+<div class="grid2" style="margin-top:22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+<section class="card">
+  <h2 style="margin-top:0">Blocked senders</h2>
+  {% for b in blocked %}<form method="post" action="/mail/unblock" class="row" style="--gap:8px;margin-bottom:6px"><span class="body" style="flex:1">{{ b }}</span><input type="hidden" name="who" value="{{ b }}"><button class="btn" {% if not locked %}disabled{% endif %}>Unblock</button></form>
+  {% else %}<p class="muted">Nobody is blocked.</p>{% endfor %}
+  <form method="post" action="/mail/block" class="row" style="--gap:8px;margin-top:10px"><input type="text" name="who" placeholder="name@example.com or example.com" aria-label="Address or domain to block" required maxlength="199" style="flex:1"><button class="btn" {% if not locked %}disabled{% endif %}>Block</button></form>
+</section>
+<section class="card">
+  <h2 style="margin-top:0">Sent by the app</h2>
+  {% for o in outgoing[:12] %}<p class="small body" style="margin:0 0 6px">{{ o.done|when }} · {{ o.to }} · {{ o.subject }} · <strong>{{ o.result }}</strong></p>
+  {% else %}<p class="muted">Nothing sent yet.</p>{% endfor %}
+</section>
+</div>
+
+<details class="q card" style="margin-top:22px"><summary>Check log · {{ ('the last ' ~ log|length ~ ' checks') if log else 'nothing checked yet' }}</summary>
+  <table class="small" style="margin-top:8px"><tbody>{% for l in log %}<tr><td class="muted" style="white-space:nowrap;padding-right:10px">{{ l.at|when }}</td><td style="padding-right:10px">{{ l.from }}</td><td style="padding-right:10px">{{ l.step }}</td><td><strong>{{ l.result }}</strong> {{ l.detail }}</td></tr>{% endfor %}</tbody></table>
+</details>
+{% endblock %}

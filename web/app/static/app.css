@@ -129,6 +129,9 @@ details.setupbox .ans{padding-top:4px}
   .kpis .card{padding:12px!important}
   .kpis .n{font-size:24px}
   .kpis .card>span:last-child{display:none}
+  .kpis.keepnote .card>span:last-child{display:inline}  /* a friend's tiles: the note carries the pool/search split */
+  .skilltable{min-width:0!important}
+  .skilltable .trend{display:none}  /* phone: skill, how often, in their resume; the 30-day trend shows on wider screens */
 }
 
 /* the CV preview on Home */
@@ -181,3 +184,34 @@ color:var(--ink);background:linear-gradient(120deg,var(--blue-soft),var(--green-
 .skilltag{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:12.5px;font-weight:600;background:#F1F5F9;color:var(--body);white-space:nowrap}
 .skilltag b{font-weight:500;opacity:.8}.skilltag.have{background:var(--green-soft);color:var(--green-ink)}.skilltag.gap{background:var(--orange-soft);color:var(--orange-ink)}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pagebar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:-8px 0 -6px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;background:var(--soft);padding:4px;border-radius:12px}
+.tabs a{padding:8px 14px;border-radius:9px;color:var(--body);text-decoration:none;font-weight:500;font-size:14px;min-height:36px;display:flex;align-items:center}
+.tabs a:hover{color:var(--ink);background:#fff}.tabs a[aria-current=page]{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.08)}
+.who{font-size:14px;color:var(--body);background:#fff;border:1px solid var(--line);border-radius:999px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.sortbtn{all:unset;cursor:pointer;font:inherit;color:inherit;text-transform:inherit;letter-spacing:inherit}.sortbtn:focus-visible{outline:3px solid var(--blue);outline-offset:2px;border-radius:4px}
+details.apps>summary,details.more>summary{cursor:pointer;list-style:revert}details.more>summary{font-weight:600;color:var(--blue-ink)}
+.switcher{position:relative;padding:0}.switcher>summary{list-style:none;cursor:pointer;padding:6px 12px}.switcher>summary::-webkit-details-marker{display:none}
+.switcher>summary::after{content:" ▾";color:var(--muted)}.switcher .menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(15,23,42,.12);min-width:200px;padding:6px;display:flex;flex-direction:column}
+.switcher .menu a{padding:10px 12px;border-radius:8px;color:var(--ink);text-decoration:none}.switcher .menu a:hover{background:var(--soft)}.switcher .menu a.on{font-weight:700;background:var(--blue-soft)}
+.personrow:hover{background:#F8FAFC}
+.approvals{display:grid;grid-template-columns:minmax(250px,330px) minmax(0,1fr);gap:16px;align-items:start}
+.apprlist{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}
+.apprgroup>summary{padding:12px 16px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);cursor:pointer;border-bottom:1px solid var(--line)}
+.apprrow{display:flex;flex-direction:column;gap:2px;padding:10px 16px;border-bottom:1px solid var(--line);border-left:3px solid transparent;text-decoration:none;color:var(--ink)}
+.apprrow:hover{background:#F8FAFC;color:var(--ink)}.apprrow.on{background:var(--blue-soft);border-left-color:var(--blue)}
+.sendbox{background:var(--ground);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+kbd{font:inherit;font-size:12px;padding:0 5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;background:#fff}
+@media (max-width:860px){.approvals{grid-template-columns:1fr}.apprdetail{order:-1}.apprlist{position:static;max-height:none}}
+del.was{color:var(--red-ink);background:var(--red-soft);text-decoration:line-through}ins.now{color:var(--green-ink);background:var(--green-soft);text-decoration:none}
+mark{background:#FEF3C7;color:var(--ink)}
+
+/* Friends: the invitation form and preview */
+.invgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:12px;align-items:end}
+@media (max-width:1100px){.invgrid{grid-template-columns:1fr 1fr}.invgrid .btn{justify-self:start}}
+@media (max-width:640px){.invgrid{grid-template-columns:1fr}}
+.invmeta{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:14px}.invmeta dt{font-weight:700;color:var(--ink)}.invmeta dd{margin:0;color:var(--body);overflow-wrap:anywhere}
+#invite-text{width:100%;box-sizing:border-box;line-height:1.5;resize:vertical}
+.stat{display:inline-flex;gap:4px;align-items:baseline;padding:3px 10px;border-radius:999px;background:#F1F5F9;font-size:12.5px;color:var(--body);white-space:nowrap}
+.stat b{color:var(--ink)}.stat.warn{background:#FFF7ED;color:#9A3412}.stat.warn b{color:#9A3412}

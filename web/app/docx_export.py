@@ -1,4 +1,4 @@
-"""Word exports: the interview study plan for one job, and the career learning plan."""
+"""Word exports: the interview study guide for one job, one interview's prep pack, and the career learning plan."""
 import datetime as dt
 import io
 import os

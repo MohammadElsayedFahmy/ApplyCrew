@@ -18,6 +18,9 @@ WS = os.path.join(DATA, "workspace")
 LOGS = os.path.join(DATA, "logs")
 HOME = os.environ.get("HOME", "/data/home")
 STATE = os.path.join(DATA, "panel.json")
+APPROVALS = os.path.join(DATA, "approvals.json")  # the owner's approvals: only the app writes it
+POOL = os.path.join(DATA, "pool.json")  # the shared job pool (pool.py): only the app writes it
+MAIL = os.environ.get("MAIL_DIR", "/mail")  # shared with the mailroom container: only the app writes in it
 # While this file is there nginx refuses new terminals: your own Chrome can open them, and a run is driving it
 TERMINALS_CLOSED = os.path.join(DATA, "terminals.closed")
 # "Use my own Chrome": the browser bridge runs on the owner's computer next to Chrome (helper script)
@@ -40,16 +43,16 @@ AGENTS = {
 # brings in when signed in with the owner's account. Without them listed, unattended runs can't use them.
 # Python is limited to the scripts that ship with the app. This narrows what a hostile page could ask for; the container
 # is still the real boundary (reading files and fetching pages are allowed, because rounds need both).
-SCRIPTS = ("ashford_sync", "build_index", "dash_changed", "dataset_doc", "export_dashboard", "extract_pdf_text", "inbox_seen", "log_append", "open_actions",
+SCRIPTS = ("ashford_sync", "build_index", "dash_changed", "dataset_doc", "export_dashboard", "extract_pdf_text", "inbox_seen", "log_append", "open_actions", "approved",
            "init_workspace", "live_pages", "make_dashboard_page", "public_check", "selfcheck", "sterling_brief")
 CLAUDE_TOOLS = ("Read,Write,Edit,Glob,Grep,Agent,TodoWrite,WebSearch,WebFetch,mcp__playwright,mcp__claude_ai_Gmail,mcp__claude_ai_Speko,"
-                "Bash(date:*),Bash(ls:*),Bash(cat:*),Bash(echo:*),Bash(mkdir:*),Bash(tail:*),Bash(head:*),"
+                "Bash(date:*),Bash(ls:*),Bash(echo:*),Bash(mkdir:*),"
                 + ",".join(f"Bash(python3 -I {d}scripts/{n}.py:*)" for n in SCRIPTS for d in ("", WS + "/")))
 # A run must not rewrite the programs or permissions it runs under, plant anything in the agent's home (startup files,
 # hooks, extra servers), read saved sign-ins, or run its own code through the browser bridge
-CLAUDE_DENIED = ("Edit(scripts/**),Edit(.claude/**),Edit(.mcp.json),"
-                 f"Edit(~/**),Edit(/{STATE}),Edit(/{TERMINALS_CLOSED}),Edit(//tmp/nginx.conf),"
-                 "Read(//data/chrome/**),"
+SHARED_DENIED = ("Edit(scripts/**),Edit(.claude/**),Edit(.mcp.json),"
+                 f"Edit(~/**),Edit(/{STATE}),Edit(/{APPROVALS}),Edit(/{POOL}),Edit(/{MAIL}/**),Read(/{MAIL}/**),Edit(/{TERMINALS_CLOSED}),Edit(//tmp/nginx.conf),"
+                 "Read(//data/chrome/**),Read(//reader/**),Edit(//reader/**),Read(//data/people/**),Edit(//data/people/**),Read(//data/people.key),Edit(//data/people.key),"
                  "Read(~/.claude/.credentials.json),Read(~/.codex/auth.json),Read(~/.gemini/oauth_creds.json),Read(//proc/**),"
                  "Read(~/.kasmpasswd),Read(//tmp/nginx.conf),"
                  "mcp__playwright__browser_run_code_unsafe,"
@@ -57,7 +60,9 @@ CLAUDE_DENIED = ("Edit(scripts/**),Edit(.claude/**),Edit(.mcp.json),"
                  + ",".join("mcp__claude_ai_Gmail__" + t for t in (
                      "forward", "trash_message", "trash_thread", "mark_message_spam", "mark_thread_spam", "delete_label",
                      "delete_draft", "update_label", "label_message", "label_thread", "unlabel_message", "unlabel_thread",
-                     "update_message_labels", "apply_sensitive_message_label", "apply_sensitive_thread_label")))
+                     "update_message_labels", "apply_sensitive_message_label", "apply_sensitive_thread_label", "download_gmail_attachment")))
+# A friend run's folder holds their decrypted answers and resume: never for the owner's own runs
+CLAUDE_DENIED = SHARED_DENIED + ",Read(//data/runs/**),Read(~/.claude/projects/-data-runs-*/**),Read(~/.claude/projects/-tmp-*/**),Read(//data/logs/*-friend-*)"  # friends' runs, transcripts (tailoring ran in /tmp) and logs
 
 PROMPTS = {
     "round": "Read CONTAINER.md first. Then run one job-agent round: follow RUN_ROUND.md.",
@@ -144,14 +149,16 @@ def agent_env(agent):
     """The environment an agent runs with: never the panel's password, and only its own API key. Agents read job pages
     and emails, so a tricked one must not be able to print another agent's key."""
     own = set(AGENTS.get(agent, {}).get("env", ()))
-    return {k: v for k, v in os.environ.items() if k != "APP_PASSWORD" and (k not in KEYS or k in own)}
+    env = {k: v for k, v in os.environ.items() if k != "APP_PASSWORD" and not k.startswith("MAIL_") and (k not in KEYS or k in own)}
+    env["TZ"] = owner_tz().key  # the "date" agents log is the owner's day, the one the dashboard and end-of-day email count
+    return env
 
 
-def _exec(cmd, timeout, track=False, **kw):
+def _exec(cmd, timeout, track=False, cwd=WS, **kw):
     """Run an agent program in its own process group, so a timeout or Stop also ends the shells and browser
     bridges it started."""
     global _proc
-    with subprocess.Popen(cmd, cwd=WS, env=agent_env(cmd[0]), stdin=subprocess.DEVNULL, start_new_session=True, **kw) as p:
+    with subprocess.Popen(cmd, cwd=cwd, env=agent_env(cmd[0]), stdin=subprocess.DEVNULL, start_new_session=True, **kw) as p:
         if track:
             _proc = p
         try:
@@ -308,7 +315,7 @@ def owner_tz():
             pass
 
 
-def run(kind, agent=None, timeout=7200, prompt=None):
+def run(kind, agent=None, timeout=7200, prompt=None, cmd=None, cwd=WS):
     """Run one round, inbox check or task (with its own prompt) with the chosen agent; output goes to a log file.
     Returns a message. Only one agent run at a time."""
     agent = agent or (writing_agent() if kind.startswith("task-") else current_agent())
@@ -320,7 +327,7 @@ def run(kind, agent=None, timeout=7200, prompt=None):
     if not _lock.acquire(blocking=False):
         return "Another run is still going."
     try:
-        return _run(kind, agent, timeout, prompt)
+        return _run(kind, agent, timeout, prompt, cmd, cwd)
     finally:  # whatever went wrong, the next run must be able to start
         try:
             if state().get("running"):
@@ -359,7 +366,28 @@ def with_linkedin(kind, prompt):
     return prompt + LINKEDIN_NOTE
 
 
-def _run(kind, agent, timeout, prompt):
+def mail_people():
+    """Friends and invited people: their emails belong to the mailroom, which checks them first, so the crew leaves them alone."""
+    out = set()
+    for name in ("invites.json", "state.json"):
+        try:
+            with open(os.path.join(MAIL, name), encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        out |= {str(r.get("email", "")) for r in d if isinstance(r, dict)} if isinstance(d, list) else set((d.get("known") or {}) if isinstance(d, dict) else {})
+    return sorted(a.lower() for a in out if re.fullmatch(r"[^@\s\"'<>]+@[^@\s\"'<>]+", a or ""))[:150]
+
+
+def with_mail_people(kind, prompt):
+    people = mail_people() if kind in ("round", "inbox") else []
+    if not people:
+        return prompt
+    return prompt + (" Never open emails from these people, the owner's friends, whose mail the app's mailroom handles: add "
+                     + " ".join(f"-from:{a}" for a in people) + " to every Gmail search, and skip their emails in the browser.")
+
+
+def _run(kind, agent, timeout, prompt, cmd=None, cwd=WS):
     from . import init  # here, because init imports this module
     init.restore_rules()
     mark = os.path.join(WS, "tracker", "gmail_signed_out")  # agents can't delete files: clear it here, so the next sign-out emails again
@@ -367,6 +395,7 @@ def _run(kind, agent, timeout, prompt):
         os.remove(mark)
     prompt = with_linkedin(kind, prompt)
     linkedin_at = now().isoformat() if prompt.endswith(LINKEDIN_NOTE) else None
+    prompt = with_mail_people(kind, prompt)
     if state().get("browser") == "own":
         open(TERMINALS_CLOSED, "w").close()
     os.makedirs(LOGS, exist_ok=True)
@@ -375,13 +404,20 @@ def _run(kind, agent, timeout, prompt):
     path = os.path.join(LOGS, name)
     save_state(running={"kind": kind, "agent": agent, "log": name, "at": now().isoformat()}, last_msg=None,
                **{f"last_{kind}": now().isoformat()})
+    routed = None
+    if kind == "round":  # the job pool's matches go first (pool.py); a pool problem never stops the round
+        try:
+            from . import pool
+            routed = pool.owner_before()
+        except Exception:
+            logging.getLogger("applycrew").exception("job pool")
     with open(path, "w", encoding="utf-8") as log:
         log.write(f"$ {agent} ({kind}) started {now():%Y-%m-%d %H:%M} UTC\n\n")
         log.flush()
         for attempt in (1, 2):  # ponytail: one retry, for a short internet or DNS drop before the agent did anything
             start = log.tell()
             try:
-                code = _exec(command(agent, prompt), timeout, track=True, stdout=log, stderr=subprocess.STDOUT)[0]
+                code = _exec(cmd or command(agent, prompt), timeout, track=True, cwd=cwd, stdout=log, stderr=subprocess.STDOUT)[0]
             except subprocess.TimeoutExpired:
                 code = "timeout"
             except FileNotFoundError:
@@ -399,6 +435,11 @@ def _run(kind, agent, timeout, prompt):
                 break
         if _stopped.is_set():
             code = "stopped by you"
+        if routed is not None:
+            try:
+                log.write("\n\nJob pool: " + pool.owner_after(*routed))
+            except Exception:
+                logging.getLogger("applycrew").exception("job pool")
         log.write(f"\n\n[finished: {code}]\n")
     label_ = kind.replace("-", " ").capitalize()
     msg = f"{label_} with {AGENTS[agent]['label']} finished ({'ok' if code == 0 else code})."
@@ -429,6 +470,14 @@ def _run(kind, agent, timeout, prompt):
     return msg
 
 
+def append_log(line):
+    """A line at the end of the last run's log (the job pool's saving, after a friend's round)."""
+    name = state().get("last_log") or ""
+    if re.fullmatch(r"[\w.-]+\.log", name) and os.path.isfile(os.path.join(LOGS, name)):
+        with open(os.path.join(LOGS, name), "a", encoding="utf-8") as f:
+            f.write(f"\nJob pool: {line}\n")
+
+
 def prune_logs(keep=60):
     """Keep the newest logs: 60 inbox checks and, apart from them, 60 others, so frequent inbox checks don't push out
     the logs of rounds and tasks."""
@@ -439,13 +488,22 @@ def prune_logs(keep=60):
 
 
 def start(kind, agent=None):
+    if kind == "submit":
+        from . import approvals  # here, because approvals imports this module
+        threading.Thread(target=approvals.run, args=(agent,), daemon=True).start()
+        return
     threading.Thread(target=run, args=(kind, agent), daemon=True).start()
 
 
 def due():
     """Which scheduled job, if any, should start now."""
     s = state()
-    if not s.get("auto") or s.get("paused") or s.get("running") or not setup_complete() or not signed_in(current_agent()) or not scheduled_agent():
+    if s.get("paused") or s.get("running") or not setup_complete() or not signed_in(current_agent()) or not scheduled_agent():
+        return None
+    from . import approvals
+    if approvals.due():  # what the owner approved goes out first, even with automatic rounds off: approving asked for it
+        return "submit"
+    if not s.get("auto"):
         return None
     # inbox first: it is short and frequent, and long rounds would otherwise always be due before it
     for kind, minutes in (("inbox", float(s.get("inbox_minutes", 30))), ("round", float(s.get("round_hours", 3)) * 60)):

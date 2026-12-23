@@ -8,21 +8,22 @@
 
 # ApplyCrew
 
-A crew of AI agents that does the repetitive part of a job search. It finds new jobs, fills in applications with your real CV, reads employer replies and tells you when someone wants to talk. It runs on your own computer in Docker, and you use it in your web browser.
+A crew of AI agents that does the repetitive part of a job search. It finds new jobs, fills in applications with your real CV, reads employer replies and tells you when someone wants to talk. It can do the same for friends you invite, in their own name. It runs on your own computer in Docker, and you use it in your web browser.
 
-![The dashboard (made-up data)](docs/guide/screenshots/05-dashboard.png)
+![Today: what needs you first (made-up data)](docs/guide/screenshots/32-today.png)
 
 ## What it does
 
 | | |
 |---|---|
 | **Applies for you.** Finds fresh jobs on the boards you choose and fills in each form with facts from your CV and your answers. | **Reads every reply.** One row per job, with what needs you on top: interviews, tests, offers and recruiters. Automatic "we got your application" emails are folded away. |
-| **Gets you ready.** When an employer invites you, the job gets its own page under **Interviews**: its stages, a prep pack for each round and a study guide. Rejected jobs move to an archive. | **Keeps you in charge.** Heard back by phone? **Change the status** yourself and every page agrees. The crew never replies to employers for you. |
+| **Gets you ready.** When an employer invites you, the job gets its own page under **Interviews**: its stages, a prep pack for each round and a study guide. Rejected jobs move to an archive. | **Keeps you in charge.** Each application waits for your approval, or goes out by itself only when it fits (your choice). The crew never replies to employers for you. |
+| **Helps your friends.** Invite a friend by email: they install nothing, and the crew searches and applies for them in their own name. | **Tells the truth.** Every line of a letter or tailored resume must trace back to the real resume, or it isn't sent. |
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/guide/screenshots/07-replies.png" alt="Replies, one row per job"><br><sub><b>Replies</b>: what needs you, decisions, then confirmations</sub></td>
-    <td width="50%"><img src="docs/guide/screenshots/28-interview-study.png" alt="Interviews, with each invited job and an Archive"><br><sub><b>Interviews</b>: invited jobs on top, rejected jobs archived</sub></td>
+    <td width="50%"><img src="docs/guide/screenshots/33-approvals.png" alt="Approvals: one application at a time"><br><sub><b>Approvals</b>: one application at a time, with the reason it waits</sub></td>
+    <td width="50%"><img src="docs/guide/screenshots/35-friend.png" alt="A friend's page"><br><sub><b>A friend's page</b>: their numbers, details, skills gaps and history</sub></td>
   </tr>
 </table>
 
@@ -48,16 +49,63 @@ The first build takes 5 to 10 minutes. When it finishes, open **http://localhost
 
 ## Set it up (about 30 minutes)
 
-The Home page walks you through four steps:
+First, **set a password**: approving applications and inviting friends need it. Make a file named `.env` next to `docker-compose.yml` with the line `APP_PASSWORD='your-password'` (at least 6 characters; keep the single quotes if it has a `$`), then run `docker compose up -d`. You log in with the user name `crew`, and stay logged in for 6 hours.
+
+Then the Home page walks you through four steps:
 
 ![The Home page before setup](docs/guide/screenshots/01-home-start.png)
 
 1. **Sign in to your AI agent.** A sign-in box opens in the page; follow its link.
 2. **Upload your CV** as a PDF. Add a photo only if forms in your country need one.
-3. **Open Setup** and answer the agent's questions, one at a time: your targets, where you can work, your limits.
-4. **Sign in to Gmail, LinkedIn and your job boards** on the Accounts page, inside the crew's own browser.
+3. **Sign in to Gmail, LinkedIn and your job boards** (Settings → Accounts), inside the crew's own browser.
+4. **Start setup with the agent** (Settings → Setup) and answer its questions, one at a time: your targets, where you can work, your limits.
 
-After that the crew works on its own: an application round every few hours and an inbox check in between. You can change how often under **Schedule and agent**.
+After that the crew works on its own: an application round every few hours and an inbox check in between. You can change how often in **Settings**.
+
+## How it works
+
+| Page | What it's for |
+|---|---|
+| **Today** | What needs you now, then how your search is going |
+| **Approvals** | Each prepared application, one at a time: approve, edit or reject with a reason. Keys: A, E, R, J/K |
+| **People** | Your resume, your friends, and invitations |
+| **Inbox** | Employer replies with draft answers, and the mail quarantine |
+| **Interviews** | Interview stages and a preparation guide for each round |
+| **Settings** | Agents, accounts, pace, phone alerts, setup, activity and backup |
+
+**Sending without asking you.** In Settings → Pace, **Send applications that fit without asking me** lets the app approve, on its own, applications with a match of 70% or more where every line of the letter and answers can be traced to the resume. A friend's application also has to use a site that needs no sign-in. Everything else waits on Approvals, with the reason.
+
+![The switch in Settings (made-up data)](docs/guide/screenshots/36-settings-pace.png)
+
+**One job pool.** Every job a round reads is saved once and offered, by code with no AI, to each person it fits. One job goes to one person, so friends never compete for the same role, and rounds search the web less.
+
+## Friends (optional)
+
+Invite a friend from **People → Friends and invitations**: the app writes the invitation and sends it from your mailbox. Friends install nothing. They reply with their resume and answers, or email your mailbox with the subject *ApplyCrew*, then confirm with "yes". After that:
+
+- the crew searches for them in a clean browser with none of your sign-ins, and applies only through forms that need no account;
+- jobs that need a sign-in (LinkedIn, Indeed, Workday and similar) are emailed to them, to apply themselves;
+- their resume becomes a Word master. For jobs that match 70% or more, it's tailored, using only their own lines;
+- they get an end-of-day email with what was sent, and a skills-gap report when it changes;
+- they can reply **pause**, **resume**, **stop** or **no summary** at any time.
+
+Their files and answers are stored encrypted, and the AI agents can't open them. Every attachment is virus-scanned and opened in a reader with no network.
+
+![Friends and invitations (made-up data)](docs/guide/screenshots/34-friends.png)
+
+**To switch friends on:**
+
+1. Add the line `COMPOSE_PROFILES=friends` to `.env`. It starts three more containers: the mailroom, the file reader and the ClamAV virus scanner (about 1.5 GB more memory).
+2. Connect a Gmail mailbox: turn on 2-Step Verification, create an [app password](https://myaccount.google.com/apppasswords), and make a file named `mail.env` next to `docker-compose.yml`:
+   ```
+   MAIL_ADDRESS=you@gmail.com
+   MAIL_APP_PASSWORD=................
+   MAIL_TEST_ONLY=1
+   ```
+   Only the mailroom reads this file: the crew and the app never see the password.
+3. Run `docker compose up -d --build`. **Inbox → Email and quarantine** shows when it's working.
+
+Test mode (`MAIL_TEST_ONLY=1`) sends every email meant for a friend to you instead, marked TEST. Set it to `0` when you're happy. `MAIL_TEST_ALLOW=a@x.com,b@y.com` lets those addresses get real email while test mode is on.
 
 ## Configure (optional)
 
@@ -65,12 +113,14 @@ Settings go in a file named `.env` next to `docker-compose.yml`, one per line. A
 
 | Line in `.env` | What it does |
 |---|---|
+| `APP_PASSWORD='...'` | The app's password (user name `crew`) |
+| `COMPOSE_PROFILES=friends` | Switches on friends: the mailroom, file reader and virus scanner |
 | `TZ=Europe/Berlin` | Your time zone, so dates and interview times match yours (default UTC) |
 | `APP_PORT=8090` | Use another port if 8080 is taken |
 | `APPLYCREW_MEM=8g` | The most memory ApplyCrew may use (default 6g) |
 | `ANTHROPIC_API_KEY=...` (or `OPENAI_API_KEY`, `GEMINI_API_KEY`) | Use an API key instead of signing in |
 
-Everything else, such as how often rounds run, which agent does what, and phone alerts, is set in the app under **Schedule and agent**.
+Everything else, such as how often rounds run, which agent does what, and phone alerts, is set in the app under **Settings**.
 
 ## See how your search is going
 
@@ -78,8 +128,8 @@ Everything else, such as how often rounds run, which agent does what, and phone 
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/guide/screenshots/30-performance.png" alt="How far applications get, and which channels work"><br><sub><b>Performance</b>: where applications stop, and the reply rate of each channel</sub></td>
-    <td width="50%"><img src="docs/guide/screenshots/31-market-skills.png" alt="Skills the market asks for, grouped, green if your CV has them"><br><sub><b>Market skills</b>: green if your CV names it, orange if not</sub></td>
+    <td width="50%"><img src="docs/guide/screenshots/30-performance.png" alt="How far applications get, and which channels work"><br><sub><b>How far applications get</b>: where they stop, and the reply rate of each channel</sub></td>
+    <td width="50%"><img src="docs/guide/screenshots/31-market-skills.png" alt="Skills the market asks for, grouped, green if your CV has them"><br><sub><b>What the market asks for</b>: green if your CV names it, orange if not</sub></td>
   </tr>
 </table>
 
@@ -88,7 +138,7 @@ Everything else, such as how often rounds run, which agent does what, and phone 
 | To do this | Do this |
 |---|---|
 | Open the app | Open Docker Desktop, then go to http://localhost:8080 |
-| Back up your files | **Schedule and agent** → **Backup** |
+| Back up your files | **Settings** → **Backup** |
 | Stop | `docker compose down` |
 | Start | `docker compose up -d` |
 | Update | `git pull`, then `docker compose up -d --build` |
@@ -103,7 +153,9 @@ Everything else, such as how often rounds run, which agent does what, and phone 
 | The page won't open | Check Docker Desktop is open, then run `docker compose up -d` |
 | `port is already allocated` | Add `APP_PORT=8090` to `.env` and open http://localhost:8090 |
 | Rounds don't start | The side panel says what's missing: setup, a sign-in, or rounds paused |
-| A run failed | **Agent activity** shows the reason |
+| A run failed | **Settings** → **Activity** shows the reason |
+| Approve is greyed out | Set `APP_PASSWORD` in `.env` (see Set it up) |
+| The Email page says the mailroom isn't running | Add `COMPOSE_PROFILES=friends` to `.env`, then `docker compose up -d` |
 
 More fixes are in the [user guide](docs/GUIDE.md#troubleshooting).
 
@@ -126,7 +178,7 @@ To get an email for each new version as well, click **Watch** → **Custom** →
 - It never creates accounts, types passwords or pays for anything.
 - Your files stay on your computer. What the agent reads goes to the AI provider you sign in to.
 - Job sites have their own rules, and some may limit accounts that use automation. You're responsible for what is sent in your name.
-- Friends run their own copy with their own accounts. Never share your `.env`, backups or data.
+- Friends you invite never use your sign-ins, and their data is kept apart from yours. Never share your `.env`, `mail.env`, backups or data.
 - Found a problem? [Open an issue](https://github.com/MohammadElsayedFahmy/ApplyCrew/issues).
 
 Everything else (each page, agents, security, troubleshooting) is in the [user guide](docs/GUIDE.md). Developers: [CONTRIBUTING.md](CONTRIBUTING.md).

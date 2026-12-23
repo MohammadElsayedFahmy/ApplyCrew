@@ -1,5 +1,150 @@
 # Changelog
 
+## 1.74 (23 December 2026)
+
+This version brings in everything from 1.57 to 1.73 below: approvals, friends, the job pool and end-of-day emails.
+
+- **Friends are optional.** The mailroom, file reader and virus scanner start only with `COMPOSE_PROFILES=friends` in `.env`, so if you never invite a friend the app uses no extra memory. Friends write "ApplyCrew" in the subject. See the guide's Friends section.
+- **Set a password first.** Approving applications and inviting friends need `APP_PASSWORD` in `.env`.
+- **The Email page says how to start the mailroom** when it isn't running.
+
+## 1.73 (23 December 2026)
+
+- **Your end-of-day email isn't lost if the mailbox is down at 20:00.** It goes once the mailbox is back that evening. If there's no news at 20:00, news later that evening still gets it. Still one a day.
+
+## 1.72 (23 December 2026)
+
+- **Friend emails stay in one conversation.** Every email the app sends a friend (welcome, confirmation, job links, end-of-day and weekly summaries, replies to their commands) now goes as a reply in their own Gmail conversation: the latest email they sent, or else the invitation. Before, each one started a new conversation.
+
+## 1.71 (23 December 2026)
+
+- **Friends' data stays theirs.**
+  - Friend runs and tailoring no longer leave a saved transcript.
+  - No agent can read old transcripts, other runs' logs or friends' logs, including your own rounds.
+  - A job posting's company, title or location can no longer add lines of its own to someone's to-do list or a friend's email.
+- **Fixes.**
+  - An invitation sent at the same moment someone joined is no longer lost from the list.
+  - The crew writes dates in your time zone, so the end-of-day email counts the right day.
+  - A reply from Outlook no longer has the pasted invitation read as the friend's answers.
+  - A name without Latin letters gets "Resume" in file names, not "_Resume.pdf".
+  - One email the app can't handle no longer holds up all the others.
+- **Faster.** With 20 friends, the 20:00 end-of-day check went from over a second to 65 ms. Approvals, Today and a friend's page load about a third faster.
+- **Better job pool matching.**
+  - A title must name the kind of work: a Data Engineer job no longer goes to a Data Analyst, nor a Product Manager job to a Project Manager.
+  - Places someone ruled out are never offered, even remote ones.
+  - Places match as whole words, so Oman isn't Romania.
+  - "The Gulf", "Europe" and countries reach their cities.
+
+## 1.70 (23 December 2026)
+
+- **A yes in the first reply counts.** The invitation asks for yes on a line of its own in the same reply as the resume and answers; the app now confirms the friend at once when everything is there. The "you're all set" email now carries their details and their master resume. A resume rebuilt from a PDF is still sent for them to check first.
+- **Long answers stay whole.** Mail programs wrap long lines; an answer now runs until a blank line or the next number, so a roles list or a places answer over two or three lines is kept in full.
+- **Places someone ruled out aren't matched.** In the job pool, "excluding South Asia, Central Asia and Israel" no longer counts those as places they want.
+
+## 1.69 (23 December 2026)
+
+- **End-of-day emails.** After 20:00 your time, on days with news, each active friend gets one email confirming the jobs applied to for them that day (title, company, link), how many were emailed to them to apply themselves, any questions waiting for them, and their progress. One a day, never one per application; "no summary" stops it. You get one combined email covering your applications and every friend's day, with the skills their jobs ask for that their resume lacks. The weekly market email is unchanged.
+- The "you're all set" email follows the automatic-sending switch and mentions the end-of-day email.
+- **A friend's page on a phone:** the line under each tile shows (including the job pool split), and the skills table fits the screen.
+
+## 1.68 (23 December 2026)
+
+- **A shared job pool, to save tokens.** Every job a round reads, yours or a friend's, skipped ones too, is saved once in a job pool and offered again to each profile it fits, so the crew searches and reads fewer pages.
+  - Runs add each job with `log_append.py jobs`. It accepts only the job's own fields: link, company, title, location, the posting's text and whether it's closed. Only the app writes the pool.
+  - The pool keeps one entry per job. It recognises the same link with tracking parts removed, and the same company, title and location. A job leaves the pool 30 days after it was found, or when a run finds it closed.
+  - No personal data goes in. Names, phone numbers, email addresses, your private terms, and what a signed-in job board says about you are removed from the posting's text. Who has which job isn't stored in the pool: the app works it out from each person's own records.
+  - Before a friend's round, code (no AI) scores pool jobs against their roles, places, remote preference and skills. Jobs already in their lists, or that you rejected for them, are skipped. Jobs at or above the score set in Settings (50% to start) go to the round. A job on a site with no sign-in goes on the round's to-do list with its saved text: the crew prepares it from that text, opens the page only to fill the form, and gives its usual score. A job that needs a sign-in goes on their list to apply themselves, in the same email as before, with no AI run. The 70% rule for automatic approval and the truth check are unchanged.
+  - Your own rounds take matching pool jobs first, sign-in sites included.
+  - **One job, one person.** Once a pool job is prepared or emailed for someone, nobody else gets it, unless you turn on "Let two people apply to the same job" in Settings (off by default).
+  - **Searching less.** A friend's round searches the web only when the pool gives fewer than 5 good matches, and only for the roles and places the pool lacks. When nothing is left to prepare or search, no AI run happens at all.
+  - Each round's log and the friend's history say "N from the job pool, M from new searches". Each friend's small dashboard shows the totals.
+  - No AI agent can change the pool, and friend runs can't read it. All the existing read blocks stay as they were.
+  - Code matching is strict about place and role: a job somewhere they didn't name, and not remote, never matches; "UI/UX Designer" is one role; words like Associate, Junior or Intern don't count as a role.
+  - One job, one person also covers jobs a friend's own search finds: one already prepared or emailed for someone else isn't kept for them.
+  - Each friend's small dashboard has a fifth tile: jobs found for them, from the pool and from new searches.
+
+## 1.67 (23 December 2026)
+
+- **A small dashboard on each friend's page:** applications sent (and this week), waiting for you, going out, and jobs emailed to them to apply themselves.
+- **Shorter Friends list:** one row per person with their invitation status, applications sent and state. The big tiles are gone.
+- **The profile switcher works on every page.** Picking a friend on Inbox, Interviews, Settings or Your resume opens their page; Approvals still filters to them. Picking You or Everyone on a friend's page goes back to Today or Friends.
+
+## 1.66 (23 December 2026)
+
+- **Friends progress dashboard.** The Friends page opens with four tiles (Invited, Joined, Active, Applications sent with this week's count) and one row per person: their invitation status (sent, replied, accepted, expired, or wrote in by themselves), applications sent, waiting for you, going out, jobs sent to them to apply themselves, missing details, and their state. Invited people who haven't joined yet are listed too.
+
+## 1.65 (23 December 2026)
+
+- **Stay logged in for 6 hours.** After you log in once, the app remembers that browser for 6 hours, even after it's closed and reopened, then asks again. The login is signed with your password and can't be read by scripts or used from other websites. Changing APP_PASSWORD logs every browser out.
+
+## 1.64 (23 December 2026)
+
+- **Page wording follows the automatic-sending switch.** Friends, Approvals and each friend's page no longer say you approve every application while the switch is on.
+- Today says "remove them" for a new friend, since Remove no longer blocks.
+
+## 1.63 (23 December 2026)
+
+- **Send applications that fit without asking me.** This is a new switch in Settings, off by default. When it's on, the app approves a new application by itself if:
+  - the match is 70% or more;
+  - every line of the letter and answers can be traced to the resume;
+  - for a friend's application, the site needs no sign-in.
+
+  It covers your applications and your friends'. Anything else waits on Approvals, which says why. Applications you already rejected or edited are left alone.
+- The invitation explains how applications are checked, depending on that switch.
+
+## 1.62 (23 December 2026)
+
+- **Jobs that need a sign-in go to the friend.** When a good fit for a friend needs a sign-in (LinkedIn, Indeed, Workday and similar) or an email application, the app emails them the link to apply themselves. It sends one email per round, never the same job twice, and nothing while they're paused or stopped. Their page lists what was sent.
+- **The invitation has no sign-off any more.** Your mailbox adds its own signature. "Signed by" is now "Your name, as they know you".
+- **Friends page layout.** The invite form is aligned at every width. The preview shows the whole invitation with To and Subject laid out clearly, and the invitations list no longer spills out of its box.
+
+## 1.61 (23 December 2026)
+
+- **Remove no longer blocks anyone by itself.** "Remove and block" is now "Remove", with an "Also block their address" box that starts unticked. The app only blocks an address when you choose to.
+- **The invitation page says why its buttons are off.** With no app password, it explains how to set one in `.env`. If email isn't connected, it says that instead.
+
+## 1.60 (23 December 2026)
+
+- **A simpler layout.** Six menu items, and a profile switcher in the same place on every page.
+- **Today answers "What needs me now?"** at the top. The setup checklist folds away once it's done.
+- **Approvals on one screen.** The list sits on the left and the application on the right. The next one opens by itself after you decide. Keys: A approve, E edit, R reject, J/K next and previous. Bulk approval is gone, so you approve one at a time, and a reject needs a reason.
+- **"Send now?" confirmation** before an approved application goes out.
+- **Friend profiles.** Each friend has a page with their files, answers, applications and history. Data is encrypted at rest with a key kept outside backup.zip; Settings can save and restore the key. Friends can reply yes, no summary, pause, resume or stop, and Remove and block deletes a profile.
+- **Runs for friends.** Each one gets its own folder, holding only that friend's data, and a fresh browser with no sign-ins. The run never uses your accounts and is deleted when it ends.
+- approved.py refuses a friend's application on sites that need an account, or by email.
+- approved.py refuses an application approved for another person.
+- approved.py refuses a resume file that isn't the exact one you approved (it checks the file's fingerprint).
+- **Master resume.** A friend's CV becomes a clean Word master, checked word for word against the original. You and the friend confirm it, and the welcome email attaches it.
+- **Tailoring for friends.** When a job matches 70% or more, the master is reordered and its summary rewritten from the friend's own lines, then made into a PDF. If anything fails, the master goes instead. Approvals shows what changed.
+- **Truth check.** Cover letter and form-answer lines that can't be traced to the resume or confirmed answers are marked. Approve stays off until you edit those lines, and an edited letter is checked again.
+- **Skills-gap report** on each friend's page and for everyone on Friends. Friends get a weekly email when it changes, and can confirm a skill by replying "used X: where".
+- Your own Claude runs may no longer read the mail folder, the reader's folder or friends' run folders, and no longer have cat, head or tail.
+- Codex and Gemini may not read friends' run folders. Gemini may not read the mail folder or the reader's folder.
+- The crew's browser refuses file:// addresses.
+- The cryptography library was added to encrypt friends' data.
+- LibreOffice was added to the reader container to make resume PDFs. The app image is now about 3.6 GB.
+- The app can now reach the reader's folder.
+
+## 1.59 (23 December 2026)
+
+- **Invite a friend.** The new Friends page writes an invitation for you (preview first, nothing sent until you choose), asks for everything the crew needs in one email, and sends it from your mailbox, or records that you sent it yourself. Limits: one invitation per address every 30 days and 10 a day. One reminder after 3 days, then it expires at 14.
+- **Replies to invitations come in safely.** A reply in the invitation's thread counts even if the subject changed, but only from the invited address; anyone else is quarantined. Invited friends don't count toward the 5 new people a day.
+- The crew's inbox checks skip emails from friends and invited people: the mailroom handles them.
+- Approving now says plainly when an application can't go out yet (paused, setup not finished, or no AI agent signed in).
+- Blocking an address with an empty box now explains what to type instead of showing an error.
+- The invitation's "Signed by" is filled from your profile's name in more layouts.
+
+## 1.58 (23 December 2026)
+
+- **Email intake with security checks (the mailroom).** Two new containers do the email work: the mailroom, which alone holds the Gmail app password (in `mail.env`), and a reader with no network that opens attachments, plus a ClamAV virus scanner. Every email whose subject is "ApplyCrew" or "ApplyCrew" is checked: Gmail's own SPF, DKIM and DMARC verdict; newsletters and automatic replies skipped; a blocked senders list; at most 10 emails per sender and 5 new people a day; only real PDF and Word files up to 10 MB, scanned before they're opened, without macros, scripts, embedded files or passwords. Anything that fails goes to the new Email and quarantine page, is never processed, and you get an email. Every check is logged.
+- **Approve by email.** An email lists the applications waiting for you, at most every 4 hours in your daytime. Reply "approve" or "reject" with the numbers; only replies sent from your own account, in that email's thread, count.
+- **Test mode.** Until you set `MAIL_TEST_ONLY=0`, every email meant for someone else comes to you instead, marked TEST.
+- The crew's inbox check now leaves the mailroom's emails alone and can't download Gmail attachments.
+
+## 1.57 (23 December 2026)
+
+- **You approve every application before it's sent.** Rounds now prepare applications and stop before sending. A new page, Approve applications, shows each one with the job, company, location, link, match score and reason, the resume, the cover letter and every form answer, with Approve, Edit, Reject and Approve selected. Approving starts a sending run that sends exactly the version you approved: if anything changed after you approved it, the form asks something new, the job has closed, or the page isn't on the approved site or a known hiring platform, it stops and tells you. Reasons you give for rejecting are passed to the crew so it prepares fewer jobs like those. Approving needs the app's password (`APP_PASSWORD` in `.env`), and the crew can't write the approvals.
+
 ## 1.56 (23 December 2026)
 
 - **Inbox checks find the replies that still need you.** To see which replies still needed an action, the crew wrote its own small program, which an unattended run isn't allowed to run, so that check was skipped. A new script, `scripts/open_actions.py`, lists each job's newest email from the last 30 days that has no decision yet and that you haven't cleared, and the inbox check now uses it.

@@ -156,6 +156,13 @@ def market_skills():
     texts = [t.lower() for t in map(_jd_text, jobs()) if t.strip()]
     cv = " ".join(open(os.path.join(dp, n), encoding="utf-8", errors="replace").read().lower()
                   for dp in [os.path.join(A.WS, "profile", "cv_text")] if os.path.isdir(dp) for n in os.listdir(dp) if n.endswith(".txt"))
+    return skill_table(texts, cv)
+
+
+def skill_table(texts, cv):
+    """The skills these job descriptions ask for, ranked and grouped, and whether the resume text names each one."""
+    texts = [t.lower() for t in texts if t.strip()]
+    cv = cv.lower()
     out = []
     for group, skills in SKILLS.items():
         for name, rx in skills.items():

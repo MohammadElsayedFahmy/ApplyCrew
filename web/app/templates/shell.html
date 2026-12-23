@@ -4,8 +4,11 @@
 {% set icons = {
   'home': 'M3 11l9-8 9 8M5 10v10h14V10',
   'dashboard': 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
-  'replies': 'M4 4h16v16H4zM22 6l-10 7L2 6',
+  'replies': 'M22 12h-6l-2 3h-4l-2-3H2M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z',
   'waiting': 'M12 8v4l3 2M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z',
+  'approve': 'M9 12l2 2 4-4M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z',
+  'mail': 'M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z',
+  'friends': 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
   'prep': 'M22 10L12 5 2 10l10 5 10-5zM6 12v5c3 2 9 2 12 0v-5',
   'settings': 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
   'accounts': 'M15 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM4 21a8 8 0 0 1 16 0',
@@ -19,20 +22,17 @@
     <div class="sidetop">{{ logo() }}
       <button type="button" class="btn menu-btn" aria-expanded="false" aria-controls="menu">Menu</button></div>
     <div class="menubody" id="menu">
+    {% set section = {'person': 'friends', 'dashboard': 'home', 'application': 'home', 'waiting': 'home', 'resume': 'friends', 'tailored': 'friends',
+                      'mail': 'replies', 'questions': 'study', 'prep': 'study', 'setup': 'settings', 'accounts': 'settings',
+                      'account_signin': 'settings', 'logs': 'settings'}.get(nav, nav) %}
     <nav aria-label="App">
-      {% for group, links in [
-        ('Overview', [('home', 'Today' if setup_done else 'Home'), ('replies', 'Replies'), ('ask', 'Assistant')]),
-        ('Prepare', [('study', 'Interviews'), ('resume', 'Resume')]),
-        ('Settings', [('setup', 'Setup'), ('accounts', 'Accounts'), ('settings', 'Schedule and agent'), ('logs', 'Agent activity')])] %}
-      <span class="navlabel">{{ group }}</span>
-      {% for key, label in links %}
-      <a href="/{{ '' if key == 'home' else key }}" {% if nav == key or (nav in ('dashboard', 'application', 'waiting') and key == 'home') or (nav == 'account_signin' and key == 'accounts') or (nav in ('questions', 'prep') and key == 'study') or (nav == 'tailored' and key == 'resume') %}aria-current="page"{% endif %}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ icons[key] }}"/></svg>{{ label }}</a>
-      {% endfor %}{% endfor %}
+      {% for key, label in [('home', 'Today' if setup_done else 'Home'), ('approve', 'Approvals'), ('friends', 'People'), ('replies', 'Inbox'),
+                            ('study', 'Interviews'), ('settings', 'Settings')] %}
+      <a href="/{{ '' if key == 'home' else key }}" {% if section == key %}aria-current="page"{% endif %}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ icons[key] }}"/></svg>{{ label }}{% if key == 'approve' and to_approve %} <span class="pill s-needs_you" style="margin-left:auto">{{ to_approve }}</span>{% endif %}{% if key == 'replies' and quarantine_n %} <span class="pill s-needs_you" style="margin-left:auto" title="{{ quarantine_n }} in quarantine">{{ quarantine_n }}<span class="sr"> in quarantine</span></span>{% endif %}</a>
+      {% endfor %}
     </nav>
     <nav aria-label="Tools" style="border-top:1px solid var(--line);padding-top:14px">
-      <a href="{{ terminal_url }}" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-6-6-6M12 19h8"/></svg>Terminal <span class="muted small" style="margin-left:auto">↗</span></a>
-      <a href="{{ browser_url }}" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2c3 3 3 17 0 20M12 2c-3 3-3 17 0 20"/></svg>Crew's browser <span class="muted small" style="margin-left:auto">↗</span></a>
       {% if feedback_url %}<a href="{{ feedback_url }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Send feedback</a>{% endif %}
     </nav>
     {% set blocked = s.auto and setup_done and not agent_ok and not s.paused %}
@@ -70,6 +70,18 @@
     <script>(() => { const b = document.querySelector('.update'), k = 'update-later-' + b.dataset.v;
       if (localStorage.getItem(k) === new Date().toDateString()) b.hidden = true;  // "Later" hides it until tomorrow
       b.querySelector('[data-later]').onclick = () => { localStorage.setItem(k, new Date().toDateString()); b.hidden = true; }; })();</script>{% endif %}
+    {% set tabs = {'friends': [('/friends', 'Friends and invitations', ('friends', 'person')), ('/resume', 'Your resume', ('resume', 'tailored'))],
+                   'replies': [('/replies', 'Replies', ('replies',)), ('/mail', 'Email and quarantine', ('mail',))],
+                   'settings': [('/settings', 'Schedule and agent', ('settings',)), ('/accounts', 'Accounts', ('accounts', 'account_signin')),
+                                ('/setup', 'Setup', ('setup',)), ('/logs', 'Activity', ('logs',)), (terminal_url, 'Terminal ↗', ()), (browser_url, "Crew's browser ↗", ())]}.get(section) %}
+    <div class="pagebar">
+      {% if tabs %}<nav class="tabs" aria-label="In this section">{% for href, label, navs in tabs %}<a href="{{ href }}" {% if nav in navs %}aria-current="page"{% endif %}{% if not navs %} target="_blank" rel="noopener"{% endif %}>{{ label }}</a>{% endfor %}</nav>{% else %}<span></span>{% endif %}
+      <div class="row" style="--gap:8px">{% set who = (friends_list|selectattr('id', 'eq', showing)|first) %}
+        <details class="who switcher"><summary title="Whose data is on screen">Showing: <strong>{{ person_label(who) if who else ('Everyone' if showing == 'all' else 'You') }}</strong></summary>
+          <div class="menu" role="list">{% for v, l in [('you', 'You'), ('all', 'Everyone')] %}<a role="listitem" href="/show?who={{ v }}&back_to={{ request.url.path|urlencode }}" {% if showing == v %}class="on"{% endif %}>{{ l }}{% if showing == v %}<span class="sr"> (showing)</span>{% endif %}</a>{% endfor %}
+            {% for f in friends_list %}<a role="listitem" href="/show?who={{ f.id }}&back_to={{ request.url.path|urlencode }}" {% if showing == f.id %}class="on"{% endif %}>{{ person_label(f) }}{% if showing == f.id %}<span class="sr"> (showing)</span>{% endif %}</a>{% endfor %}</div></details>
+        <a class="btn ghost" href="/ask" {% if nav == 'ask' %}aria-current="page"{% endif %}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ icons['ask'] }}"/></svg>Ask</a></div>
+    </div>
     {% block content %}{% endblock %}
     <script>(() => {  // tell the app your time zone once, so every time shows in yours
       const z = Intl.DateTimeFormat().resolvedOptions().timeZone;

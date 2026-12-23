@@ -9,6 +9,13 @@ deny_read = [
   "/data/home/.codex/auth.json",
   "/data/home/.gemini/**",
   "/data/home/.kasmpasswd",
+  "/data/home/.claude/projects/**",  # Claude's transcripts: earlier friend runs held their data
   "/data/chrome/**",
   "/tmp/nginx.conf",
+  "/mail/**",
+  "/reader/**",
+  "/data/people/**",
+  "/data/runs/**",
+  "/data/logs/*-friend-*",  # what friends' runs printed
+  "/data/people.key",
 ]

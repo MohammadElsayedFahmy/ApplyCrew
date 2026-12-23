@@ -167,7 +167,6 @@ for p_ in paused: p_["reason"] = scrub(p_["reason"]); p_["job"] = scrub(p_["job"
 # ---- EMPLOYER REPLIES: tracker/replies.jsonl holds the private record (with Gmail links); only a scrubbed copy goes public.
 URL = re.compile(r"https?://\S+|www\.\S+")
 def public_text(t): return scrub(URL.sub("", t or "")).strip()
-def norm(t): return re.sub(r"[^a-z0-9؀-ۿ]+", "", (t or "").lower())
 def spaced(t): return " " + " ".join(re.findall(r"[a-z0-9\u0600-\u06ff]+", (t or "").lower())) + " "
 def words(t): return set(re.findall(r"[a-z0-9]+", (t or "").lower()))
 def match_row(reply):

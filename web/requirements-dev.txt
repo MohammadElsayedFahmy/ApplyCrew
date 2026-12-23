@@ -1,3 +1,0 @@
-# For running tests/test_app.py (not installed in the app image)
--r requirements.txt
-httpx2
