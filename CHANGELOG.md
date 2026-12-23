@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.56 (23 December 2026)
+
+- **Inbox checks find the replies that still need you.** To see which replies still needed an action, the crew wrote its own small program, which an unattended run isn't allowed to run, so that check was skipped. A new script, `scripts/open_actions.py`, lists each job's newest email from the last 30 days that has no decision yet and that you haven't cleared, and the inbox check now uses it.
+
 ## 1.55 (22 December 2026)
 
 - **Gmail stays signed in through restarts and updates.** The crew's browser tried to sign itself in to Google whenever you signed in to Gmail, and when it started again it signed Gmail out on the web. A browser policy now turns off the browser's own Google sign-in and sync, so updates and restarts leave your Gmail sign-in alone. You still sign in to Gmail on the website as before.
