@@ -2,20 +2,21 @@
 # them). Every agent runs as the same Linux user, so without this a tricked Codex could read the other agents' saved
 # sign-ins, the screen password or the browser's cookies. Codex's sandbox (bubblewrap) hides these paths from every
 # command it runs; Codex itself still reads its own sign-in. Keep in step with the sign-in files in AGENTS (agents.py):
-# a test checks they are all listed.
+# a test checks they are all listed. Name a folder itself, never "folder/**": Codex turns a pattern into one rule per
+# file inside, and the browser's thousands of files then stop it from starting ("Exceeded maximum number of arguments").
 [permissions.filesystem]
 deny_read = [
   "/data/home/.claude/.credentials.json",
   "/data/home/.codex/auth.json",
-  "/data/home/.gemini/**",
+  "/data/home/.gemini",
   "/data/home/.kasmpasswd",
-  "/data/home/.claude/projects/**",  # Claude's transcripts: earlier friend runs held their data
-  "/data/chrome/**",
+  "/data/home/.claude/projects",  # Claude's transcripts: earlier friend runs held their data
+  "/data/chrome",
   "/tmp/nginx.conf",
-  "/mail/**",
-  "/reader/**",
-  "/data/people/**",
-  "/data/runs/**",
+  "/mail",
+  "/reader",
+  "/data/people",
+  "/data/runs",
   "/data/logs/*-friend-*",  # what friends' runs printed
   "/data/people.key",
 ]

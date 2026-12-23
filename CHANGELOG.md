@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.75 (24 December 2026)
+
+- **OpenAI Codex starts again.** Once the crew's browser had saved a few thousand files, Codex stopped with "Exceeded maximum number of arguments 9000". The rules that hide your sign-ins, browser data and friends' data from it now name whole folders instead of every file inside. The same things stay hidden.
+
 ## 1.74 (23 December 2026)
 
 This version brings in everything from 1.57 to 1.73 below: approvals, friends, the job pool and end-of-day emails.
