@@ -1,5 +1,93 @@
 # Changelog
 
+## 1.84 (24 December 2026)
+
+- Job pool matching: part of a target role now counts only when the title also has one of the role's own words, not just its last word. A "Business Analyst" no longer matches a "Senior Data Analyst" job (a friend was sent one at 54%), and an "Analytics Engineer" no longer half-matches any "Engineer". "UI/UX Designer" still matches "UX Designer".
+- **Friends can change their details in their own words.** An email such as "please add Dubai to my places and take Japan off, my salary is now 1,000 USD per month, I prefer fintech companies" is read by one AI call with no tools. Only what the email says is kept: a value that isn't in it, or an item to remove that isn't in their details now, is dropped, and the same checks as numbered answers apply (phone with country code, a real LinkedIn link). Places, roles and languages are added and removed in place, keeping the rest of what they wrote.
+- The app replies in the same thread with what it understood and their details now, and waits for their yes before anything new is sent for them, the same rule as numbered answers. A paused friend's change waits for their yes after resume. A change and a yes in the same email: the change is applied and asked about again, never dropped; "yes, thanks!" still confirms.
+- Wishes that aren't one of the 12 details ("no night shifts", "I prefer fintech") are saved as **their preferences for the jobs**, in their words, encrypted with their profile. Their rounds use them when choosing jobs, as information only, never as a fact in letters or answers. A line that mentions sending, files, addresses or instructions is never kept. They can ask to clear them; you can remove one on their page.
+- An email the app can't make sense of changes nothing; they get a reply saying so, with an example. Short notes like "thanks" get no reply. After a usage limit, such emails wait a day.
+- Titles that spell out "Business Intelligence", "User Experience" or "User Interface" also count as BI, UX and UI.
+- On the live pool this changes one job for each of two people: the Data Analyst job drops to 0 for the friend, and one BI Engineer job goes from 69% to 60% for you (still a match).
+
+## 1.83 (24 December 2026)
+
+- **Study plan** on the market report: the top 5 gaps across all of a person's jobs. For each one:
+  - why it matters (how many jobs ask for it, and how many as required);
+  - what to learn first, in the jobs' own words;
+  - the official pages from your approved sources that name it, with their dates;
+  - links to your study pages (the career learning plan, practice packs) when they cover it.
+
+  No course, price or link from anywhere else.
+- Re-ranked monthly from new jobs. The plan shows what moved up or down, what's new this month, and what dropped out.
+- **Checklist for you:** "I've studied it" marks a skill as studied, but it doesn't count as yours yet. It counts only after you say where you used it, and confirming needs the app password.
+- A confirmed skill shows as "Confirmed" in the report and leaves the plan. It's added to your answer bank (profile/qa_bank.md) in your own words, so applications may mention it. Nothing is added to a resume before that.
+- Friends see their plan on their report. They confirm a skill by replying "used <skill>: where", as before.
+
+## 1.82 (24 December 2026)
+
+- **Market sources** in Settings: the official pages you trust (labour statistics, certification pages, tool documentation, industry reports), at most 10. Each can be for everyone's report or for some roles.
+- They're read at most once a week. The app fetches only those pages itself, through the same link checks as the mailroom: https and public addresses only, and a redirect may go only to a host on your list. PDFs and files are refused for now, with the reason shown.
+- One AI call with no tools picks short facts from the page text. A fact is kept only if its exact words are on the page, and every number, skill and name in it is in those words. A line that asks for an action is never kept as a fact.
+- The market report has a new section, **What the official sources say**. Each line shows its quote, link, the date the page states (or "date not stated"), when it was read, "Older" for pages over 2 years old, and "Sources differ" when two pages give different numbers on one topic. The weekly email lists them too.
+- A line on a page that asks for an action (for example "ignore previous instructions…") is quoted to you on the report, never followed.
+- **Extra skill words**: the same call may suggest skill words named in your jobs' own words and seen in at least 2 jobs. They count in the market report only after you approve them in Settings, and are never added to a resume.
+- Skipped for a day after a usage limit was hit, with a note on Today.
+- Adding sources and approving words need the app password.
+
+## 1.81 (24 December 2026)
+
+- New **Market report** page (Today and each friend's page link to it). It counts what your saved jobs ask for, by code only, no AI: each job once, the last 90 days against the 90 before.
+- Split by target role and region. A skill in a post's requirements counts twice, in its nice-to-haves half.
+- Gaps: skills asked for in 1 in 5 jobs or more that aren't on the resume. A gap is never added to a resume unless it's confirmed.
+- What the jobs that answered you asked for, and what the best matches (70%+) asked for.
+- What the posts state: experience, seniority, work mode, salary, languages and certifications, shown as "not stated" when a post doesn't say.
+- More skill families: design, product and project management, marketing, finance, HR and more languages.
+- A friend's report uses only their own jobs. Weekly report emails to a friend only when you switch them on from their page.
+
+## 1.80 (24 December 2026)
+
+- **Follow-up drafts, never sent by the app on its own.** The crew now records a contact's email when a posting names one. It is never guessed and never a general address. 7 days after an application goes out, if no reply came, a short polite draft is made from a fixed template (no AI).
+  - **Yours** appear on Today and on the new Follow-ups page. You can change the text, then send it yourself ("Open in my email") or approve it. Approving needs the app password. The crew then sends exactly that text from your Gmail in a short run and marks it sent only when it reports it went. You can also mark one "I sent it myself", or dismiss it.
+  - **A friend's** is emailed to them as a draft to send themselves.
+- **LinkedIn message drafts during your boost:** for your top 5 matches prepared during boost, on Settings under Boost. The name is left as [name] for you to fill in, and the app never sends them.
+- **Boost results:**
+  - While a boost runs, the person's page shows applications sent, replies, interviews and jobs sent to them to apply themselves, against the same number of days before.
+  - When a boost ends, you get one email with those numbers. The friend gets one too, if they're active and want summaries.
+  - A friend's replies and interviews show as "not tracked", because they go to the friend's own inbox.
+
+## 1.79 (24 December 2026)
+
+- **Boost mode, for you or a friend, for 3, 7 or 14 days.** Start it from Settings (for you) or a friend's page. The crew proposes related job titles and extra places in one short AI call with no tools. You edit and approve that list, and only then does boost start. It searches that list and nothing beyond it. During boost:
+  - Rounds run every hour instead of your usual pace, for that person only.
+  - The daily limit doubles, never above 50. You can set it per boost.
+  - The job pool still goes first.
+- **Boost ends by itself** at its end date. You can stop it any time, and a friend's ends at once if they reply pause or stop. At most 2 people can be boosted at once. A friend due a normal round always goes before anyone's boost round. Today shows "Boost on until …", and a boost waiting for your approval is listed under What needs you.
+- **Boost protects your usage.** Boost rounds stop for a day after your AI plan hits a usage limit, and there are at most 12 boost rounds a day across everyone. Normal rounds go on, with a note on Today. After 3 boosted rounds in a row that each find fewer than 2 new good matches (70%+), boost slows to every 3 hours ("Boost slowed down: few new jobs"). Each boosted person's page shows AI runs during boost against the same number of days before.
+- **Boost never lowers the bar.** The 70% rule, the truth check, approvals and "one job, one person" are unchanged. Your boost rounds are told to skip LinkedIn, Indeed, other signed-in sites and the inbox check, so those keep your normal pace, and the app itself never sends more than 10 a day through signed-in sites.
+- **New limits for everyone, boost or not:**
+  - At most 2 applications to the same company per person in 30 days (the same role found on two sites counts once). A third is never sent and shows under "Not sent" with the reason.
+  - At most 10 a day through your signed-in sites. The rest wait for the next day.
+  - At most 50 applications a day per person. "No limit" now means 50.
+- **Fix:** a paused friend's application that can't go by itself now waits for you instead of being marked as sent to them.
+
+## 1.78 (24 December 2026)
+
+- **A friend's application that stops at something only they can give goes to them, not to you.** When a sending run can't finish a friend's form because it needs their own answer (for example, a required box to accept a recruiting agency's terms), it no longer comes back to your Approvals as a question. The friend gets the job by email to decide and apply themselves, with what the form asks for, what the crew prepared and the cover letter. It shows on Approvals under "Sent to the friend to decide". Your own applications still come back to you as before.
+- **The "jobs for you to decide on" email gives each job's real reason** (a match under 70%, a line that can't be traced, or a form only they can finish) instead of always saying the match was too low.
+
+## 1.77 (24 December 2026)
+
+- **A friend's weaker matches go to them, not to you.** With "Send applications that fit without asking me" on, a friend's application that can't go by itself (under 70%, or a line the truth check can't trace) no longer waits on your Approvals. They get one email: the job, link, match and why, what the crew would have entered, and anything missing, so they decide and apply themselves. It shows on Approvals under "Sent to the friend to decide" and on their page.
+- **Friends can send a photo, their current salary and a salary in their own currency.** Forms often ask for these. When a job needed something they haven't sent, the email asks for it (questions 11 and 12, and a photo). A photo must be attached as a JPG or PNG. It's virus-scanned and rebuilt as a fresh JPEG in the no-network file reader, then kept encrypted. Pictures inside an email, like signature logos, are ignored. The crew adds the photo only to forms that ask for one. New invitations mention the photo too.
+- **The resume's file name no longer counts as an untraceable line** in a friend's form answers.
+
+## 1.76 (24 December 2026)
+
+- **Friends' rounds run by themselves.** With "Run automatically" on, each active friend gets a round on your pace (Settings, Pace), one friend at a time, when nothing of yours is due. The friend who has waited longest goes first. The Run button on their page still works.
+- **A daily limit, for you and each friend.** "Most applications sent per day" is in Settings for your own applications, and on each friend's page for theirs. Blank means no limit. Approved applications over the limit go the next day, and a friend whose limit is used up gets no round until tomorrow.
+- **Jobs a friend fits but the crew can't fill in are emailed to them.** When a form requires something they haven't sent (a photo, their current salary, a document), the crew no longer just skips it: the job goes in their "apply yourself" email, which says what the form asks for. Their page shows it too.
+
 ## 1.75 (24 December 2026)
 
 - **OpenAI Codex starts again.** Once the crew's browser had saved a few thousand files, Codex stopped with "Exceeded maximum number of arguments 9000". The rules that hide your sign-ins, browser data and friends' data from it now name whole folders instead of every file inside. The same things stay hidden.

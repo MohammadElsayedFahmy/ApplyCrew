@@ -84,9 +84,10 @@ After that the crew works on its own: an application round every few hours and a
 Invite a friend from **People → Friends and invitations**: the app writes the invitation and sends it from your mailbox. Friends install nothing. They reply with their resume and answers, or email your mailbox with the subject *ApplyCrew*, then confirm with "yes". After that:
 
 - the crew searches for them in a clean browser with none of your sign-ins, and applies only through forms that need no account;
-- jobs that need a sign-in (LinkedIn, Indeed, Workday and similar) are emailed to them, to apply themselves;
+- jobs that need a sign-in (LinkedIn, Indeed, Workday and similar), or whose form asks for something they haven't sent (a photo, their current salary), are emailed to them, with what's missing, to apply themselves;
 - their resume becomes a Word master. For jobs that match 70% or more, it's tailored, using only their own lines;
 - they get an end-of-day email with what was sent, and a skills-gap report when it changes;
+- they can change their details or job preferences by writing what to change in their own words; the app replies with what it understood and waits for their yes;
 - they can reply **pause**, **resume**, **stop** or **no summary** at any time.
 
 Their files and answers are stored encrypted, and the AI agents can't open them. Every attachment is virus-scanned and opened in a reader with no network.

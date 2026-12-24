@@ -150,12 +150,17 @@ def clamd_scan(data):
 
 
 def file_kind(name, data):
-    """'pdf', 'docx', or None for a type that isn't accepted. Raises ValueError when the content contradicts the name."""
+    """'pdf', 'docx', 'image' (a JPG or PNG photo), or None for a type that isn't accepted. Raises ValueError when the
+    content contradicts the name."""
     ext = os.path.splitext(name.lower())[1]
-    if ext not in (".pdf", ".docx"):
+    if ext not in (".pdf", ".docx", ".jpg", ".jpeg", ".png"):
         return None
     if len(data) > MAX_FILE:
         raise ValueError("it's larger than 10 MB")
+    if ext in (".jpg", ".jpeg", ".png"):
+        if not data.startswith(b"\x89PNG\r\n\x1a\n" if ext == ".png" else b"\xff\xd8\xff"):
+            raise ValueError("it isn't really a photo")
+        return "image"
     if data[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1":
         raise ValueError("it's password-protected or an old Word file")
     if ext == ".pdf" and not data.lstrip()[:5] == b"%PDF-":
@@ -230,7 +235,21 @@ def read_file(name, data):
     except ValueError as e:
         return {"ok": False, "reason": str(e), "text": ""}
     if not kind:
-        return {"ok": False, "reason": "only PDF and Word (.docx) files are accepted", "text": ""}
+        return {"ok": False, "reason": "only PDF and Word (.docx) files and JPG or PNG photos are accepted", "text": ""}
+    if kind == "image":  # decoded only here, in the reader, and kept as a fresh JPEG: nothing else of the original survives
+        from PIL import Image
+        Image.MAX_IMAGE_PIXELS = 40_000_000
+        try:
+            im = Image.open(io.BytesIO(data))
+            im.load()
+            im = im.convert("RGB")
+            im.thumbnail((1600, 1600))
+            out = io.BytesIO()
+            im.save(out, "JPEG", quality=88)
+        except Exception:  # Pillow raises many kinds for broken or oversized files
+            return {"ok": False, "reason": "it couldn't be opened as a photo", "text": ""}
+        import base64
+        return {"ok": True, "reason": "", "text": "", "image": base64.b64encode(out.getvalue()).decode()}
     if kind == "docx":
         bad = docx_problem(data)
         if bad:
@@ -373,7 +392,7 @@ def check_file(name, data, scan=clamd_scan):
     if not clean:
         return False, f"the virus scanner flagged it ({verdict})", ""
     r = read_isolated(name, data)
-    return r["ok"], r["reason"], r["text"]
+    return r["ok"], r["reason"], r.get("image") or r["text"]  # a photo: its fresh JPEG, base64
 
 
 # ---------------------------------------------------------------- links: https only, public addresses only, no programs
@@ -544,14 +563,24 @@ def process(raw, labels, gm_id, st, scan=clamd_scan, via=None):
     for part in msg.iter_attachments():
         name = os.path.basename(str(part.get_filename() or "file"))[:120]
         data = part.get_payload(decode=True) or b""
+        pic = os.path.splitext(name.lower())[1] in (".jpg", ".jpeg", ".png")
+        if pic and part.get_content_disposition() != "attachment":  # a picture in the email itself, such as a signature logo
+            audit(key, sender, "attachment", "ignored", f"{name}: a picture in the email, not an attached photo")
+            continue
         res = check_file(name, data, scan)  # ConnectionError when the scanner is down: retried next time
         if res is None:
-            audit(key, sender, "attachment", "ignored", f"{name}: not a PDF or Word file")
+            audit(key, sender, "attachment", "ignored", f"{name}: not a PDF, Word file or photo")
             continue
         good, reason, text = res
+        if pic and not good and not reason.startswith("the virus scanner"):  # a broken picture is skipped, not held
+            audit(key, sender, "attachment", "ignored", f"{name}: {reason}")
+            continue
         audit(key, sender, "attachment", "pass" if good else "fail", f"{name}: {reason or 'clean'}")
         if not good:
             return quarantine("attachment", f"{name}: {reason}")
+        if os.path.splitext(name.lower())[1] in (".jpg", ".jpeg", ".png"):  # keep only the reader's fresh copy
+            import base64
+            data, text, name = base64.b64decode(text), "", os.path.splitext(name)[0][:100] + ".jpg"
         digest = hashlib.sha256(data).hexdigest()
         stored = path("files", digest + os.path.splitext(name)[1].lower())
         if not os.path.exists(stored):

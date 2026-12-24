@@ -23,7 +23,12 @@
   {% elif p.state == 'waiting_yes' %}<p class="body" style="margin:0">Everything is here. Waiting for them to reply yes to confirm their details.</p>
   {% else %}<p class="body" style="margin:0">Confirmed{{ ' ' ~ p.confirmed|when if p.confirmed }}. {% if auto_approve() %}Their applications that fit go out by themselves; the rest wait for you on <a href="/show?who={{ p.id }}&back_to=/approve">Approvals</a>.{% else %}Their applications appear on <a href="/show?who={{ p.id }}&back_to=/approve">Approvals</a> for you to approve, one by one.{% endif %}</p>
     <form method="post" action="/people/{{ p.id }}/run" class="row" style="--gap:12px"><button class="btn primary">Run a round for them</button>
-      <span class="small muted">Claude Code searches company career pages for them in a clean browser with none of your sign-ins, and prepares applications{% if auto_approve() %}: the ones that fit then go out by themselves, the rest wait for you{% else %} for you to approve. Nothing is sent{% endif %}.</span></form>{% endif %}
+      <span class="small muted">Claude Code searches company career pages for them in a clean browser with none of your sign-ins, and prepares applications{% if auto_approve() %}: the ones that fit then go out by themselves, the rest wait for you{% else %} for you to approve. Nothing is sent{% endif %}.</span></form>
+    <p class="small muted" style="margin:0">{% if s.auto %}Their rounds also run by themselves, every {{ '%g'|format((s.round_hours or 3)|float) }} hours.{% else %}Rounds run by themselves only when "Run automatically" is on in <a href="/settings#pace">Settings</a>.{% endif %}</p>{% endif %}
+    {% if p.state != 'removed' %}<form method="post" action="/people/{{ p.id }}/limit" class="row" style="--gap:8px;align-items:flex-end">
+      <label class="field" style="max-width:240px">Most applications sent per day<input type="number" name="daily_limit" min="0" max="50" step="1" placeholder="50" value="{{ p.daily_limit or '' }}"></label>
+      <button class="btn">Save</button><span class="small muted">Approved ones over the limit go the next day.</span></form>{% endif %}
+    {% if p.state == 'active' or p.boost %}{% set who = p.id %}{% include "_boost.html" %}{% endif %}
 </section>
 
 <div class="row" style="align-items:flex-start;--gap:16px">
@@ -34,9 +39,14 @@
   <div class="row between" style="border-top:1px solid var(--line);padding-top:8px"><span class="small muted">Master resume (Word)</span>
     <span>{% if p.master %}<a href="/people/{{ p.id }}/master">{{ p.master.name }}</a> <span class="small muted">· {{ 'confirmed by them' if p.master.friend_ok else 'waiting for their yes' }} · {{ 'confirmed by you' if p.master.owner_ok else 'you confirm it with their first approval' }}</span>
       {% elif p.cv %}<span class="muted">Their PDF couldn't be rebuilt exactly: a Word file was asked for</span>{% else %}<span class="muted">—</span>{% endif %}</span></div>
+  <div class="row between" style="border-top:1px solid var(--line);padding-top:8px"><span class="small muted">Photo</span>
+    <span>{% if p.photo %}Received {{ p.photo.at|when }} <span class="small muted">· added only to forms that ask for one</span>{% else %}<span class="muted">—</span>{% endif %}</span></div>
   {% for k, q in fields %}<div class="row between" style="border-top:1px solid var(--line);padding-top:8px;flex-wrap:nowrap;--gap:16px">
     <span class="small muted" style="flex:1 1 50%">{{ loop.index }}. {{ q }}</span><span class="body" style="flex:1 1 50%;text-align:right;overflow-wrap:anywhere">{{ p.answers.get(k) or '—' }}</span></div>{% endfor %}
-  <p class="hint" style="margin:0">Only what they wrote, read by number. Stored encrypted; the AI agents can't open it.</p>
+  {% if p.notes %}<div class="stack" style="--gap:4px;margin-top:8px"><span class="small muted">Their preferences for the jobs, in their words (used when the crew picks jobs; from their emails)</span>
+    {% for n in p.notes %}<div class="row between" style="gap:8px;flex-wrap:nowrap"><span class="small" style="overflow-wrap:anywhere">“{{ n.text }}”</span>
+      <form method="post" action="/people/{{ p.id }}/note" style="flex:none"><input type="hidden" name="n" value="{{ loop.index0 }}"><button class="btn">Remove</button></form></div>{% endfor %}</div>{% endif %}
+  <p class="hint" style="margin:0">Only what they wrote: by number, or in their own words, which they confirm with yes. Stored encrypted; the AI agents can't open it.</p>
 </section>
 <section class="card stack" style="flex:1 1 280px;min-width:0;--gap:8px" aria-labelledby="histH">
   <h2 id="histH">History</h2>
@@ -47,8 +57,10 @@
 
 {% if report.jds %}
 <section class="card stack" id="skills" style="--gap:12px" aria-labelledby="skillsH">
-  <div class="stack" style="--gap:2px"><h2 id="skillsH">Skills their jobs ask for</h2>
+  <div class="row between" style="align-items:flex-start"><div class="stack" style="--gap:2px"><h2 id="skillsH">Skills their jobs ask for</h2>
     <span class="small muted">From the {{ report.jds }} job descriptions found for them · {{ report.recent }} in the last 30 days, {{ report.earlier }} in the 30 before.</span></div>
+    <div class="row" style="--gap:8px"><a class="btn" href="/market?who={{ p.id }}">Full market report</a>
+      <form method="post" action="/people/{{ p.id }}/market"><input type="hidden" name="on" value="{{ '' if p.market else '1' }}"><button class="btn">{{ 'Stop' if p.market else 'Send' }} weekly report emails</button></form></div></div>
   {% if report.gaps %}<div class="alert warn small" style="margin:0"><div><strong>Gaps:</strong> asked for in 1 in 5 of their jobs or more, and not in their resume.
     <ul style="margin:6px 0 0">{% for x in report.gaps %}<li><strong>{{ x.skill }}</strong> · {{ x.n }} of {{ report.jds }} jobs ({{ x.share }}%){% if x.examples %} · e.g. {{ x.examples|join(', ') }}{% endif %}</li>{% endfor %}</ul></div></div>{% endif %}
   <div class="scroll"><table class="small skilltable" style="min-width:560px">
@@ -64,9 +76,9 @@
 {% if self_apply %}
 <section class="card flush" aria-labelledby="selfH">
   <div style="padding:16px 20px;border-bottom:1px solid var(--line)"><h2 id="selfH">Sent to them to apply themselves · {{ self_apply|length }}</h2>
-    <span class="small muted">Good fits that need a sign-in or an email the app never uses for them. They got the links by email.</span></div>
+    <span class="small muted">Good fits that need a sign-in or an email the app never uses for them, or that ask for something they haven't sent. They got the links by email.</span></div>
   {% for x in self_apply %}<div class="row between" style="padding:12px 20px;border-bottom:1px solid var(--line);flex-wrap:nowrap;--gap:16px">
-    <span class="stack" style="--gap:2px;min-width:0"><strong>{{ x.title }} · {{ x.company }}</strong><span class="small muted" style="overflow-wrap:anywhere">{{ x.location ~ ' · ' if x.location }}{{ x.date }}{{ ' · ' ~ x.why if x.why }}</span></span>
+    <span class="stack" style="--gap:2px;min-width:0"><strong>{{ x.title }} · {{ x.company }}</strong><span class="small muted" style="overflow-wrap:anywhere">{{ x.location ~ ' · ' if x.location }}{{ x.date }}{{ ' · ' ~ x.why if x.why }}{{ ' · The form asks for: ' ~ x.missing if x.missing }}</span></span>
     <span class="row" style="--gap:8px;flex:none">{% if x.score is not none %}<span class="pill">{{ x.score|round|int }}%</span>{% endif %}<a class="btn" href="{{ x.url|safe_url }}" target="_blank" rel="noopener noreferrer">Open</a></span></div>{% endfor %}
 </section>
 {% endif %}

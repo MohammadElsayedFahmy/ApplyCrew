@@ -8,7 +8,7 @@
 {% if not locked %}<div class="alert err" role="alert"><strong>Set a password first.</strong> Anyone who can open this app could approve applications in your name. Add <code>APP_PASSWORD=</code> and a password of at least 6 characters to the <code>.env</code> file in the app's folder, then run <code>docker compose up -d</code>. Until then, approving, editing and rejecting are turned off.</div>{% endif %}
 
 {% set states = {'waiting': ('Waiting for you', 's-needs_you'), 'needs_you': ('A new question', 's-needs_you'), 'approved': ('Approved, waiting to go out' if send_blocker else 'Approved, goes out next', 's-ready'),
-  'submitting': ('Being sent', 's-ready'), 'applied': ('Sent', 's-applied'), 'failed': ('Not sent', 's-rejected'), 'expired': ('Job closed', ''), 'rejected': ('Rejected by you', 's-rejected')} %}
+  'submitting': ('Being sent', 's-ready'), 'applied': ('Sent', 's-applied'), 'failed': ('Not sent', 's-rejected'), 'expired': ('Job closed', ''), 'rejected': ('Rejected by you', 's-rejected'), 'to_them': ('Sent to them to decide', '')} %}
 
 {% set r = current %}
 <div class="approvals">

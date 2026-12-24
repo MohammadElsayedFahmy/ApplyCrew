@@ -218,7 +218,9 @@ def apply_owner_commands():
 QUESTIONS = ("Your full name, as you use it on applications", "Your phone number, with the country code", "Where you live now (city and country)",
              "The roles you're looking for", "Where you'd like to work, and whether remote, hybrid or on-site",
              "Your expected salary, and its currency", "Your notice period", "Your right to work in each country you'd like to work in",
-             "The languages you speak, and how well", "Your LinkedIn link")
+             "The languages you speak, and how well", "Your LinkedIn link",
+             "Your current salary, and whether it's negotiable (write none if you aren't working now)",
+             "Your expected salary in the currency of the country you live in")
 INVITE_LIMIT, INVITE_AGAIN, REMIND_AFTER, EXPIRE_AFTER = 10, dt.timedelta(days=30), dt.timedelta(days=3), dt.timedelta(days=14)
 
 
@@ -228,6 +230,7 @@ def ask_for_everything():
     return ("Please reply with:\n\n"
             "- Your resume, as a PDF or Word (.docx) file. This one is required.\n"
             "- Your portfolio, as a file or a link, if you have one.\n"
+            "- A photo of you, as a JPG or PNG file, if you're happy for it to go on forms that ask for one.\n"
             f"- Answers to these, numbered the same way:\n{qs}\n"
             "- The word yes on a line of its own, to confirm your details and agree that applications are sent in your name.\n\n"
             "Reply stop at any time and everything ends.\n\n"

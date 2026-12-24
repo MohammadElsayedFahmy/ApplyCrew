@@ -72,7 +72,7 @@ def letter_problems(p, rec, master_text):
     """Lines of a cover letter or form answers that can't be traced to the resume or their confirmed answers."""
     answers = p.get("answers", {})
     sources = [master_text, "\n".join(str(v) for v in answers.values()), p.get("email", ""), rec.get("company", ""),
-               rec.get("title", ""), rec.get("location", "")]
+               rec.get("title", ""), rec.get("location", ""), str(rec.get("cv") or ""), (p.get("master") or {}).get("name", "")]  # the resume's file name
     out = []
     for line in re.split(r"(?<=[.!?])\s+|\n+", str(rec.get("cover_letter") or "")):
         if line.strip() and (bad := unsupported(line, sources)):

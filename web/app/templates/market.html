@@ -1,0 +1,81 @@
+{% extends "shell.html" %}
+{% block title %}Market report · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% set title %}Market report{% if who != 'owner' %}: {{ name }}{% endif %}{% endset %}
+{% set lead %}What {{ 'your' if who == 'owner' else 'their' }} jobs ask for, counted by the app from the jobs it already holds (no AI): each job once, the last 90 days against the 90 before.{% endset %}
+{% call head(title, lead) %}{% if who != 'owner' %}<a class="btn" href="/people/{{ who }}">Back to {{ name }}</a>{% endif %}{% endcall %}
+{% if msg %}<div class="alert" role="status">{{ msg }}</div>{% endif %}
+<section class="card stack" style="--gap:10px" aria-label="Which jobs">
+  <p class="body" style="margin:0"><strong>{{ r.jobs }}</strong> job{{ '' if r.jobs == 1 else 's' }} in the last 90 days{% if r.group %} for {{ r.group }}{% endif %}, {{ r.earlier }} in the 90 before.
+    <span class="muted small">{% for k, label in (('pool', 'from the job pool'), ('prepared', 'prepared'), ('sent', 'sent'), ('pasted', 'pasted'), ('self', 'sent to them to apply themselves')) if r.sources[k] %}{{ r.sources[k] }} {{ label }}{{ ', ' if not loop.last }}{% endfor %}</span></p>
+  {% if r.groups|length > 1 %}<div class="row" style="--gap:6px;flex-wrap:wrap"><a class="btn{{ ' primary' if not r.group }}" href="?who={{ who }}">All</a>
+    {% for g, n in r.groups[:8] %}<a class="btn{{ ' primary' if r.group == g }}" href="?who={{ who }}&g={{ g|urlencode }}">{{ g }} ({{ n }})</a>{% endfor %}</div>{% endif %}
+</section>
+{% if not r.jobs %}<section class="card"><p class="small muted" style="margin:0">No job descriptions saved in the last 90 days yet. The report fills in as rounds find and prepare jobs.</p></section>
+{% else %}
+{% if r.gaps %}<section class="card stack" style="--gap:8px;border-color:#FED7AA" aria-labelledby="gapH"><h2 id="gapH">Gaps, most wanted first</h2>
+  <p class="small muted" style="margin:0">Asked for in 1 in 5 of these jobs or more, and not on {{ 'your' if who == 'owner' else 'their' }} resume. A gap is never added to a resume unless it's confirmed.</p>
+  <ul class="body" style="margin:0">{% for x in r.gaps[:8] %}<li><strong>{{ x.skill }}</strong>: {{ x.n }} of {{ r.jobs }} jobs ({{ x.share }}%){% if x.required %}, {{ x.required }} as required{% endif %}{% if x.examples %} · for example {{ x.examples|join(', ') }}{% endif %}</li>{% endfor %}</ul></section>{% endif %}
+{% if plan and plan.steps %}<section class="card stack" style="--gap:12px" aria-labelledby="planH" id="plan">
+  <div class="stack" style="--gap:4px"><h2 id="planH">Study plan</h2>
+  <span class="small muted">The top {{ plan.steps|length }} gaps across all {{ 'your' if who == 'owner' else 'their' }} jobs, ranked {{ plan.at }} and re-ranked monthly. Only what the jobs say and pages from the sources approved in Settings; no paid courses.{% if plan.gone %} Out since the last ranking: {{ plan.gone|join(', ') }}.{% endif %}</span></div>
+  <ol style="margin:0;padding-left:20px;display:grid;gap:14px">{% for x in plan.steps %}<li class="stack" style="--gap:4px">
+    <div class="row" style="gap:8px"><strong>{{ x.skill }}</strong>{% if x.moved == 'new' %}<span class="pill">New this month</span>{% elif x.moved %}<span class="pill">{{ '▲ up ' ~ x.moved if x.moved > 0 else '▼ down ' ~ (0 - x.moved) }}</span>{% endif %}</div>
+    <span class="small">Why: {{ x.n }} of {{ r.jobs if not r.group else 'the' }} jobs ask for it ({{ x.share }}%){% if x.required %}, {{ x.required }} as required{% endif %}.</span>
+    {% if x.lines %}<span class="small muted">Learn first what the jobs ask, in their words: {% for ln in x.lines %}“{{ ln }}”{{ '; ' if not loop.last }}{% endfor %}</span>{% endif %}
+    <span class="small">{% if x.pages %}Official pages: {% for pg in x.pages %}<a href="{{ pg.url }}" rel="noopener noreferrer" target="_blank">{{ pg.title }}</a> ({{ 'dated ' ~ pg.date if pg.date else 'date not stated' }}{{ ', older' if pg.older }}){{ '; ' if not loop.last }}{% endfor %}{% else %}<span class="muted">No approved source names it yet. {% if who == 'owner' %}Add an official free page for it under <a href="/settings#sources">Settings, Market sources</a>.{% endif %}</span>{% endif %}</span>
+    {% if x.study %}<span class="small">Already in your study pages: {% for t, h in x.study %}<a href="{{ h }}">{{ t }}</a>{{ '; ' if not loop.last }}{% endfor %}</span>{% endif %}
+    {% if who == 'owner' %}{% if x.studied %}<form method="post" action="/market/study" class="row" style="gap:8px;align-items:end">
+        <input type="hidden" name="skill" value="{{ x.skill }}"><span class="pill s-applied">Studied {{ x.studied }}</span>
+        <label class="field" style="flex:1;min-width:200px">Where did you use it? It counts as yours only then<input type="text" name="where" maxlength="200" placeholder="A job, a project, or a course project"></label>
+        <button class="btn primary" name="action" value="confirm">Confirm</button><button class="btn" name="action" value="undo" formnovalidate>Undo</button></form>
+      {% else %}<form method="post" action="/market/study"><input type="hidden" name="skill" value="{{ x.skill }}"><button class="btn" name="action" value="studied">I've studied it</button></form>{% endif %}
+    {% else %}<span class="small muted">They confirm it by replying “used {{ x.skill }}: where”, and only then does it count.</span>{% endif %}
+  </li>{% endfor %}</ol>
+</section>{% endif %}
+<section class="card stack" style="--gap:8px" aria-labelledby="skH"><h2 id="skH">Top skills</h2>
+  <p class="small muted" style="margin:0">Ranked by weight: a skill in a post's requirements counts twice, in its nice-to-haves half. Trend: the share now against the 90 days before, shown once both have at least 5 jobs.</p>
+  <div class="scroll"><table class="small skilltable" style="min-width:620px">
+    <thead><tr><th style="text-align:left">Skill</th><th style="text-align:right">Jobs</th><th style="text-align:right">Required</th><th style="text-align:right">Nice to have</th><th style="text-align:right">Trend</th><th style="text-align:left;padding-left:16px">{{ 'You' if who == 'owner' else 'They' }}</th></tr></thead>
+    <tbody>{% for x in r.skills[:25] %}<tr><td>{{ x.skill }} <span class="muted">· {{ x.family }}</span></td><td style="text-align:right"><strong>{{ x.share }}%</strong> <span class="muted">({{ x.n }})</span></td>
+      <td style="text-align:right">{{ x.required }}</td><td style="text-align:right">{{ x.nice }}</td>
+      <td style="text-align:right">{% if x.trend is none %}<span class="muted">—</span>{% else %}{{ '+' if x.trend > 0 }}{{ x.trend }} pts{% endif %}</td>
+      <td style="padding-left:16px"><span class="pill {{ {'yes': 's-applied', 'confirmed': 's-ready', 'no': 's-rejected'}[x.have] }}">{{ {'yes': 'Yes', 'confirmed': 'Confirmed', 'no': 'No'}[x.have] }}</span></td></tr>{% endfor %}</tbody></table></div>
+</section>
+<div class="row" style="align-items:flex-start;--gap:16px">
+<section class="card stack" style="flex:1 1 300px;min-width:0;--gap:8px" aria-labelledby="ansH"><h2 id="ansH">What the jobs that answered asked for</h2>
+  {% if r.answered is none %}<p class="small muted" style="margin:0">Not tracked: their replies go to their own inbox.</p>
+  {% elif not r.answered.n %}<p class="small muted" style="margin:0">No reply or interview from these jobs yet.</p>
+  {% else %}<p class="small muted" style="margin:0">{{ r.answered.n }} job{{ '' if r.answered.n == 1 else 's' }} replied or invited you.</p>
+    {% if r.answered.skills %}<ul class="small" style="margin:0">{% for x in r.answered.skills %}<li>{{ x.skill }}: {{ x.n }} ({{ x.share }}%)</li>{% endfor %}</ul>{% else %}<p class="small muted" style="margin:0">None of the skills on the app's list appear in them.</p>{% endif %}{% endif %}
+</section>
+<section class="card stack" style="flex:1 1 300px;min-width:0;--gap:8px" aria-labelledby="goodH"><h2 id="goodH">What the best matches asked for</h2>
+  {% if not r.good.n %}<p class="small muted" style="margin:0">No job matched 70% or more yet.</p>
+  {% else %}<p class="small muted" style="margin:0">{{ r.good.n }} job{{ '' if r.good.n == 1 else 's' }} matched 70% or more.</p>
+    {% if r.good.skills %}<ul class="small" style="margin:0">{% for x in r.good.skills %}<li>{{ x.skill }}: {{ x.n }} ({{ x.share }}%)</li>{% endfor %}</ul>{% else %}<p class="small muted" style="margin:0">None of the skills on the app's list appear in them.</p>{% endif %}{% endif %}
+</section>
+</div>
+{% set f = r.facts %}
+<section class="card stack" style="--gap:8px" aria-labelledby="factH"><h2 id="factH">What the posts state</h2>
+  <p class="small muted" style="margin:0">Only what a post says. Out of {{ f.posts }} posts; the rest didn't state it.</p>
+  <dl class="small" style="margin:0;display:grid;grid-template-columns:minmax(120px,max-content) 1fr;gap:6px 16px">
+    <dt class="muted">Experience asked</dt><dd style="margin:0">{% if f.years.stated %}{{ f.years.min }} to {{ f.years.max }} years, {{ f.years.median }} in the middle · {{ f.years.stated }} posts said{% else %}Not stated{% endif %}</dd>
+    <dt class="muted">Seniority</dt><dd style="margin:0">{% if f.level.stated %}{% for k, n in f.level.by.items() %}{{ k }} {{ n }}{{ ', ' if not loop.last }}{% endfor %} · {{ f.posts - f.level.stated }} not stated{% else %}Not stated{% endif %}</dd>
+    <dt class="muted">Work mode</dt><dd style="margin:0">{% if f.mode.stated %}{% for k, n in f.mode.by.items() %}{{ k }} {{ (100 * n / f.posts)|round|int }}%{{ ', ' if not loop.last }}{% endfor %} · {{ f.posts - f.mode.stated }} not stated{% else %}Not stated{% endif %}</dd>
+    <dt class="muted">Salary</dt><dd style="margin:0">{% if f.salary.stated %}{% for s in f.salary.ranges[:4] %}{{ s.currency }} {{ '{:,.0f}'.format(s.low) }}{% if s.high != s.low %} to {{ '{:,.0f}'.format(s.high) }}{% endif %}{{ '' if s.period == 'not stated' else ' a ' ~ s.period }} ({{ s.posts }} post{{ '' if s.posts == 1 else 's' }}){{ '; ' if not loop.last }}{% endfor %} · {{ f.posts - f.salary.stated }} not stated{% else %}Not stated{% endif %}</dd>
+    <dt class="muted">Languages</dt><dd style="margin:0">{% if f.langs.stated %}{% for k, n in f.langs.by.items() %}{{ k }} {{ n }}{{ ', ' if not loop.last }}{% endfor %}{% else %}Not stated{% endif %}</dd>
+    <dt class="muted">Certifications</dt><dd style="margin:0">{% if f.certs.stated %}{% for k, n in f.certs.by.items() %}{{ k }} {{ n }}{{ ', ' if not loop.last }}{% endfor %}{% else %}Not stated{% endif %}</dd>
+  </dl>
+</section>
+{% set o = r.official %}
+<section class="card stack" style="--gap:8px" aria-labelledby="offH" id="official"><h2 id="offH">What the official sources say</h2>
+  {% if o.facts %}<p class="small muted" style="margin:0">From the pages you approved in Settings, read {{ o.read_at|when }}. Each line is on its page, in the words quoted.</p>
+  <ul class="small" style="margin:0;padding-left:18px;display:grid;gap:8px">{% for x in o.facts %}
+    <li>{{ x.fact }}{% if x.differs %} <span class="pill s-needs_you">Sources differ</span>{% endif %}<br>
+      <span class="muted">“{{ x.quote }}” · <a href="{{ x.url }}" rel="noopener noreferrer" target="_blank">{{ x.title }}</a> · {{ 'dated ' ~ x.date if x.date else 'date not stated' }}{% if x.older %} <span class="pill">Older</span>{% endif %} · read {{ x.read }}</span></li>{% endfor %}</ul>
+  {% else %}<p class="small muted" style="margin:0">{% if o.read_at %}Nothing from the sources fits {{ 'these' if who != 'owner' else 'your' }} roles yet.{% else %}No official sources read yet. Add the pages you trust under <a href="/settings#sources">Settings, Market sources</a>; they're read once a week.{% endif %}</p>{% endif %}
+  {% for p in o.pages %}<div class="alert warn small" style="margin:0">{% if not p.ok %}{{ p.title or p.url }} couldn't be read: {{ p.reason }}.{% else %}<a href="{{ p.url }}" rel="noopener noreferrer" target="_blank">{{ p.title }}</a> asked for an action. Quoted, not followed:{% for q in p.asked %} “{{ q }}”{% endfor %}{% endif %}</div>{% endfor %}
+</section>
+{% endif %}
+{% endblock %}

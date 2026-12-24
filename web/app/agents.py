@@ -66,6 +66,11 @@ CLAUDE_DENIED = SHARED_DENIED + ",Read(//data/runs/**),Read(~/.claude/projects/-
 
 PROMPTS = {
     "round": "Read CONTAINER.md first. Then run one job-agent round: follow RUN_ROUND.md.",
+    # Boost's extra rounds: the owner's signed-in sites keep the normal rounds' pace, so these never use them
+    "boost-round": "Read CONTAINER.md first. Then run one job-agent round: follow RUN_ROUND.md. This is an extra Boost round: "
+                   "don't use LinkedIn, Indeed, job boards you're signed in to or any other site that needs the owner's sign-in "
+                   "(skip step 3 a and d). Skip step 2: the inbox check runs on its own. Work through tracker/pool_todo.md first, "
+                   "then company career pages and no-account forms only.",
     "inbox": "Read CONTAINER.md first. Then do an inbox check: follow step 2 of RUN_ROUND.md only, skipping its Spam part "
              "(rounds check spam, so Gmail sees fewer automated visits), then write one short line.",
 }
@@ -380,7 +385,7 @@ def mail_people():
 
 
 def with_mail_people(kind, prompt):
-    people = mail_people() if kind in ("round", "inbox") else []
+    people = mail_people() if kind in ("round", "boost-round", "inbox") else []
     if not people:
         return prompt
     return prompt + (" Never open emails from these people, the owner's friends, whose mail the app's mailroom handles: add "
@@ -405,7 +410,10 @@ def _run(kind, agent, timeout, prompt, cmd=None, cwd=WS):
     save_state(running={"kind": kind, "agent": agent, "log": name, "at": now().isoformat()}, last_msg=None,
                **{f"last_{kind}": now().isoformat()})
     routed = None
-    if kind == "round":  # the job pool's matches go first (pool.py); a pool problem never stops the round
+    if not kind.startswith("friend-"):
+        from . import boost
+        boost.count_run("owner")
+    if kind in ("round", "boost-round"):  # the job pool's matches go first (pool.py); a pool problem never stops the round
         try:
             from . import pool
             routed = pool.owner_before()
@@ -460,6 +468,7 @@ def _run(kind, agent, timeout, prompt, cmd=None, cwd=WS):
             waits.pop(agent, None)
         elif reason and re.search(LIMIT, reason):
             waits[agent] = limit_until(reason).isoformat()
+            s["limit_hit_at"] = now().isoformat()  # boost rounds wait a day after this (boost.usage_ok)
     with open(path, encoding="utf-8", errors="replace") as f:
         ends = re.search(r"sign-in ends between (\d{4}-\d\d-\d\d)", f.read(3000))
     if ends or code == 0:  # Claude warns when its sign-in is a week from ending; a clean run without it means renewed
@@ -492,6 +501,23 @@ def start(kind, agent=None):
         from . import approvals  # here, because approvals imports this module
         threading.Thread(target=approvals.run, args=(agent,), daemon=True).start()
         return
+    if kind == "followup":
+        from . import followups
+        threading.Thread(target=followups.run, args=(agent,), daemon=True).start()
+        return
+    from . import boost
+    if kind == "friend-round":  # friend runs always use Claude Code, in a folder of their own
+        from . import people
+        normal = float(state().get("round_hours", 3))
+        if i := people.round_due(normal):
+            boost.counted(i) if people.since_round(i) < dt.timedelta(hours=normal) else boost.tick(i)
+            save_state(friend_rounds={**(state().get("friend_rounds") or {}), i: now().isoformat()})
+            threading.Thread(target=people.run_round, args=(i,), daemon=True).start()
+        return
+    if kind == "boost-round":
+        boost.counted("owner")
+    elif kind == "round":
+        boost.tick("owner")
     threading.Thread(target=run, args=(kind, agent), daemon=True).start()
 
 
@@ -503,16 +529,31 @@ def due():
     from . import approvals
     if approvals.due():  # what the owner approved goes out first, even with automatic rounds off: approving asked for it
         return "submit"
+    from . import followups
+    if followups.due():  # follow-ups the owner approved go out like approved applications
+        return "followup"
     if not s.get("auto"):
         return None
     # inbox first: it is short and frequent, and long rounds would otherwise always be due before it
-    for kind, minutes in (("inbox", float(s.get("inbox_minutes", 30))), ("round", float(s.get("round_hours", 3)) * 60)):
+    normal = float(s.get("round_hours", 3))
+    for kind, minutes in (("inbox", float(s.get("inbox_minutes", 30))), ("round", normal * 60)):
         try:
             gone = now() - dt.datetime.fromisoformat(s.get(f"last_{kind}") or "")
         except (TypeError, ValueError):  # never run, or an unreadable time: due now, rather than never again
             return kind
         if gone >= dt.timedelta(minutes=minutes):
             return kind
+    from . import boost, people
+    if people.round_due(normal, normal_only=True):  # friends' rounds on the owner's pace come before anyone's boost
+        return "friend-round"
+    if boost.on("owner"):
+        last = max(s.get("last_round") or "", s.get("last_boost-round") or "")
+        if now() - dt.datetime.fromisoformat(last) >= dt.timedelta(hours=boost.SLOW if boost.on("owner").get("slow") else boost.FAST):
+            if boost.usage_ok():
+                return "boost-round"
+            boost.note_skip()
+    if people.round_due(normal):  # a boosted friend's extra round
+        return "friend-round"
     return None
 
 

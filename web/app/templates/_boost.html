@@ -1,0 +1,29 @@
+{# The Boost control: who is "owner" (Settings) or a friend's id (their page). #}
+{% set b = boost_of(who) %}
+<div class="stack" id="boost" style="--gap:8px;border-top:1px solid var(--line);padding-top:10px">
+  <h3 style="margin:0">Boost</h3>
+  {% if not b %}
+  <p class="small muted" style="margin:0">For a few days: a round every hour instead of every {{ '%g'|format((s.round_hours or 3)|float) }} hours, a higher daily limit and a wider search you approve first. The 70% rule, the truth check and approvals stay exactly as they are. Boost rounds pause for a day if your AI plan hits a usage limit. At most 2 people at once.</p>
+  <form method="post" action="/boost/{{ who }}/start" class="row" style="--gap:8px;align-items:flex-end">
+    <label class="field" style="max-width:140px">Length<select name="days">{% for d in boost_days %}<option value="{{ d }}">{{ d }} days</option>{% endfor %}</select></label>
+    <label class="field" style="max-width:220px">Most sent per day<input type="number" name="limit" min="0" max="50" step="1" placeholder="Double, at most 50"></label>
+    <button class="btn">Start boost</button></form>
+  {% elif not b.until %}
+    {% if not b.proposed %}<p class="small muted" style="margin:0">The crew is proposing related titles and places. Reload in a minute.</p>
+    {% else %}<p class="small" style="margin:0">Approve the wider search. Boost searches these and nothing else. Edit or delete any line, one per line.</p>
+    <form method="post" action="/boost/{{ who }}/approve" class="stack" style="--gap:8px;max-width:640px">
+      <label class="field">Related job titles<textarea name="titles" rows="4">{{ b.titles|join('\n') }}</textarea></label>
+      <label class="field">Extra places<textarea name="places" rows="3">{{ b.places|join('\n') }}</textarea></label>
+      <div class="row" style="--gap:8px"><button class="btn primary">Approve and start {{ b.days }} days</button></div></form>{% endif %}
+    <form method="post" action="/boost/{{ who }}/stop"><button class="btn">Cancel boost</button></form>
+  {% else %}{% set c = boost_cost(who) %}
+  <p class="body" style="margin:0"><strong>Boost on until {{ b.until|when }}.</strong> {% if b.slow %}Boost slowed down: few new jobs, so a round every 3 hours.{% else %}A round every hour.{% endif %}</p>
+  {% if b.titles or b.places %}<p class="small muted" style="margin:0">Also searching: {{ (b.titles + b.places)|join(', ') }}.</p>{% endif %}
+  {% if c %}<p class="small muted" style="margin:0">AI runs: {{ c.during }} in {{ c.days }} day{{ '' if c.days == 1 else 's' }} of boost, against {{ c.before }} in the {{ c.days }} day{{ '' if c.days == 1 else 's' }} before{% if c.partial %} (runs are counted from {{ c.since|when if c.since else 'today' }} only){% endif %}.</p>{% endif %}
+  {% set r = boost_results(who) %}{% if r %}<p class="small muted" style="margin:0">So far, against the {{ r.days }} day{{ '' if r.days == 1 else 's' }} before: {{ r.during.sent }} sent ({{ r.before.sent }} before){% if r.during.replies is not none %}, {{ r.during.replies }} replies ({{ r.before.replies }}), {{ r.during.interviews }} interviews ({{ r.before.interviews }}){% else %}; replies not tracked, they go to their own inbox{% endif %}{% if r.during.self is not none %}, {{ r.during.self }} sent to them to apply themselves ({{ r.before.self }}){% endif %}.</p>{% endif %}
+  {% if who == 'owner' %}{% set ld = linkedin_drafts() %}{% if ld %}<details><summary class="small">LinkedIn messages for your top {{ ld|length }} matches, for you to send</summary>
+    {% for x in ld %}<label class="field small">{{ x.title }} at {{ x.company }}{{ ' (' ~ x.score ~ '%)' if x.score is not none }}<textarea rows="3" readonly>{{ x.text }}</textarea></label>{% endfor %}
+    <p class="small muted" style="margin:0">Find the recruiter or hiring manager on LinkedIn, replace [name], and send it yourself. The app never sends these.</p></details>{% endif %}{% endif %}
+  <form method="post" action="/boost/{{ who }}/stop"><button class="btn">Stop boost</button></form>
+  {% endif %}
+</div>

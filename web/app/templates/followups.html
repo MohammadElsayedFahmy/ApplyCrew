@@ -1,0 +1,22 @@
+{% extends "shell.html" %}
+{% block title %}Follow-ups · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% set title %}Follow-ups{% endset %}{% set lead %}Drafts for applications sent {{ 7 }} days ago or more, where the posting named a contact and no reply came. The app never sends one on its own.{% endset %}
+{% call head(title, lead) %}{% endcall %}
+{% if msg %}<div class="alert" role="status">{{ msg }}</div>{% endif %}
+{% for x in rows %}
+<section class="card stack" style="--gap:8px" aria-label="Follow-up for {{ x.company }}">
+  <div class="row between"><h2 style="margin:0">{{ x.title }} at {{ x.company }}</h2><span class="pill">{{ {'draft': 'Draft', 'approved': 'Approved, going out', 'sending': 'Being sent', 'sent': 'Sent', 'dismissed': 'Dismissed', 'failed': 'Not sent'}[x.status] }}</span></div>
+  <p class="small muted" style="margin:0">To {{ x.to }} · Subject: {{ x.subject }}</p>
+  {% if x.status in ('draft', 'failed') %}
+  <form method="post" action="/followups/{{ x.id }}/approve" class="stack" style="--gap:8px">
+    <label class="field">The email<textarea name="body" rows="8">{{ x.body }}</textarea></label>
+    <div class="row" style="--gap:8px"><button class="btn primary">Approve: the crew sends it</button>
+      <a class="btn" href="mailto:{{ x.to }}?subject={{ x.subject|urlencode }}&body={{ x.body|urlencode }}">Open in my email</a></div></form>
+  <div class="row" style="--gap:8px"><form method="post" action="/followups/{{ x.id }}/sent"><button class="btn">I sent it myself</button></form>
+    <form method="post" action="/followups/{{ x.id }}/dismiss"><button class="btn">Dismiss</button></form></div>
+  {% else %}<pre class="small" style="white-space:pre-wrap;margin:0">{{ x.body }}</pre>{% endif %}
+</section>
+{% else %}<section class="card"><p class="small muted" style="margin:0">No follow-ups yet. They appear {{ 7 }} days after an application whose posting named a contact's email, if no reply came.</p></section>{% endfor %}
+{% endblock %}
