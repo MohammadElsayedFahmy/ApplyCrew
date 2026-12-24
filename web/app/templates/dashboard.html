@@ -8,6 +8,9 @@
   <a class="btn" href="/friends#invite">Invite a friend</a>
 {% endcall %}{% if not setup_done %}<div class="alert warn">Setup isn't finished yet. <a href="/setup">Finish it on the Setup page</a>, then the crew can start sending.</div>
 {% elif not agent_ok and needs is not defined %}<div class="alert warn">Your AI agent isn't signed in, so no round can run. <a href="/#steps">Sign in</a>.</div>{% endif %}
+{% for name, href, b in boost_all() if b.until %}<div class="alert" role="status">Boost on until {{ b.until|when }} for {{ name }}{{ ': slowed down, few new jobs' if b.slow }}. <a href="{{ href }}">See it</a></div>{% endfor %}
+{% if boost_note() %}<div class="alert warn" role="status">{{ boost_note() }}</div>{% endif %}
+{% if market_skip() %}<div class="alert warn" role="status">{{ market_skip() }}</div>{% endif %}
 {% if needs is defined %}<section class="card stack" style="--gap:10px;{{ 'border-color:#FED7AA' if needs }}" aria-label="What needs you">
   <div class="row between"><h2>What needs you</h2><span class="pill {{ 's-needs_you' if needs else 's-applied' }}">{{ needs|length or 'Nothing' }}</span></div>
   {% for text, href, cta in needs %}<div class="row between" style="flex-wrap:nowrap;border-top:1px solid var(--line);padding-top:10px">
@@ -92,7 +95,7 @@
 <section class="card stack" id="skills" style="--gap:14px" aria-labelledby="skillsH">
   <div class="row between" style="align-items:flex-start"><div class="stack" style="--gap:2px"><h2 id="skillsH">What the market asks for</h2>
     <span class="small muted">Skills named in the {{ market.jds }} job descriptions you applied to or pasted, and whether your CV names them.</span></div>
-    <a class="btn" href="/resume#cvs">Work on your CV</a></div>
+    <div class="row" style="--gap:8px"><a class="btn" href="/market">Full market report</a><a class="btn" href="/resume#cvs">Work on your CV</a></div></div>
   {% if gaps %}<div class="alert warn small" style="margin:0"><span><strong>Asked for in 1 in 5 jobs or more, not in your CV:</strong> {{ gaps|join(', ') }}. Add the ones that are true for you, or learn them with the <a href="/study#plan">career learning plan</a>.</span></div>{% endif %}
   <details class="more" id="skillsMore"><summary>Details: every skill, by group</summary>
   <div class="skillcols" style="margin-top:12px">{% for col in market.cols %}<div class="skillcol">

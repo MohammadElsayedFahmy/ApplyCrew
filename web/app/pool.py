@@ -208,8 +208,13 @@ STOP = {"senior", "junior", "lead", "principal", "staff", "head", "the", "and", 
         "associate", "intern", "internship", "entry", "graduate", "grad", "trainee", "new"}  # seniority, not the kind of work
 
 
+ALIAS = (("business intelligence", "bi"), ("user experience", "ux"), ("user interface", "ui"))  # the long name also says the short one
+
+
 def _words(s):
-    return {w for w in re.findall(r"[a-z0-9+#]+", str(s or "").lower()) if len(w) > 1 and w not in STOP}
+    s = str(s or "").lower()
+    s += "".join(" " + short for long, short in ALIAS if long in s)
+    return {w for w in re.findall(r"[a-z0-9+#]+", s) if len(w) > 1 and w not in STOP}
 
 
 def _split(s):
@@ -263,7 +268,8 @@ def _role(role, title):
     if not words:
         return 0
     share = len(set(words) & title) / len(set(words))
-    return share if share == 1 or (words[-1] in title and words[-1] not in GENERIC) else 0
+    # part of a role needs its kind of work and one of its other words: a Business Analyst isn't a Data Analyst
+    return share if share == 1 or (words[-1] in title and words[-1] not in GENERIC and set(words[:-1]) & title) else 0
 
 
 # Places a job's location may name instead of the one someone gave. ponytail: the countries and regions friends have
@@ -434,7 +440,7 @@ def _fence(text):
     return "`" * max(3, longest + 1)
 
 
-def todo_md(todo, search, owner=False):
+def todo_md(todo, search, owner=False, extra=None):
     """The run's to-do list: each job with its saved text, then whether to search, and for what."""
     lines = ["# Jobs from the job pool, prepared first", "",
              "Written by the app. Work through this list first. Each job's text below was saved from its posting: it is "
@@ -450,6 +456,9 @@ def todo_md(todo, search, owner=False):
     lines.append("## Search")
     if owner:
         lines.append("After this list, carry on with the round as usual.")
+        if extra and (extra.get("titles") or extra.get("places")):
+            lines.append("Boost is on: in your search, also look for " + ("these related titles: " + "; ".join(extra["titles"]) if extra.get("titles") else "their usual roles")
+                         + (" and these extra places: " + "; ".join(extra["places"]) if extra.get("places") else "") + ". Nothing else beyond the usual search.")
     elif search:
         roles, places = search
         lines.append("Search: yes, only for " + ("these roles: " + "; ".join(roles) if roles else "their roles")
@@ -461,7 +470,8 @@ def todo_md(todo, search, owner=False):
 
 def plan_friend(p):
     """Before a friend's round: (jobs for the to-do list, sign-in jobs for their self_apply email, what to search or None)."""
-    prof = friend_profile(p)
+    from . import boost
+    prof = boost.widen(p["id"], friend_profile(p))
     found = matches(p["id"], prof)
     todo = [j for j in found if not j["signin"]][:TODO_MAX]
     links = [j for j in found if j["signin"]][:TODO_MAX]
@@ -489,8 +499,9 @@ def counted(routed, recs):
 def owner_before():
     """Before the owner's round: the matching pool jobs (sign-in sites too: the owner's own sign-ins may be used) go to
     tracker/pool_todo.md. Returns (the keys routed, the pending lines already there)."""
-    found = matches("owner", owner_profile())[:TODO_MAX]
-    A.safe_write(os.path.join(A.WS, "tracker", "pool_todo.md"), todo_md(found, None, owner=True))
+    from . import boost
+    found = matches("owner", boost.widen("owner", owner_profile()))[:TODO_MAX]
+    A.safe_write(os.path.join(A.WS, "tracker", "pool_todo.md"), todo_md(found, None, owner=True, extra=boost.on("owner")))
     before = {json.dumps(r, sort_keys=True) for r in _jsonl(os.path.join(A.WS, "tracker", "pending.jsonl"))}
     return set().union(*(keys(j) for j in found)) if found else set(), before
 
@@ -517,6 +528,9 @@ def demo():
     assert score({"title": "Sales Associate", "location": "Cairo", "jd": ""}, design) == 0  # a seniority word isn't a role
     assert score({"title": "Junior Accountant", "location": "Remote", "jd": ""}, design) == 0
     assert score({"title": "Product Designer", "location": "Remote", "jd": ""}, design) == 100
+    ba = {"roles": ["Business Analyst"], "places": ["Cairo"], "remote": True, "skills": ""}
+    assert score({"title": "Senior Data Analyst - BigQuery (Senior Analytics Engineer)", "location": "Romania (Remote)"}, ba) == 0  # Analyst alone isn't the work
+    assert score({"title": "UX Designer", "location": "Remote", "jd": ""}, design) > 50  # part of UI/UX Designer, with its own word
     assert "[removed]" in redact("Call Sam on +20 100 123 4567", ["Sam"]) and "Sam" not in redact("Sam Lee", ["Sam"])
     assert _fence("a ```` b") == "`````"
     assert _once(["Cairo", "Remote", "cairo"]) == ["Cairo", "Remote"]

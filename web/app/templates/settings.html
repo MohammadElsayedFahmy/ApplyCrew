@@ -8,7 +8,7 @@
   <form method="post" action="/run/round"><button class="btn" {% if not agent_ok or not setup_done or s.running %}disabled title="{{ 'A run is going' if s.running else ('Sign in to an AI agent first' if not agent_ok else 'Finish setup first') }}"{% endif %}>{{ 'A run is going…' if s.running else 'Run a round now' }}</button></form>
 {% endcall %}
 {% if saved %}<div class="alert ok" role="status">Saved.</div>{% endif %}
-{% if note %}<div class="alert {{ 'ok' if note.startswith(('Restored', 'Key restored')) else 'warn' }}" role="status">{{ note }}</div>{% endif %}
+{% if note %}<div class="alert {{ 'ok' if note.startswith(('Restored', 'Key restored', 'Boost', 'Source', 'Skill word')) else 'warn' }}" role="status">{{ note }}</div>{% endif %}
 {% if not setup_done %}<div class="alert warn">Automatic rounds start only after <a href="/setup">setup</a> is complete.</div>{% else %}{% include "_rounds.html" %}{% endif %}
 <nav class="row" style="--gap:8px" aria-label="On this page">
   {% for k, label in (('agents', 'Agents'), ('browser', 'Browser'), ('pace', 'Pace'), ('phone', 'Phone alerts'), ('backup', 'Backup')) %}<a class="chip" href="#{{ k }}">{{ label }}</a>{% endfor %}
@@ -90,8 +90,9 @@
     <div class="grid" style="--min:220px;max-width:640px">
       <label class="field">Application round every (hours)<input type="number" name="round_hours" min="0.5" max="48" step="0.5" value="{{ '%g'|format((s.round_hours or 3)|float) }}"></label>
       <label class="field">Inbox check every (minutes)<input type="number" name="inbox_minutes" min="10" max="1440" step="5" value="{{ '%g'|format((s.inbox_minutes or 30)|float) }}"></label>
+      <label class="field">Most applications sent per day<input type="number" name="daily_limit" min="0" max="50" step="1" placeholder="50" value="{{ s.daily_limit or '' }}"></label>
     </div>
-    <p class="hint" style="margin:0">Each round uses your AI plan. On a Pro plan, every 3 to 6 hours is a sensible pace.</p>
+    <p class="hint" style="margin:0">The daily limit counts your own applications (at most 50, and at most 10 through your signed-in sites like LinkedIn); each friend has their own on their page. Nobody gets more than 2 applications to the same company in 30 days. Approved ones over the limit go the next day. With automatic runs on, your friends' rounds follow the same pace, one friend at a time, after yours. Each round uses your AI plan. On a Pro plan, every 3 to 6 hours is a sensible pace.</p>
     <label class="row" style="flex-wrap:nowrap;cursor:pointer;min-height:44px"><input type="checkbox" name="linkedin_inbox" value="1" {% if s.linkedin_inbox %}checked{% endif %} style="width:20px;height:20px;flex:none">
       <span><strong>Also read my LinkedIn messages</strong><br><span class="hint">At most every 2 hours, with the inbox check. The crew reads only the message list, so nothing is marked as read. Recruiter messages appear on Replies with a draft answer, and you get an email. It never replies for you. Sign in to LinkedIn on Accounts first.</span></span></label>
     <h3 style="margin:8px 0 0">Job pool</h3>
@@ -107,6 +108,27 @@
     <button class="btn primary">Save</button>
   </div>
 </form>
+<section class="card stack" aria-label="Boost" style="margin-top:18px">{% set who = 'owner' %}{% include "_boost.html" %}</section>
+<section class="card stack" id="sources" aria-labelledby="srcH" style="margin-top:18px">
+  <div class="stack" style="--gap:4px"><h2 id="srcH">Market sources</h2>
+  <span class="hint">Official pages you trust: labour statistics, certification pages, tool documentation, industry reports. They're read once a week, only these pages, and each fact in the market report shows its page, its date and the words it came from. A page that asks for an action is quoted to you, never followed. At most 10.{% if read.read_at %} Last read {{ read.read_at|when }}.{% endif %}</span></div>
+  {% if sources %}<ul class="small" style="margin:0;padding-left:0;list-style:none;display:grid;gap:6px">{% for x in sources %}
+    <li class="row between" style="flex-wrap:nowrap;gap:8px"><span style="min-width:0;overflow-wrap:anywhere">{% if x.label %}<strong>{{ x.label }}</strong> · {% endif %}{{ x.url }}</span>
+      <form method="post" action="/market/sources" style="flex:none"><input type="hidden" name="url" value="{{ x.url }}"><input type="hidden" name="action" value="remove"><button class="btn">Remove</button></form></li>{% endfor %}</ul>
+  {% else %}<p class="small muted" style="margin:0">No sources yet, so the report shows only what your jobs say.</p>{% endif %}
+  <form method="post" action="/market/sources" class="grid" style="--min:220px;--gap:10px;align-items:end">
+    <label class="field">Page (https link)<input name="url" type="url" required placeholder="https://"></label>
+    <label class="field">For which roles (optional)<input name="label" type="text" maxlength="80" placeholder="Blank: everyone's report"></label>
+    <button class="btn">Add source</button>
+  </form>
+  {% if words or extra %}<div class="stack" style="--gap:6px"><h3 class="small" style="margin:0">Extra skill words</h3>
+    <span class="hint">Suggested from the jobs' own words, seen in at least 2 jobs. They count in the market report only once you approve them; never added to a resume.</span>
+    {% for w in words %}<div class="row" style="gap:8px"><span class="small"><strong>{{ w.name }}</strong> · {{ w.family }} · {{ w.n }} jobs</span>
+      <form method="post" action="/market/words"><input type="hidden" name="name" value="{{ w.name }}"><button class="btn" name="action" value="approve">Approve</button> <button class="btn" name="action" value="dismiss">Dismiss</button></form></div>{% endfor %}
+    {% for n, g in extra.items() %}<div class="row" style="gap:8px"><span class="small">{{ n }} · {{ g }} <span class="pill s-applied">Counts</span></span>
+      <form method="post" action="/market/words"><input type="hidden" name="name" value="{{ n }}"><button class="btn" name="action" value="remove">Remove</button></form></div>{% endfor %}
+  </div>{% endif %}
+</section>
 {# the agent buttons' own forms: outside the settings form, so Enter there still means Save #}
 {% for key, a in agents.items() %}<form id="so-{{ key }}" method="post" action="/agents/{{ key }}/signout" hidden onsubmit="return confirm('Sign out of {{ a.label }} and sign in again?')"></form><form id="test-{{ key }}" method="post" action="/agents/{{ key }}/test" hidden></form>{% endfor %}
 

@@ -26,7 +26,7 @@ from starlette.exceptions import HTTPException
 
 from starlette.background import BackgroundTask
 
-from . import agents as A, approvals as AP, backup as BK, mailbox as MB, people as PP, docx_export as DX, init, tasks as TK, xlsx_export as XL
+from . import agents as A, approvals as AP, backup as BK, boost as BO, followups as FU, market as MK, mailbox as MB, sources as SRC, people as PP, docx_export as DX, init, tasks as TK, xlsx_export as XL
 from .md import md
 
 HERE = os.path.dirname(__file__)
@@ -50,6 +50,15 @@ async def scheduler():
                 PP.daily()  # the end-of-day emails: each friend's, and the owner's covering everyone
             except Exception:
                 logging.getLogger("applycrew").exception("people")
+            try:
+                SRC.tick()  # the approved official sources, read at most once a week, in a thread
+                MK.weekly()  # the market report by email, weekly and only when it changed
+            except Exception:
+                logging.getLogger("applycrew").exception("market")
+            try:
+                FU.tick()  # follow-up drafts, hourly
+            except Exception:
+                logging.getLogger("applycrew").exception("follow-ups")
             try:
                 AP.auto_approve()  # with it switched on: what fits goes without asking
             except Exception:
@@ -200,6 +209,15 @@ def _edition():
 
 
 EDITION = _edition()
+T.env.globals["boost_of"] = lambda who: BO.get(who)
+T.env.globals["boost_cost"] = lambda who: BO.cost(who)
+T.env.globals["boost_days"] = BO.DAYS
+T.env.globals["boost_results"] = lambda who: BO.results(who)
+T.env.globals["linkedin_drafts"] = BO.linkedin_drafts
+T.env.globals["boost_all"] = lambda: [("you" if w == "owner" else PP.label(PP.get(w) or {"email": "a friend"}), "/settings#boost" if w == "owner" else f"/people/{w}#boost", b)
+                                      for w, b in BO.boosted()]
+T.env.globals["market_skip"] = lambda: A.state().get("market_read_skip") or ""
+T.env.globals["boost_note"] = lambda: (lambda n: n.get("text", "") if str(n.get("at", ""))[:10] == A.now().date().isoformat() else "")(A.state().get("boost_note") or {})
 T.env.globals["auto_approve"] = lambda: bool(A.state().get("auto_approve"))  # "Send applications that fit without asking me"
 T.env.globals["asset_v"] = (EDITION.get("version") or "0") + "-" + hashlib.md5(b"".join(  # in style and script links: any change loads fresh copies
     open(os.path.join(HERE, "static", n), "rb").read() for n in sorted(os.listdir(os.path.join(HERE, "static"))) if n.endswith((".css", ".js")))).hexdigest()[:8]
@@ -306,6 +324,14 @@ def home(request: Request, msg: str = "", f: str = "all"):
     needs = []  # what only the owner can do, most urgent first: (text, link, link text)
     for p in PP.unseen():
         needs.append((f"New friend: {PP.label(p)} ({p['email']}) joined. Check their details, or remove them.", f"/people/{p['id']}", "Open"))
+    drafts = [x for x in FU.items() if x["status"] in ("draft", "failed")]
+    if drafts:
+        needs.append((f"{len(drafts)} follow-up draft{'' if len(drafts) == 1 else 's'} ready: {drafts[0]['title']} at {drafts[0]['company']}"
+                      + (" and more" if len(drafts) > 1 else "") + ".", "/followups", "Look"))
+    for w, b in BO.boosted():
+        if not b.get("until"):
+            needs.append((f"Boost for {'you' if w == 'owner' else PP.label(PP.get(w) or {'email': 'a friend'})} waits for you to approve its search list.",
+                          "/settings#boost" if w == "owner" else f"/people/{w}#boost", "Approve"))
     waiting = sum(1 for r in AP.items() if r["status"] in ("waiting", "needs_you"))
     if waiting:
         needs.append((f"{waiting} application{'' if waiting == 1 else 's'} wait{'s' if waiting == 1 else ''} for your approval.", "/approve", "Review"))
@@ -637,7 +663,7 @@ def replies_clear(sel: int = Form(...)):
 
 # ---------------------------------------------------------------- the owner approves each application before it is sent
 APPROVE_GROUPS = (("Waiting for you", ("waiting", "needs_you")), ("Going out", ("approved", "submitting")), ("Not sent", ("failed",)),
-                  ("Sent", ("applied",)), ("Closed or rejected", ("expired", "rejected")))
+                  ("Sent", ("applied",)), ("Sent to the friend to decide", ("to_them",)), ("Closed or rejected", ("expired", "rejected")))
 
 
 @app.get("/approve", response_class=HTMLResponse)
@@ -828,6 +854,16 @@ def person_master(i: str):
         return back(f"/people/{i}")
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                     headers={"Content-Disposition": f'attachment; filename="{m["name"]}"', "Cache-Control": "no-store"})
+
+
+@app.post("/people/{i}/limit")
+def person_limit(i: str, daily_limit: str = Form("")):
+    p = PP.get(i)
+    if not p:
+        return back("/friends")
+    p["daily_limit"] = _daily(daily_limit)
+    PP.save(p)
+    return back(f"/people/{i}?msg=" + urllib.parse.quote(f"At most {p['daily_limit']} a day." if p["daily_limit"] else f"At most {BO.CAP} a day, the most allowed."))
 
 
 @app.post("/people/{i}/remove")
@@ -1222,7 +1258,8 @@ def cv_file(name: str):
 def settings(request: Request, saved: int = 0, note: str = ""):
     own = own_chrome_on()
     return page(request, "settings", saved=saved, note=note[:300], status={k: A.signed_in(k) for k in A.AGENTS}, own=own,
-                own_ready=own and A.own_chrome_ready(), phone=A.phone_status())
+                own_ready=own and A.own_chrome_ready(), phone=A.phone_status(), sources=SRC.approved(), read=SRC.stored(),
+                words=A.state().get("skills_pending") or [], extra=A.state().get("skills_extra") or {})
 
 
 @app.get("/backup.zip")
@@ -1329,7 +1366,7 @@ def ask_state():
 def settings_save(agent: str = Form("claude"), round_hours: float = Form(3), inbox_minutes: float = Form(30), auto: str = Form(""),
                   browser: str = Form("crew"), writing: str = Form(""),
                   reviewer: str = Form(""), linkedin_inbox: str = Form(""), auto_approve: str = Form(""),
-                  pool_min: str = Form("50"), pool_share: str = Form("")):
+                  pool_min: str = Form("50"), pool_share: str = Form(""), daily_limit: str = Form("")):
     browser = "own" if browser == "own" else "crew"
     if browser != A.state().get("browser", "crew"):
         init.set_browser(browser)  # rewires all three agents to the chosen browser
@@ -1337,8 +1374,121 @@ def settings_save(agent: str = Form("claude"), round_hours: float = Form(3), inb
                  inbox_minutes=max(10, min(inbox_minutes, 1440)), auto=bool(auto), browser=browser,
                  writing=writing if writing in A.AGENTS else "",
                  reviewer=reviewer if reviewer in A.AGENTS else "", linkedin_inbox=bool(linkedin_inbox), auto_approve=bool(auto_approve),
-                 pool_min=max(0, min(int(pool_min), 100)) if pool_min.strip().isdigit() else 50, pool_share=bool(pool_share))
+                 pool_min=max(0, min(int(pool_min), 100)) if pool_min.strip().isdigit() else 50, pool_share=bool(pool_share),
+                 daily_limit=_daily(daily_limit))
     return back("/settings?saved=1")
+
+
+def _daily(v):
+    """A daily limit from a form: a whole number from 1 to boost.CAP, or None (blank or 0) for the most allowed."""
+    v = v.strip()
+    return min(int(v), BO.CAP) if v.isdigit() and int(v) > 0 else None
+
+
+def _boost_back(who, msg):
+    q = urllib.parse.quote(msg)
+    return f"/settings?note={q}#boost" if who == "owner" else f"/people/{who}?msg={q}#boost"
+
+
+@app.post("/boost/{who}/start")
+def boost_start(who: str, days: str = Form(""), limit: str = Form("")):
+    if who != "owner" and not PP.get(who):
+        return back("/friends")
+    err = BO.start(who, int(days) if days.isdigit() else 0, _daily(limit))
+    return back(_boost_back(who, err or "Boost asked for. The crew is proposing a wider search: approve it below."))
+
+
+@app.post("/boost/{who}/approve")
+def boost_approve(who: str, titles: str = Form(""), places: str = Form("")):
+    split = lambda t: [x for x in re.split(r"[\n;]+", t) if x.strip()]  # noqa: E731
+    err = BO.approve(who, split(titles), split(places))
+    return back(_boost_back(who, err or "Boost is on."))
+
+
+@app.get("/market", response_class=HTMLResponse)
+def market_page(request: Request, who: str = "owner", g: str = "", msg: str = ""):
+    p = None if who == "owner" else PP.get(who)
+    if who != "owner" and not p:
+        return back("/friends")
+    r = MK.report(who, g[:200])
+    return page(request, "market", r=r, plan=MK.plan(who, r), who=who, name=PP.label(p) if p else "you", msg=msg[:300])
+
+
+@app.post("/market/study")
+def market_study(skill: str = Form(""), action: str = Form(""), where: str = Form("")):
+    if action == "confirm" and (r := _need_password("/market")):
+        return r
+    err = MK.studied(skill, action, where) if action in ("studied", "undo", "confirm") else "Unknown action."
+    ok = {"studied": f"{skill}: marked as studied. Confirm where you used it to count it as yours.", "undo": f"{skill}: unmarked.",
+          "confirm": f"{skill}: confirmed. It now counts as yours, and applications may mention it."}.get(action, "")
+    return back("/market?msg=" + urllib.parse.quote(err or ok) + "#plan")
+
+
+@app.post("/market/sources")
+def market_sources(url: str = Form(""), label: str = Form(""), action: str = Form("add")):
+    if (r := _need_password("/settings")):
+        return r
+    if action == "remove":
+        SRC.remove(url)
+        err = None
+    else:
+        err = SRC.add(url, label)
+    return back("/settings?note=" + urllib.parse.quote(err or ("Source removed." if action == "remove" else "Source added. It's read at the next weekly reading.")) + "#sources")
+
+
+@app.post("/market/words")
+def market_words(name: str = Form(""), action: str = Form("")):
+    if (r := _need_password("/settings")):
+        return r
+    if action in ("approve", "dismiss", "remove"):
+        SRC.decide(name, action)
+    return back("/settings?note=" + urllib.parse.quote({"approve": f"Skill word approved: {name} now counts in the market report.", "dismiss": f"Skill word dismissed: {name} won't be suggested again.",
+                                                         "remove": f"Skill word removed: {name} no longer counts."}.get(action, "")) + "#sources")
+
+
+@app.post("/people/{i}/note")
+def person_note(i: str, n: int = Form(-1)):
+    with PP._lock:
+        p = PP.get(i)
+        if not p:
+            return back("/friends")
+        notes = p.get("notes") or []
+        if 0 <= n < len(notes):
+            PP._log(p, f"You removed their preference: \"{notes.pop(n)['text']}\".")
+            p["notes"] = notes
+            PP.save(p)
+    return back(f"/people/{i}?msg=" + urllib.parse.quote("Preference removed.") + "#details")
+
+
+@app.post("/people/{i}/market")
+def person_market(i: str, on: str = Form("")):
+    p = PP.get(i)
+    if not p:
+        return back("/friends")
+    p["market"] = on == "1"
+    PP.save(p)
+    return back(f"/people/{i}?msg=" + urllib.parse.quote("Weekly market report emails on." if p["market"] else "Weekly market report emails off.") + "#skills")
+
+
+@app.get("/followups", response_class=HTMLResponse)
+def followups_page(request: Request, msg: str = ""):
+    return page(request, "followups", rows=FU.items(), msg=msg)
+
+
+@app.post("/followups/{i}/{action}")
+def followup_decide(i: str, action: str, body: str = Form("")):
+    if action == "approve" and (r := _need_password("/followups")):
+        return r
+    ok = FU.decide(i, action, body)
+    msg = {"approve": "Approved: the crew sends it from your Gmail in its next run.", "dismiss": "Dismissed.",
+           "sent": "Marked as sent by you."}.get(action, "") if ok else "That follow-up can't be changed now."
+    return back("/followups?msg=" + urllib.parse.quote(msg))
+
+
+@app.post("/boost/{who}/stop")
+def boost_stop(who: str):
+    BO.end(who, "Boost stopped by you.")
+    return back(_boost_back(who, "Boost stopped."))
 
 
 @app.post("/agents/{agent}/test")
@@ -1377,9 +1527,9 @@ def run_now(kind: str):
     return back("/logs")
 
 
-RUN_KINDS = {"round": "Application round", "inbox": "Inbox check", "submit": "Sending approved applications", "task-questions": "Interview study guide", "task-stage": "Study guide for one round", "task-plan": "Learning plan",
+RUN_KINDS = {"round": "Application round", "boost-round": "Boost round", "followup": "Sending follow-up emails", "inbox": "Inbox check", "submit": "Sending approved applications", "task-questions": "Interview study guide", "task-stage": "Study guide for one round", "task-plan": "Learning plan",
              "task-coach": "Coach questions", "task-review": "CV review", "task-tailor": "CV tailoring", "task-prep": "Interview prep"}
-RUN_SHOW = {"all": None, "round": ("round",), "inbox": ("inbox",), "other": (), "problems": ()}
+RUN_SHOW = {"all": None, "round": ("round", "boost-round"), "inbox": ("inbox",), "other": (), "problems": ()}
 
 
 def run_info(name, running):
@@ -1419,7 +1569,7 @@ def logs(request: Request, name: str = "", f: str = "all", more: int = 0):
     runs = [r for r in (run_info(n, running) for n in names[:400]) if r]
     f = f if f in RUN_SHOW else "all"
     shown = [r for r in runs if f == "all" or (f == "problems" and r["status"] in ("failed", "unfinished"))
-             or (f == "other" and r["kind"] not in ("round", "inbox")) or r["kind"] in (RUN_SHOW[f] or ())]
+             or (f == "other" and r["kind"] not in ("round", "boost-round", "inbox")) or r["kind"] in (RUN_SHOW[f] or ())]
     cur = next((r for r in runs if r["name"] == name), None) or next(iter(shown), None)
     week = (dt.datetime.now(A.owner_tz()) - dt.timedelta(days=7)).isoformat()
     last = {k: next((r for r in runs if r["kind"] == k and r["status"] != "running"), None) for k in ("round", "inbox")}
