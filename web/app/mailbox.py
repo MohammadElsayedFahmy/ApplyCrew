@@ -347,7 +347,7 @@ def tick():
     update_invites()
     if apply_owner_commands():
         s = A.state()
-        if not s.get("running") and not s.get("paused") and A.setup_complete() and A.signed_in(A.current_agent()):
+        if not s.get("running") and not s.get("paused") and A.chat_done() and A.signed_in(A.current_agent()) and A.scheduled_agent():
             A.start("submit", A.scheduled_agent())
     rows = digest_due()
     if rows and owner:

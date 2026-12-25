@@ -51,22 +51,21 @@ async def scheduler():
                 PP.daily()  # the end-of-day emails: each friend's, and the owner's covering everyone
             except Exception:
                 logging.getLogger("applycrew").exception("people")
-            if not A.setup_complete():  # nothing automatic, AI or sending, until the first-run guide's required steps are done
-                continue
-            try:
-                SRC.tick()  # the approved official sources, read at most once a week, in a thread
-                MK.weekly()  # the market report by email, weekly and only when it changed
-            except Exception:
-                logging.getLogger("applycrew").exception("market")
-            try:
-                FU.tick()  # follow-up drafts, hourly
-            except Exception:
-                logging.getLogger("applycrew").exception("follow-ups")
-            try:
-                AP.auto_approve()  # with it switched on: what fits goes without asking
-            except Exception:
-                logging.getLogger("applycrew").exception("auto approve")
-            kind = A.due()
+            if A.setup_complete():  # nothing automatic until the first-run guide's required steps are done
+                try:
+                    SRC.tick()  # the approved official sources, read at most once a week, in a thread
+                    MK.weekly()  # the market report by email, weekly and only when it changed
+                except Exception:
+                    logging.getLogger("applycrew").exception("market")
+                try:
+                    FU.tick()  # follow-up drafts, hourly
+                except Exception:
+                    logging.getLogger("applycrew").exception("follow-ups")
+                try:
+                    AP.auto_approve()  # with it switched on: what fits goes without asking
+                except Exception:
+                    logging.getLogger("applycrew").exception("auto approve")
+            kind = A.due()  # what the owner approved goes out once the setup chat is done; due() gates the rest
             if kind:
                 A.start(kind, A.scheduled_agent())  # another tested agent stands in while the chosen one waits for its limit
         except Exception:  # one bad file or setting must not end automatic rounds until a restart
@@ -716,16 +715,18 @@ def _send_blocker():
     """Why approved applications can't go out right now, in plain words, or ""."""
     if A.state().get("paused"):
         return "Automatic work is paused, so it waits until you resume on Settings."
-    if not A.setup_complete():
-        return "Setup isn't finished, so it waits until it is."
+    if not A.chat_done():
+        return "The setup chat isn't finished, so it waits until it is (Getting started, \"Questions with your agent\")."
     if not A.signed_in(A.current_agent()):
         return "No AI agent is signed in, so it waits until you sign one in on Settings."
+    if not A.scheduled_agent():
+        return f"Your AI agent is waiting for its usage limit to reset (until {when(A.limit_wait())}), so it goes out then."
     return ""
 
 
 def _send_now():
     """Approved applications go out now if nothing is running, otherwise right after the current run."""
-    if not A.state().get("running") and not A.state().get("paused") and A.setup_complete() and A.signed_in(A.current_agent()):
+    if not A.state().get("running") and not A.state().get("paused") and A.chat_done() and A.signed_in(A.current_agent()) and A.scheduled_agent():
         A.start("submit", A.scheduled_agent())
 
 

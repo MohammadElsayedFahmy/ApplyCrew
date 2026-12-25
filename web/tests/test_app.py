@@ -3948,7 +3948,8 @@ def review_2026_12_23():
 
 def onboarding(c):
     """The first-run guide (1.86): built on the setup chat, blocks automatic runs until its required steps are done."""
-    from app import onboard as OB
+    import datetime as dt
+    from app import approvals as AP, onboard as OB
     prefs = os.path.join(A.WS, "config", "preferences.md")
     blank = open(os.path.join(os.path.dirname(__file__), "..", "..", "blank", "config", "preferences.md")).read()
     write("config/preferences.md", blank)
@@ -3956,6 +3957,27 @@ def onboarding(c):
     assert OB.answers()["salary"] == "" and OB.answers()["roles"] == ""
     # the chat finished, a CV and an agent, but no targets: nothing automatic, and the scheduler's AI parts wait too
     assert "SETUP COMPLETE" in A._setup_state() and A.files("cv") and not A.setup_complete() and A.due() is None
+    # but what the owner approved still goes out (1.90): approving asked for it, and the setup chat set the rules
+    real_due = AP.due
+    AP.due = lambda: True
+    try:
+        assert A.due() == "submit" and A.chat_done()
+        A.save_state(auto=True)
+        AP.due = lambda: False
+        assert A.due() is None  # nothing automatic, even with automatic rounds on
+    finally:
+        AP.due = real_due
+        A.save_state(auto=False)
+    # a usage-limit wait is named on Approvals, with no stand-in agent
+    waits0 = A.state().get("waits")
+    A.save_state(waits={A.current_agent(): (A.now() + dt.timedelta(hours=2)).isoformat()})
+    real_backup = A.backup_agent
+    A.backup_agent = lambda a: None
+    try:
+        assert "waiting for its usage limit to reset" in main._send_blocker()
+    finally:
+        A.backup_agent = real_backup
+        A.save_state(waits=waits0 or {})
     st = OB.steps()
     assert [x["key"] for x in OB.left(st)] [:1] == ["targets"] and next(x for x in st if x["key"] == "targets")["required"]
     # skip it: still counted, still blocking; the page offers it again
