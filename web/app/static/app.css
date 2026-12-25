@@ -31,7 +31,7 @@ background:#fff;color:var(--ink);font:inherit;font-weight:600;font-size:14px;tex
 .chip{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid #CBD5E1;background:#fff;color:var(--body);font:inherit;font-size:13px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center}
 .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
 label.field{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600;color:var(--body)}
-input[type=text],input[type=tel],input[type=email],input[type=password],input[type=number],input[type=url],select,textarea{min-height:44px;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;
+input[type=text],input[type=tel],input[type=email],input[type=password],input[type=number],input[type=url],input[type=date],select,textarea{min-height:44px;padding:10px 12px;border:1px solid #CBD5E1;border-radius:10px;
 font:inherit;font-size:15px;font-weight:400;color:var(--ink);background:#fff;width:100%}
 textarea{min-height:110px;resize:vertical}
 .hint{font-size:13px;font-weight:400;color:var(--muted)}
@@ -160,7 +160,7 @@ details.setupbox .ans{padding-top:4px}
 /* status labels always start with a capital, whatever the data says */
 .pill::first-letter{text-transform:uppercase}
 /* every one-line field and dropdown is exactly the same height, so side-by-side boxes line up */
-input[type=text],input[type=tel],input[type=email],input[type=password],input[type=number],input[type=url],input[type=search],select{height:44px;box-sizing:border-box}
+input[type=text],input[type=tel],input[type=email],input[type=password],input[type=number],input[type=url],input[type=search],input[type=date],select{height:44px;box-sizing:border-box}
 .update{display:flex;flex-wrap:wrap;align-items:center;gap:14px 16px;padding:16px 18px;margin-bottom:18px;border-radius:16px;
 color:var(--ink);background:linear-gradient(120deg,var(--blue-soft),var(--green-soft));border:1px solid #C7D2FE;box-shadow:0 6px 20px -12px rgba(29,78,216,.45)}
 .update[hidden]{display:none}.update .small{color:var(--body)}
@@ -215,3 +215,6 @@ mark{background:#FEF3C7;color:var(--ink)}
 #invite-text{width:100%;box-sizing:border-box;line-height:1.5;resize:vertical}
 .stat{display:inline-flex;gap:4px;align-items:baseline;padding:3px 10px;border-radius:999px;background:#F1F5F9;font-size:12.5px;color:var(--body);white-space:nowrap}
 .stat b{color:var(--ink)}.stat.warn{background:#FFF7ED;color:#9A3412}.stat.warn b{color:#9A3412}
+.help{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);font-size:13px;font-weight:700;text-decoration:none;vertical-align:middle;color:var(--blue)}
+.searchbox input{width:220px;max-width:46vw;min-height:40px;border:1px solid var(--line);border-radius:999px;padding:0 14px;font:inherit;background:#fff}
+input[type=date]:focus,input[type=date]:focus-within{outline:3px solid var(--blue);outline-offset:2px}

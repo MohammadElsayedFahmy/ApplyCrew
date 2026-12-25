@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.88 (25 December 2026)
+
+- **Your resume can be a Word file.** On Your resume and in the Getting started guide, a .docx is checked the same way as a friend's (no macros, embedded objects or password) and made into a PDF without network access. The PDF is what's saved and used; preview it to confirm it's your master copy. A Word file that fails a check saves nothing and says why.
+
+## 1.87 (25 December 2026)
+
+- **Search**, at the top of every page. Press `/` on any page to jump to it.
+  - Finds applications (waiting, approved or sent), jobs in the pool, replies, follow-ups, friends, the market report, and the app's own pages and help. Results are grouped by kind, newest first, and each one opens its page.
+  - Filters: person (when showing Everyone), kind, status and a from date. Small typos in names and job titles are fine ("nortwind analist" finds Northwind, Data Analyst).
+  - Results follow "Showing": your view shows only yours, a friend's view only theirs. Pool jobs hold no personal data, so every view sees them.
+  - Code only, with no AI and nothing new to install. Everything is searched in memory for each query: friends' data is decrypted as on any page, and no search index is written to disk. It never opens `.env`, `mail.env`, the friends' key or quarantined emails.
+  - Text from job posts and emails is shown as plain text: HTML or an instruction in a job title stays text.
+  - About 20 ms for the whole results page on 2,000 pool jobs and 20 friends, reading and decrypting included.
+  - A follow-up whose person can't be found shows only under Everyone, never as yours. Applications handed back to a friend to decide aren't counted as sent.
+  - Typing in the search box on Approvals never presses the A, J or other keys there.
+- The date box now shows its keyboard focus like every other box.
+
+## 1.86 (25 December 2026)
+
+- **Getting started**, a first-run guide built on the existing setup: one step per screen, with a progress bar.
+  - The steps: what the app does and never does, your AI agent, your resume, what you're looking for (roles, places, on-site or remote, salary, notice, work permit), how applications go out (the 70% rule, the daily limit, approvals), job sites, email, the app password, the questions with your agent, and what happens next.
+  - Every step can be skipped and finished later. Today shows "Finish setting up: N steps left" until it's done. Skipped optional steps stop counting; needed ones never do.
+  - Answers go to `config/preferences.md`, the same file the setup chat and every round read. A box left empty stays empty, and nothing is guessed. Only what you change is written: saving the screen as it was leaves the file exactly as it is. The setup chat now confirms what's already there instead of asking again.
+  - A first visit opens the guide instead of the four-step home page.
+  - Settings has "?" links beside Agents, the browser and Pace that open the matching step, and a short explanation under the round, inbox and job-pool boxes.
+- **After updating:** if `config/preferences.md` has no target roles and places yet, automatic rounds wait until you fill them in on Getting started (Today says so).
+- **Nothing runs by itself until the needed steps are done**: a resume, target roles and places, and the setup chat. That covers automatic rounds, sending, follow-up drafts, the weekly source reading and automatic approval.
+- Fixed: saving targets into a preferences file with no table.
+
+## 1.85 (25 December 2026)
+
+- Full test of every page at laptop and phone width, including friends' pages, Settings, Boost, Follow-ups, the market report and a new, empty install.
+- Fixed:
+  - the Boost "Most sent per day" box cut its hint off ("Double, at n…"): the hint is now beside the label;
+  - the block box on the email page was cut off on phones;
+  - a friend's page now says "Their resume", "Where they'd like to work" rather than the questions as written to them;
+  - the market report's skill column no longer breaks words on phones;
+  - "The top 1 gaps" now reads "The top gap".
+- The browser test now also visits one application, one study page and a friend's market report, and fails when a box cuts off its placeholder.
+
 ## 1.84 (24 December 2026)
 
 - Job pool matching: part of a target role now counts only when the title also has one of the role's own words, not just its last word. A "Business Analyst" no longer matches a "Senior Data Analyst" job (a friend was sent one at 54%), and an "Analytics Engineer" no longer half-matches any "Engineer". "UI/UX Designer" still matches "UX Designer".

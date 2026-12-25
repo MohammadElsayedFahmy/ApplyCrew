@@ -290,7 +290,10 @@ def _setup_state():
 
 
 def setup_complete():
-    return "SETUP COMPLETE" in _setup_state()
+    """The one gate every automatic run goes through: the setup chat finished, and the first-run guide's required steps
+    (a resume, target roles and places) done. Signing in an agent is checked separately by each caller."""
+    from . import onboard  # here: onboard imports this module
+    return "SETUP COMPLETE" in _setup_state() and onboard.required_done()
 
 
 # ---------------------------------------------------------------- running the agent

@@ -6,7 +6,8 @@
 {% call head(title, lead) %}
   <form method="post" action="/run/round"><button class="btn" {% if s.running or not agent_ok or not setup_done %}disabled title="{{ 'A run is going' if s.running else ('Sign in to an AI agent first' if not agent_ok else 'Finish setup first') }}"{% endif %}>{{ 'A run is going…' if s.running else 'Run a round now' }}</button></form>
   <a class="btn" href="/friends#invite">Invite a friend</a>
-{% endcall %}{% if not setup_done %}<div class="alert warn">Setup isn't finished yet. <a href="/setup">Finish it on the Setup page</a>, then the crew can start sending.</div>
+{% endcall %}{% if ob_left %}<div class="alert warn" role="status"><strong>Finish setting up: {{ ob_left|length }} step{{ '' if ob_left|length == 1 else 's' }} left</strong> ({{ ob_left|map(attribute='title')|join(', ') }}). {% if not setup_done %}Nothing runs by itself until the needed ones are done. {% endif %}<a href="/start">Continue</a></div>
+{% elif not setup_done %}<div class="alert warn">Setup isn't finished yet. <a href="/start">Finish it</a>, then the crew can start sending.</div>
 {% elif not agent_ok and needs is not defined %}<div class="alert warn">Your AI agent isn't signed in, so no round can run. <a href="/#steps">Sign in</a>.</div>{% endif %}
 {% for name, href, b in boost_all() if b.until %}<div class="alert" role="status">Boost on until {{ b.until|when }} for {{ name }}{{ ': slowed down, few new jobs' if b.slow }}. <a href="{{ href }}">See it</a></div>{% endfor %}
 {% if boost_note() %}<div class="alert warn" role="status">{{ boost_note() }}</div>{% endif %}

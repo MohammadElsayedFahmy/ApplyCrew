@@ -1,7 +1,7 @@
     <div class="row between"><h2>{{ step_no }}Upload your CV</h2><span class="pill {{ 's-applied' if cvs else 's-needs_you' }}">{{ cvs|length ~ ' CV' ~ ('' if cvs|length == 1 else 's') if cvs else 'Needs you' }}</span></div>
-    <p class="body">Every version you use, as PDF. A professional photo is optional and only used when a form requires one.</p>
+    <p class="body">Every version you use, as PDF or Word (Word is made into a PDF here). A professional photo is optional and only used when a form requires one.</p>
     <div class="grid" style="--min:240px">
-      {% for kind, accept, title, hint in [('cv', 'application/pdf', 'Drop your CV here', 'or click to choose a PDF (up to 15 MB)'),
+      {% for kind, accept, title, hint in [('cv', 'application/pdf,.docx', 'Drop your CV here', 'or click to choose a PDF or Word file (up to 15 MB)'),
                                           ('photo', 'image/jpeg,image/png', 'Photo (optional)', 'drop or click: JPG or PNG, up to 8 MB')] %}
       <form method="post" action="/upload" enctype="multipart/form-data"><input type="hidden" name="where" value="{{ where or '/' }}">
         <input type="hidden" name="kind" value="{{ kind }}">
@@ -12,7 +12,7 @@
     </div>
     {% if cvs or photos %}
     <ul class="stack" style="list-style:none;margin:0;padding:0;--gap:8px">
-      {% for kind, names, accept in [('cv', cvs, 'application/pdf'), ('photo', photos, 'image/jpeg,image/png')] %}{% for name in names %}
+      {% for kind, names, accept in [('cv', cvs, 'application/pdf,.docx'), ('photo', photos, 'image/jpeg,image/png')] %}{% for name in names %}
       <li class="row between" style="border-top:1px solid var(--line);padding-top:8px">
         <span class="small row" style="overflow-wrap:anywhere;min-width:0;--gap:10px">{% if kind == 'photo' %}<img class="thumb" src="/photo/{{ name }}?v={{ photo_v }}" alt="">{% endif %}<span><strong>{{ 'CV' if kind == 'cv' else 'Photo' }}</strong> · {{ name }}</span></span>
         <div class="row">

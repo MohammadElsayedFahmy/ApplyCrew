@@ -8,6 +8,7 @@ You are guiding someone who may not be technical and is setting this up alone. S
 - After each step, check it really worked, and don't move on until it did or they choose to skip it.
 - When they're stuck, give the exact next click. Offer a screenshot if that helps. Never say "see the docs".
 - Save each answer to its file straight away, and update `config/setup_state.md` after every step with "Part: N, Step: M", so setup can resume in a new session.
+- The app's first-run guide may already have saved some answers: target roles, places, work mode, salary, notice and work permit in `config/preferences.md`, and the daily limit and sending rules in the app's Settings. Show what's there and ask them to confirm it. Don't ask again.
 - Never guess. Skipped questions stay blank. If a CV suggests an answer, show it and ask them to confirm.
 - On resuming, read the state file, say where you are, and continue.
 

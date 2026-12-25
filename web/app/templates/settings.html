@@ -16,7 +16,7 @@
 
 <form method="post" action="/settings" class="stack" style="--gap:18px">
   <section class="card stack" id="agents">
-    <div class="stack" style="--gap:4px"><h2>Agents</h2>
+    <div class="stack" style="--gap:4px"><h2>Agents <a class="help" href="/start?step=agent" title="Help: AI agents" aria-label="Help: AI agents">?</a></h2>
       <p class="small muted" style="margin:0">Choose the one for rounds and inbox checks. Signed in doesn't always mean working: <strong>Test</strong> asks the agent to write one small file. It takes up to a minute and uses a little of your plan.</p></div>
     <div class="stack" style="--gap:10px">
     {% for key, a in agents.items() %}{% set c = (s.checks or {}).get(key) %}
@@ -48,7 +48,7 @@
     <p class="hint" style="margin:0">A second opinion needs two tested agents, each with its own plan; it takes longer and uses both. If the writing agent fails, another tested agent takes over.</p>
   </section>
   <section class="card stack" id="browser">
-    <h2>Which browser the crew uses</h2>
+    <h2>Which browser the crew uses <a class="help" href="/start?step=sites" title="Help: browser sign-ins" aria-label="Help: browser sign-ins">?</a></h2>
     <div class="grid" style="--min:300px">
       <label class="card row" style="padding:16px;cursor:pointer;flex-wrap:nowrap;align-items:flex-start">
         <input type="radio" name="browser" value="crew" {% if not own %}checked{% endif %} style="width:18px;height:18px;margin-top:3px">
@@ -82,14 +82,14 @@
     {% endif %}
   </section>
   <section class="card stack" id="pace">
-    <h2>Pace</h2>
+    <h2>Pace <a class="help" href="/start?step=sending" title="Help: how applications go out" aria-label="Help: how applications go out">?</a></h2>
     <label class="row" style="flex-wrap:nowrap;cursor:pointer;min-height:44px"><input type="checkbox" name="auto" value="1" {% if s.auto %}checked{% endif %} style="width:20px;height:20px;flex:none">
       <span><strong>Run automatically</strong><br><span class="hint">Rounds keep running while this container runs. No 7-day limit.</span></span></label>
     <label class="row" style="flex-wrap:nowrap;cursor:pointer;min-height:44px"><input type="checkbox" name="auto_approve" value="1" {% if s.auto_approve %}checked{% endif %} style="width:20px;height:20px;flex:none">
       <span><strong>Send applications that fit without asking me</strong><br><span class="hint">Yours and your friends': a match of 70% or more, and every line of the letter and answers traced to the resume. A friend's goes only through sites that need no sign-in. Anything else waits on Approvals.</span></span></label>
     <div class="grid" style="--min:220px;max-width:640px">
-      <label class="field">Application round every (hours)<input type="number" name="round_hours" min="0.5" max="48" step="0.5" value="{{ '%g'|format((s.round_hours or 3)|float) }}"></label>
-      <label class="field">Inbox check every (minutes)<input type="number" name="inbox_minutes" min="10" max="1440" step="5" value="{{ '%g'|format((s.inbox_minutes or 30)|float) }}"></label>
+      <label class="field">Application round every (hours)<input type="number" name="round_hours" min="0.5" max="48" step="0.5" value="{{ '%g'|format((s.round_hours or 3)|float) }}"><span class="hint">How often the crew looks for jobs and applies. Every 3 hours suits most plans.</span></label>
+      <label class="field">Inbox check every (minutes)<input type="number" name="inbox_minutes" min="10" max="1440" step="5" value="{{ '%g'|format((s.inbox_minutes or 30)|float) }}"><span class="hint">How often it reads your email for replies from employers.</span></label>
       <label class="field">Most applications sent per day<input type="number" name="daily_limit" min="0" max="50" step="1" placeholder="50" value="{{ s.daily_limit or '' }}"></label>
     </div>
     <p class="hint" style="margin:0">The daily limit counts your own applications (at most 50, and at most 10 through your signed-in sites like LinkedIn); each friend has their own on their page. Nobody gets more than 2 applications to the same company in 30 days. Approved ones over the limit go the next day. With automatic runs on, your friends' rounds follow the same pace, one friend at a time, after yours. Each round uses your AI plan. On a Pro plan, every 3 to 6 hours is a sensible pace.</p>
@@ -98,7 +98,7 @@
     <h3 style="margin:8px 0 0">Job pool</h3>
     <p class="hint" style="margin:0">Every job a round reads is saved once and offered to each profile it fits, before any search. Matching is done by code, with no AI.</p>
     <div class="grid" style="--min:220px;max-width:640px">
-      <label class="field">Lowest code match for a pool job (%)<input type="number" name="pool_min" min="0" max="100" step="5" value="{{ s.get('pool_min', 50) }}"></label>
+      <label class="field">Lowest code match for a pool job (%)<input type="number" name="pool_min" min="0" max="100" step="5" value="{{ s.get('pool_min', 50) }}"><span class="hint">A saved job is offered to someone only at this match or higher.</span></label>
     </div>
     <label class="row" style="flex-wrap:nowrap;cursor:pointer;min-height:44px"><input type="checkbox" name="pool_share" value="1" {% if s.pool_share %}checked{% endif %} style="width:20px;height:20px;flex:none">
       <span><strong>Let two people apply to the same job</strong><br><span class="hint">Off: once a pool job is prepared or emailed for one person, nobody else gets it.</span></span></label>

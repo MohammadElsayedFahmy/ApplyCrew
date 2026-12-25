@@ -51,14 +51,16 @@ The first build takes 5 to 10 minutes. When it finishes, open **http://localhost
 
 First, **set a password**: approving applications and inviting friends need it. Make a file named `.env` next to `docker-compose.yml` with the line `APP_PASSWORD='your-password'` (at least 6 characters; keep the single quotes if it has a `$`), then run `docker compose up -d`. You log in with the user name `crew`, and stay logged in for 6 hours.
 
-Then the Home page walks you through four steps:
+Then **Getting started** walks you through it, one step per screen. Any step can be skipped and finished later, but nothing runs by itself until you've added a CV, what you're looking for and finished the setup chat.
 
-![The Home page before setup](docs/guide/screenshots/01-home-start.png)
+![Getting started](docs/guide/screenshots/01-home-start.png)
 
 1. **Sign in to your AI agent.** A sign-in box opens in the page; follow its link.
-2. **Upload your CV** as a PDF. Add a photo only if forms in your country need one.
-3. **Sign in to Gmail, LinkedIn and your job boards** (Settings → Accounts), inside the crew's own browser.
-4. **Start setup with the agent** (Settings → Setup) and answer its questions, one at a time: your targets, where you can work, your limits.
+2. **Upload your CV** as a PDF or Word file. Add a photo only if forms in your country need one.
+3. **Say what you're looking for**: roles, places, on-site or remote, salary, notice and work permit. A box left empty stays empty.
+4. **Choose how applications go out**: the 70% rule, the most sent per day, and approvals.
+5. **Sign in to Gmail, LinkedIn and your job boards** (optional, Settings → Accounts), inside the crew's own browser.
+6. **Answer the rest with your agent** (Settings → Setup), one question at a time.
 
 After that the crew works on its own: an application round every few hours and an inbox check in between. You can change how often in **Settings**.
 
