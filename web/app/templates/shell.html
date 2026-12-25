@@ -77,12 +77,17 @@
     <div class="pagebar">
       {% if tabs %}<nav class="tabs" aria-label="In this section">{% for href, label, navs in tabs %}<a href="{{ href }}" {% if nav in navs %}aria-current="page"{% endif %}{% if not navs %} target="_blank" rel="noopener"{% endif %}>{{ label }}</a>{% endfor %}</nav>{% else %}<span></span>{% endif %}
       <div class="row" style="--gap:8px">{% set who = (friends_list|selectattr('id', 'eq', showing)|first) %}
+        <form class="searchbox" method="get" action="/search" role="search"><input type="search" name="q" id="searchQ" value="{{ q if nav == 'search' else '' }}" placeholder="Search  /" aria-label="Search applications, jobs, replies, friends and help" autocomplete="off"></form>
         <details class="who switcher"><summary title="Whose data is on screen">Showing: <strong>{{ person_label(who) if who else ('Everyone' if showing == 'all' else 'You') }}</strong></summary>
           <div class="menu" role="list">{% for v, l in [('you', 'You'), ('all', 'Everyone')] %}<a role="listitem" href="/show?who={{ v }}&back_to={{ request.url.path|urlencode }}" {% if showing == v %}class="on"{% endif %}>{{ l }}{% if showing == v %}<span class="sr"> (showing)</span>{% endif %}</a>{% endfor %}
             {% for f in friends_list %}<a role="listitem" href="/show?who={{ f.id }}&back_to={{ request.url.path|urlencode }}" {% if showing == f.id %}class="on"{% endif %}>{{ person_label(f) }}{% if showing == f.id %}<span class="sr"> (showing)</span>{% endif %}</a>{% endfor %}</div></details>
         <a class="btn ghost" href="/ask" {% if nav == 'ask' %}aria-current="page"{% endif %}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ icons['ask'] }}"/></svg>Ask</a></div>
     </div>
     {% block content %}{% endblock %}
+    <script>document.addEventListener('keydown', (e) => {  // "/" jumps to search, unless you're typing somewhere
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, textarea, select, [contenteditable]')) return;
+      const q = document.getElementById('searchQ'); if (q) { e.preventDefault(); q.focus(); q.select(); }
+    });</script>
     <script>(() => {  // tell the app your time zone once, so every time shows in yours
       const z = Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (!z || z === {{ owner_tz|tojson }} || sessionStorage.getItem('tz-sent') === z) return;

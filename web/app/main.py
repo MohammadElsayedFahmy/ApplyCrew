@@ -7,6 +7,7 @@ import logging
 import hashlib
 import hmac
 import os
+import functools
 import re
 import subprocess
 import sys
@@ -26,7 +27,7 @@ from starlette.exceptions import HTTPException
 
 from starlette.background import BackgroundTask
 
-from . import agents as A, approvals as AP, backup as BK, boost as BO, followups as FU, market as MK, mailbox as MB, sources as SRC, people as PP, docx_export as DX, init, tasks as TK, xlsx_export as XL
+from . import agents as A, approvals as AP, backup as BK, boost as BO, followups as FU, market as MK, mailbox as MB, onboard as OB, search as SE, sources as SRC, people as PP, docx_export as DX, init, mailroom as MR, tasks as TK, xlsx_export as XL
 from .md import md
 
 HERE = os.path.dirname(__file__)
@@ -50,6 +51,8 @@ async def scheduler():
                 PP.daily()  # the end-of-day emails: each friend's, and the owner's covering everyone
             except Exception:
                 logging.getLogger("applycrew").exception("people")
+            if not A.setup_complete():  # nothing automatic, AI or sending, until the first-run guide's required steps are done
+                continue
             try:
                 SRC.tick()  # the approved official sources, read at most once a week, in a thread
                 MK.weekly()  # the market report by email, weekly and only when it changed
@@ -216,6 +219,8 @@ T.env.globals["boost_results"] = lambda who: BO.results(who)
 T.env.globals["linkedin_drafts"] = BO.linkedin_drafts
 T.env.globals["boost_all"] = lambda: [("you" if w == "owner" else PP.label(PP.get(w) or {"email": "a friend"}), "/settings#boost" if w == "owner" else f"/people/{w}#boost", b)
                                       for w, b in BO.boosted()]
+T.env.filters["they"] = lambda q: functools.reduce(lambda t, r: re.sub(r[0], r[1], t), (  # a question to a friend, said about them on your pages
+    (r"\bYour\b", "Their"), (r"\byour\b", "their"), (r"\byou'd\b", "they'd"), (r"\byou're\b", "they're"), (r"\bYou\b", "They"), (r"\byou\b", "they")), str(q))
 T.env.globals["market_skip"] = lambda: A.state().get("market_read_skip") or ""
 T.env.globals["boost_note"] = lambda: (lambda n: n.get("text", "") if str(n.get("at", ""))[:10] == A.now().date().isoformat() else "")(A.state().get("boost_note") or {})
 T.env.globals["auto_approve"] = lambda: bool(A.state().get("auto_approve"))  # "Send applications that fit without asking me"
@@ -317,8 +322,8 @@ def home(request: Request, msg: str = "", f: str = "all"):
     cvs = cv_files()
     steps = dict(status=status, any_signed=any(status.values()), cvs=cvs, own=own, sites_in=bool(acc.get("gmail") or acc.get("linkedin")),
                  photos=photo_files(), msg=msg, photo_v=photo_version())
-    if not A.setup_complete() and not A.applications():  # a first visit; someone starting setup over keeps Today
-        return page(request, "home", **steps)
+    if not A.setup_complete() and not A.applications():  # a first visit goes to the first-run guide; someone starting over keeps Today
+        return back("/start" + ("?msg=" + urllib.parse.quote(msg) if msg else ""))
     o = overview(f)
     agent = A.current_agent()
     needs = []  # what only the owner can do, most urgent first: (text, link, link text)
@@ -377,7 +382,7 @@ def home(request: Request, msg: str = "", f: str = "all"):
     shown = {A.company_key(a["company"]) for a in o["invited"]}  # already under Your interviews, with their stages
     good = past_asked([r for r in reps if r.get("outcome") in POSITIVE and r.get("outcome") != "recruiter_reply"  # recruiters: counted in what needs you
                        and not r.get("closed") and A.company_key(r.get("company") or "") not in shown][:3])
-    return page(request, "dashboard", **o, needs=needs, good=good, market=skills, steps_fix=not cvs or not status.get(agent) or not A.setup_complete() or (A.state().get("checks") or {}).get(agent, {}).get("ok") is False, **steps)
+    return page(request, "dashboard", **o, ob_left=OB.left(OB.steps(bool(PASSWORD), MB.status().get("configured"))), needs=needs, good=good, market=skills, steps_fix=not cvs or not status.get(agent) or not A.setup_complete() or (A.state().get("checks") or {}).get(agent, {}).get("ok") is False, **steps)
 
 
 @app.get("/dashboard")
@@ -464,7 +469,9 @@ def refresh_cv_text(name):
 
 
 def _home_or_resume(where, msg):
-    """Back to the page the form was on, Today's setup steps or Your resume, with a message."""
+    """Back to the page the form was on: the first-run guide, Today's setup steps or Your resume, with a message."""
+    if where == "/start":
+        return back("/start?step=resume&msg=" + urllib.parse.quote(msg))
     return back(("/resume?msg=" if where == "/resume" else "/?msg=") + urllib.parse.quote(msg) + ("#cvs" if where == "/resume" else "#steps"))
 
 
@@ -581,8 +588,20 @@ async def upload(file: UploadFile = File(...), kind: str = Form("cv"), replace: 
             return _home_or_resume(where, "Photos must be JPG or PNG under 8 MB.")
         dest = os.path.join(A.WS, "profile", "photo" + (".jpg" if ext == ".jpeg" else ext))
     else:
+        made = ""
+        if name.lower().endswith(".docx") and raw.startswith(b"PK") and len(raw) <= 15_000_000:
+            # a Word CV: the mailroom's checks (no macros, embedded objects or password), then a PDF made without network
+            bad, r = MR.docx_problem(raw), {}
+            if not bad:
+                try:
+                    r = await asyncio.to_thread(MR.to_pdf, raw)
+                except ConnectionError as e:
+                    r = {"ok": False, "reason": str(e)}
+            if bad or not r.get("ok"):
+                return _home_or_resume(where, f"That Word file wasn't used: {bad or r['reason']}. Save it as PDF and upload that.")
+            raw, name, made = base64.b64decode(r["pdf"]), name[:-5] + ".pdf", ", made from your Word file. Preview it and check it reads right"
         if not raw.startswith(b"%PDF") or len(raw) > 15_000_000:
-            return _home_or_resume(where, "CVs must be PDF files under 15 MB.")
+            return _home_or_resume(where, "CVs must be PDF or Word files under 15 MB.")
         stem = name[:-4] if name.lower().endswith(".pdf") else name
         stem = re.sub(r"[^\w .()-]", "_", stem).strip(" .")[:60] or "cv"  # \w keeps Arabic and other letters
         dest = os.path.join(A.WS, "cv", stem + ".pdf")
@@ -596,6 +615,7 @@ async def upload(file: UploadFile = File(...), kind: str = Form("cv"), replace: 
                 os.remove(os.path.join(A.WS, "profile", other))
     else:
         await asyncio.to_thread(refresh_cv_text, saved)
+        return _home_or_resume(where, f"Saved {saved}{made}.")
     return _home_or_resume(where, f"Saved {saved}.")
 
 
@@ -989,6 +1009,64 @@ def setup(request: Request):
                 status={k: A.signed_in(k) for k in A.AGENTS}, cvs=A.files("cv"),
                 own=own_chrome_on(), accounts={} if own_chrome_on() else A.accounts(),
                 chat_url=f"{service(request, SETUP_PORT)}/?arg={agent}" if agent else "")
+
+
+@app.get("/search", response_class=HTMLResponse)
+def search(request: Request, q: str = "", person: str = "", kind: str = "", status: str = "", since: str = ""):
+    """Search, following the profile switcher: one person's data never shows under another's view."""
+    who = showing(request)
+    since = since if re.fullmatch(r"\d{4}-\d{2}-\d{2}", since) else ""
+    kind = kind if kind in dict(SE.GROUPS) else ""
+    status = status if status in ("pending", "approved", "sent", "closed") else ""
+    person = person if who == "all" and (person == "owner" or PP.get(person)) else ""
+    return page(request, "search", q=q[:200], results=SE.search(q[:200], who, person, kind, status, since), groups=SE.GROUPS,
+                person=person, kind=kind, status=status, since=since, who=who)
+
+
+@app.get("/start", response_class=HTMLResponse)
+def start(request: Request, step: str = "", msg: str = ""):
+    """The first-run guide: one step per screen. Each can be skipped and finished later; Today counts what's left."""
+    st = OB.steps(bool(PASSWORD), MB.status().get("configured"))
+    if step not in OB.KEYS:  # the first step not done yet, else the last screen
+        step = next((x["key"] for x in st if not x["done"] and not x["skipped"]), "next")
+    i = OB.KEYS.index(step)
+    s = A.state()
+    status = {k: A.signed_in(k) for k in A.AGENTS}
+    part, _, chat_done = TK.setup_progress()
+    return page(request, "start", st=st, step=step, i=i, cur=st[i], prev=OB.KEYS[i - 1] if i else "", nxt=OB.KEYS[i + 1] if i + 1 < len(st) else "",
+                left=OB.left(st), a=OB.answers(), msg=msg, status=status, any_signed=any(status.values()),
+                cvs=cv_files(), photos=photo_files(), photo_v=photo_version(), where="/start", own=own_chrome_on(),
+                accounts={} if own_chrome_on() else A.accounts(), mail=MB.status(), part=part, parts=SETUP_PARTS, chat_done=chat_done,
+                ready=A.setup_complete(), due=A.next_due(), auto=bool(s.get("auto")), auto_approve=bool(s.get("auto_approve")),
+                daily_limit=s.get("daily_limit") or "")
+
+
+def _after(step):
+    i = OB.KEYS.index(step)
+    return back("/start?step=" + OB.KEYS[min(i + 1, len(OB.KEYS) - 1)])
+
+
+@app.post("/start/targets")
+async def start_targets(request: Request):
+    OB.save_targets(dict(await request.form()))
+    OB.skip("targets", undo=True)
+    return _after("targets")
+
+
+@app.post("/start/sending")
+def start_sending(auto: str = Form(""), auto_approve: str = Form(""), daily_limit: str = Form("")):
+    """Only this screen's own settings: a partial save to /settings would switch off every box it doesn't send."""
+    A.save_state(auto=bool(auto), auto_approve=bool(auto_approve), daily_limit=_daily(daily_limit), onboard_sending=A.now().isoformat(timespec="seconds"))
+    OB.skip("sending", undo=True)
+    return _after("sending")
+
+
+@app.post("/start/skip")
+def start_skip(step: str = Form(...)):
+    if step not in OB.KEYS:
+        return back("/start")
+    OB.skip(step)
+    return _after(step)
 
 
 @app.post("/setup/reset")

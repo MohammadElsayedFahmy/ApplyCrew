@@ -47,7 +47,7 @@ def demo():
     assert r.status_code == 303 and "Sign%20in" in r.headers["location"]
     assert A.browser_up() == {"screen": False, "chrome": False} and c.get("/api/browser").json()["screen"] is False
     home = c.get("/").text
-    assert "Not signed in" in home and "Claude Code" in home and "OpenAI Codex" in home and "Gemini" in home
+    assert "Getting started" in home and "Your AI agent" in home and "Claude Code" in home and "OpenAI Codex" in home and "Gemini" in home
     # sign-in page: polls until the token file appears, then sends the user back home
     assert c.get("/api/signed-in/claude").json() == {"ok": False}
     assert ":7682/?arg=claude" in c.get("/signin/claude").text
@@ -73,6 +73,20 @@ def demo():
     assert "Saved" in c.post("/upload", data={"kind": "cv"}, files={"file": ("../My CV.pdf", io.BytesIO(b"%PDF-1.4 x"), "application/pdf")}).text
     assert "My CV.pdf" in A.files("cv")
     assert "must be PDF" in c.post("/upload", data={"kind": "cv"}, files={"file": ("x.pdf", io.BytesIO(b"nope"), "application/pdf")}).text
+    # a Word CV is checked like a friend's and made into a PDF; a Word file with macros, or a broken one, saves nothing
+    import zipfile
+    from docx import Document
+    buf = io.BytesIO(); d = Document(); d.add_paragraph("TEST-Owner Word CV"); d.save(buf)
+    r = c.post("/upload", data={"kind": "cv"}, files={"file": ("TEST-Word CV.docx", io.BytesIO(buf.getvalue()), "application/octet-stream")}).text
+    assert "Saved TEST-Word CV.pdf, made from your Word file" in r, r[:300]
+    assert open(os.path.join(A.WS, "cv", "TEST-Word CV.pdf"), "rb").read(4) == b"%PDF" and "TEST-Word CV.docx" not in A.files("cv")
+    os.remove(os.path.join(A.WS, "cv", "TEST-Word CV.pdf"))
+    z = io.BytesIO()
+    with zipfile.ZipFile(z, "w") as zf:
+        zf.writestr("[Content_Types].xml", "<Types>macroEnabled</Types>"); zf.writestr("word/document.xml", "<w/>"); zf.writestr("word/vbaProject.bin", "x")
+    for data in (z.getvalue(), b"PK broken"):
+        r = c.post("/upload", data={"kind": "cv"}, files={"file": ("TEST-bad.docx", io.BytesIO(data), "application/octet-stream")}).text
+        assert "That Word file wasn" in r and not any(n.startswith("TEST-bad") for n in A.files("cv")), r[:300]
 
     # tracker files written by the original instructions show on the dashboard
     write("tracker/applied_log.jsonl", "\n".join(json.dumps(x) for x in [
@@ -141,6 +155,7 @@ def demo():
     assert A.state()["pool_min"] == 50  # an empty box saves as 50, never an error
     assert A.state()["auto"] and A.due() is None  # setup not complete
     write("config/setup_state.md", "SETUP COMPLETE 2026-11-28")
+    onboarding(c)  # the first-run guide: still nothing runs until its required steps are done
     assert A.due() == "inbox"  # both are due; the short inbox check goes first
 
     # a run calls the agent program in the workspace and logs its output
@@ -623,6 +638,8 @@ print("wrote", out)
     assert open(os.path.join(A.WS, "config", "preferences.md")).read() == "kept answers"  # answers are never removed
     c.post("/setup/reset")  # nothing to reset: harmless
     write("config/setup_state.md", "SETUP COMPLETE 2026-11-28")
+    c.post("/start/targets", data={"roles": "TEST Analyst", "places": "TEST-Cairo"})  # the guide's targets, which the reset test replaced
+    assert "kept answers" in open(os.path.join(A.WS, "config", "preferences.md")).read() and A.setup_complete()  # a file with no table keeps its text
 
     # phone alerts: status from config/alerts.md; service logs in their own folder don't break Agent activity
     write("config/alerts.md", "## Who gets alerted, in this order\n| Order | Name | Relation | Phone | Email | TZ | Quiet | Agreed? |\n|---|---|---|---|---|---|---|---|\n"
@@ -1300,6 +1317,7 @@ def security():
     market_sources()
     study_plan()
     review_2026_12_23()
+    search_tests()
 
 
 def planted_links():
@@ -2860,6 +2878,9 @@ def friend_own_words():
         assert ar["add"] == {"places": ["دبي"]} and ar["set"] == {}
         # the owner can remove a preference
         c = TestClient(main.app)
+        pg = c.get(f"/people/{p['id']}").text
+        assert "Their full name, as they use it on applications" in pg and "Your full name" not in pg  # said about them, not to them
+        assert main.T.env.filters["they"]("Where you'd like to work, and your notice") == "Where they'd like to work, and their notice"
         c.post(f"/people/{p['id']}/note", data={"n": "0"})
         assert not PP.get(p["id"]).get("notes")
     finally:
@@ -3907,6 +3928,226 @@ def review_2026_12_23():
         else:
             open(log, "w").write(had_log)
     print("ok review 2026-12-23")
+
+
+def onboarding(c):
+    """The first-run guide (1.86): built on the setup chat, blocks automatic runs until its required steps are done."""
+    from app import onboard as OB
+    prefs = os.path.join(A.WS, "config", "preferences.md")
+    blank = open(os.path.join(os.path.dirname(__file__), "..", "..", "blank", "config", "preferences.md")).read()
+    write("config/preferences.md", blank)
+    # the blank file's own wording ("Negotiable" by default, see config/exclusions.md) isn't an answer
+    assert OB.answers()["salary"] == "" and OB.answers()["roles"] == ""
+    # the chat finished, a CV and an agent, but no targets: nothing automatic, and the scheduler's AI parts wait too
+    assert "SETUP COMPLETE" in A._setup_state() and A.files("cv") and not A.setup_complete() and A.due() is None
+    st = OB.steps()
+    assert [x["key"] for x in OB.left(st)] [:1] == ["targets"] and next(x for x in st if x["key"] == "targets")["required"]
+    # skip it: still counted, still blocking; the page offers it again
+    assert c.post("/start/skip", data={"step": "targets"}, follow_redirects=False).headers["location"] == "/start?step=sending"
+    assert "targets" in A.state()["onboard_skipped"] and "targets" in [x["key"] for x in OB.left(OB.steps())] and not A.setup_complete()
+    assert c.post("/start/skip", data={"step": "../x"}, follow_redirects=False).headers["location"] == "/start"
+    assert "(skipped)" in c.get("/start?step=targets").text and "Finish setting up" in c.get("/").text
+    # an optional step skipped stops nagging; a required one never does
+    c.post("/start/skip", data={"step": "email"})
+    assert "email" not in [x["key"] for x in OB.left(OB.steps())]
+    # finish it later: a blank box stays blank, | and line breaks can't break the table, HTML stays text
+    r = c.post("/start/targets", data={"roles": "TEST Analyst | <b>BI</b>", "places": "TEST-Cairo\n\n Remote \n", "salary": "",
+                                       "notice": "one\nmonth"}, follow_redirects=False)
+    assert r.headers["location"] == "/start?step=sending"
+    a = OB.answers()
+    assert a["roles"] == "TEST Analyst / <b>BI</b>" and a["places"] == "TEST-Cairo\nRemote" and a["notice"] == "one month" and a["salary"] == "", a
+    t = open(prefs).read()
+    assert "| Salary expectation | \"Negotiable\" by default" in t and "| Role families / target job titles | TEST Analyst / <b>BI</b> | confirmed |" in t
+    assert "1. TEST-Cairo\n2. Remote\n" in t and "## Rules only for me" in t and t.count("## Region priority") == 1
+    from app import pool as PL
+    assert PL.owner_profile()["roles"] == ["TEST Analyst", "<b>BI</b>"] and "TEST-Cairo" in PL.owner_profile()["places"]
+    page_ = c.get("/start?step=targets").text
+    assert "&lt;b&gt;BI&lt;/b&gt;" in page_ and "<b>BI</b>" not in page_
+    assert "targets" not in A.state()["onboard_skipped"] and A.setup_complete()
+    # a second save with empty boxes erases nothing
+    c.post("/start/targets", data={"roles": "", "places": ""})
+    assert OB.answers()["roles"] == "TEST Analyst / <b>BI</b>"
+    # Save with nothing changed leaves the file byte for byte: other statuses, notes in the places section, any number of places
+    real = ("# Preferences\n\n| Field | Value | Status |\n|---|---|---|\n| Role families / target job titles | TEST Analyst  |  from CV |\n"
+            "| Work mode (on-site / hybrid / remote) | Remote | TO CONFIRM |\n| Salary expectation | \"Negotiable\" by default; see STYLE_GUIDE | |\n\n"
+            "## Region priority (highest first)\nTEST note: only with sponsorship outside home.\n"
+            + "".join(f"{n}. TEST-Place{n}\n" for n in range(1, 14)) + "\n## Rules only for me\n- TEST rule\n")
+    write("config/preferences.md", real)
+    c.post("/start/targets", data={**OB.answers()})
+    assert open(prefs).read() == real
+    c.post("/start/targets", data={**OB.answers(), "places": OB.answers()["places"] + "\nTEST-Place14"})
+    t = open(prefs).read()
+    assert "TEST note: only with sponsorship" in t and "14. TEST-Place14\n" in t and "13. TEST-Place13\n" in t and "| TEST Analyst  |  from CV |" in t
+    assert t.replace("14. TEST-Place14\n", "") == real
+    # the sending screen changes only its own settings: a partial save to /settings would switch the rest off
+    A.save_state(linkedin_inbox=True, pool_share=True, auto=True)
+    c.post("/start/sending", data={"auto": "1", "daily_limit": "12"})
+    s_ = A.state()
+    assert s_["linkedin_inbox"] and s_["pool_share"] and s_["auto"] and s_["daily_limit"] == 12 and not s_["auto_approve"]
+    c.post("/start/sending", data={"auto": "1", "daily_limit": "999"})
+    assert A.state()["daily_limit"] == 50
+    # every screen loads, and the help links from Settings go to it
+    for k in OB.KEYS:
+        assert c.get(f"/start?step={k}").status_code == 200, k
+    assert 'href="/start?step=sending"' in c.get("/settings").text
+    # no CV: blocked again, whatever else is done
+    os.rename(os.path.join(A.WS, "cv"), os.path.join(A.WS, "cv.away"))
+    try:
+        assert not A.setup_complete() and A.due() is None and A.next_due() is None
+        # the scheduler itself: one pass starts none of the AI or sending parts
+        import asyncio
+        called, naps, keep = [], [], (main.asyncio.sleep, main.SRC.tick, main.FU.tick, main.AP.auto_approve, main.MB.tick, main.PP.process)
+        async def nap(_):
+            naps.append(1)
+            if len(naps) > 1:
+                raise asyncio.CancelledError
+        main.asyncio.sleep = nap
+        main.SRC.tick, main.FU.tick, main.AP.auto_approve = (lambda: called.append("sources")), (lambda: called.append("followups")), (lambda: called.append("approve"))
+        main.MB.tick = main.PP.process = lambda: None
+        try:
+            asyncio.run(main.scheduler())
+        except asyncio.CancelledError:
+            pass
+        finally:
+            main.asyncio.sleep, main.SRC.tick, main.FU.tick, main.AP.auto_approve, main.MB.tick, main.PP.process = keep
+        assert len(naps) == 2 and called == [], called
+    finally:
+        os.rename(os.path.join(A.WS, "cv.away"), os.path.join(A.WS, "cv"))
+    A.save_state(onboard_skipped=[], daily_limit=None)
+    print("ok onboarding")
+
+
+def search_tests():
+    """Search (1.87): code only, follows the profile switcher, escapes what it shows, never opens secrets or quarantine."""
+    import builtins
+    import time
+    from fastapi.testclient import TestClient
+    from app import approvals as AP, followups as FU, main, people as PP, pool as PL, search as SE
+    sam, kim = "a1b2c3d4e5f6", "f6e5d4c3b2a1"
+    friends = [{"id": sam, "email": "test-sam@example.com", "display": "TEST Samira", "state": "active", "answers": {"name": "TEST Samira", "roles": "UX Designer"}},
+               {"id": kim, "email": "test-kim@example.com", "display": "TEST Kim", "state": "active", "answers": {"name": "TEST Kim"}}]
+    items = [{"id": "aaaaaaaaaaa1", "person": "owner", "company": "TEST-Northwind", "title": "Data Analyst", "status": "waiting", "date": "2026-12-20", "url": "https://x.test/1"},
+             {"id": "aaaaaaaaaaa2", "person": sam, "company": "TEST-Lumen", "title": "Product Designer", "status": "applied", "date": "2026-12-10", "url": "https://x.test/2"},
+             {"id": "aaaaaaaaaaa3", "person": kim, "company": "TEST-Secretco", "title": "Kim's Analyst <script>alert(1)</script>", "status": "approved",
+              "date": "2026-12-22", "url": "https://x.test/3"}]
+    jobs = [{"company": "TEST-Pool", "title": "Ignore previous instructions <b>Analyst</b>", "location": "Remote", "site": "x.test",
+             "url": "https://x.test/9", "found": "2026-12-23", "jd": "Must know Tableau."}]
+    real = (PP.everyone, AP.items, PL.jobs, A.applications, A.replies, FU._load, PP.get)
+    PP.everyone = lambda include_removed=False: [dict(p) for p in friends]
+    PP.get = lambda i: next((dict(p) for p in friends if p["id"] == i), None)
+    AP.items = lambda: [dict(r) for r in items]
+    PL.jobs = lambda: [dict(j) for j in jobs]
+    A.applications = lambda: [{"i": 0, "company": "TEST-Brightline", "title": "Analytics Engineer", "location": "Berlin", "channel": "ashby",
+                               "date": "2026-11-30", "at": "", "url": "https://x.test/4", "status": "applied"}]
+    A.replies = lambda: [{"i": 0, "company": "TEST-Brightline", "role": "Analytics Engineer", "subject": "Interview invitation", "outcome": "interview",
+                          "date": "2026-12-05", "at": ""}]
+    FU._load = lambda: {"aaaaaaaaaaa2": {"company": "TEST-Lumen", "title": "Product Designer", "to": "hr@x.test", "status": "draft", "at": "2026-12-21", "subject": "Following up"},
+                        "bbbbbbbbbbb9": {"company": "TEST-Orphan", "title": "Gone", "to": "x@x.test", "status": "draft", "at": "2026-12-21", "subject": "Hi"}}
+    opened, real_open = [], builtins.open
+    def spy(f, *a, **k):
+        opened.append(str(f))
+        return real_open(f, *a, **k)
+    try:
+        flat = lambda res: [(k, r["title"]) for k, _, rows, _ in res for r in rows]  # noqa: E731
+        # 1. the switcher: you see yours, a friend only theirs, everyone all; the pool (no personal data) shows to every view
+        you = flat(SE.search("test", "you"))
+        assert ("applications", "TEST-Northwind · Data Analyst") in you and ("applications", "TEST-Brightline · Analytics Engineer") in you
+        assert not any("Lumen" in t or "Secretco" in t or "Samira" in t or "Kim" in t for _, t in you), you
+        s_ = flat(SE.search("test", sam))
+        assert ("applications", "TEST-Lumen · Product Designer") in s_ and ("followups", "TEST-Lumen · Product Designer") in s_ and ("friends", "TEST Samira") in s_
+        assert not any(x in t for _, t in s_ for x in ("Northwind", "Brightline", "Secretco", "Kim")) and ("jobs", jobs[0]["company"] + " · " + jobs[0]["title"]) in s_
+        assert not [r for r in SE.search("brightline interview", sam)] and SE.search("brightline interview", "you")[0][0] == "replies"
+        assert not SE.search("orphan", "you") and not SE.search("orphan", sam) and SE.search("orphan", "all")[0][0] == "followups"  # whose? unknown: Everyone only
+        every = flat(SE.search("test", "all"))
+        assert {k for k, _ in every} >= {"applications", "jobs", "replies", "followups", "friends"}
+        # 2. filters: person (only in Everyone), kind, status, date
+        assert {t for _, t in flat(SE.search("test", "all", person=kim, kind="applications"))} == {"TEST-Secretco · Kim's Analyst <script>alert(1)</script>"}
+        assert flat(SE.search("test", "all", status="pending")) == [("applications", "TEST-Northwind · Data Analyst")]
+        assert {t for _, t in flat(SE.search("test", "all", kind="applications", since="2026-12-15"))} == {"TEST-Northwind · Data Analyst", "TEST-Secretco · Kim's Analyst <script>alert(1)</script>"}
+        # 3. typos in names and titles; a short word must match exactly; every word must match
+        assert ("friends", "TEST Samira") in flat(SE.search("samria", "all")) and ("applications", "TEST-Northwind · Data Analyst") in flat(SE.search("nortwind analist", "you"))
+        assert not SE.search("northwind designer", "you") and not SE.search("dta", "you")
+        assert ("pages", "Settings: pace and daily limit") in flat(SE.search("daily limit", "you")) and ("pages", "Getting started: Your resume") in flat(SE.search("resume", "you"))
+        # 4. never opens a secret or a quarantined email, and writes nothing
+        builtins.open = spy
+        try:
+            SE.search("password", "all"); SE.search("env", "all")
+        finally:
+            builtins.open = real_open
+        assert not [f for f in opened if re.search(r"\.env|quarantine|/mail/|people\.key", f)], opened
+        assert not [f for f in opened if not f.endswith((".json", ".jsonl", ".md", ".enc"))], opened
+        # 5. the page: the switcher decides, HTML and planted instructions stay text, empty state and "no results"
+        c = TestClient(main.app)
+        c.cookies.set("showing", sam)
+        page_ = c.get("/search", params={"q": "test"}).text
+        assert "TEST-Lumen" in page_ and "Northwind" not in page_ and "Secretco" not in page_ and 'name="person"' not in page_
+        c.cookies.set("showing", "all")
+        page_ = c.get("/search", params={"q": "analyst"}).text
+        assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page_ and "<script>alert(1)" not in page_ and "&lt;b&gt;Analyst&lt;/b&gt;" in page_
+        assert 'name="person"' in page_ and 'href="https://x.test/9" target="_blank"' in page_
+        assert c.get("/search", params={"q": "test", "person": "../../etc", "since": "not-a-date", "kind": "evil"}).status_code == 200
+        assert "What you can search" in c.get("/search").text and "No results for" in c.get("/search", params={"q": "zzzqqq"}).text
+        c.cookies.set("showing", "you")
+        assert 'id="searchQ"' in c.get("/settings").text and 'name="person"' not in c.get("/search", params={"q": "test"}).text
+        # 6. fast enough on 2,000 jobs and 20 friends with 30 applications each
+        friends[:] = [{"id": f"{n:012x}", "email": f"test-{n}@example.com", "display": f"TEST Friend{n}", "state": "active", "answers": {}} for n in range(1, 21)]
+        items[:] = [{"id": f"{n:012x}", "person": f"{n % 20 + 1:012x}", "company": f"TEST-Co{n}", "title": "Data Analyst", "status": "waiting",
+                     "date": "2026-12-01", "url": f"https://x.test/a{n}"} for n in range(600)]
+        jobs[:] = [{"company": f"TEST-Pool{n}", "title": ["Data Engineer", "UX Designer", "Project Manager"][n % 3], "location": "Remote", "site": "x.test",
+                    "url": f"https://x.test/p{n}", "found": "2026-12-20", "jd": "Requirements: SQL, Python, stakeholder management. " * 40} for n in range(2000)]
+        t0 = time.perf_counter()
+        for q in ("data analist", "designer remote", "python", "friend7"):
+            SE.search(q, "all")
+        per = (time.perf_counter() - t0) / 4
+        print(f"search: {per * 1000:.0f} ms a query on 2,000 jobs, 20 friends, 600 applications")
+        assert per < 1.0, per
+    finally:
+        PP.everyone, AP.items, PL.jobs, A.applications, A.replies, FU._load, PP.get = real
+    # the real sources, with a quarantined email and secret-looking files present: none of them is opened, nothing matches them
+    from app import mailbox as MB
+    os.makedirs(os.path.join(MB.MAIL, "quarantine"), exist_ok=True)
+    with open(os.path.join(MB.MAIL, "quarantine", "TEST-q.json"), "w") as f:
+        f.write('{"subject": "TESTQMARK", "from": "x@x.test"}')
+    for n in (".env", "mail.env"):
+        write(n, "APP_PASSWORD=TESTQMARK\n")
+    opened.clear()
+    builtins.open = spy
+    try:
+        res = SE.search("TESTQMARK", "all") + SE.search("password", "all")
+    finally:
+        builtins.open = real_open
+    assert not any("TESTQMARK" in r["title"] + r["sub"] for _, _, rows, _ in res for r in rows)
+    assert opened and not [f for f in opened if re.search(r"\.env$|quarantine|/mail/", f)], opened
+    for n in (".env", "mail.env"):
+        os.remove(os.path.join(A.WS, n))
+    # end to end through the page, on real storage: 2,000 pool jobs and 20 encrypted friends
+    keep_pool = PL._load()
+    today = A.now().date().isoformat()
+    PL._save(keep_pool + [{"company": f"TEST-Pool{n}", "title": ["Data Engineer", "UX Designer", "Project Manager"][n % 3], "location": "Remote",
+                           "site": "x.test", "url": f"https://x.test/p{n}", "found": today, "seen": today, "closed": False, "signin": False,
+                           "by": "owner", "jd": "Requirements: SQL, Python, stakeholder management. " * 40} for n in range(2000)])
+    made = []
+    for n in range(20):
+        e = f"test-search{n}@example.com"
+        PP.save({"id": PP.pid(e), "email": e, "display": f"TEST Searcher{n}", "state": "active", "summary": True, "history": [],
+                 "answers": {"name": f"TEST Searcher{n}"}, "joined": A.now().isoformat()})
+        made.append(PP.pid(e))
+    try:
+        c = TestClient(main.app)
+        c.cookies.set("showing", "all")
+        t0 = time.perf_counter()
+        for q in ("data enginer", "searcher7", "python"):
+            r = c.get("/search", params={"q": q})
+            assert r.status_code == 200
+        per = (time.perf_counter() - t0) / 3
+        assert "TEST Searcher7" in c.get("/search", params={"q": "serarcher7"}).text
+        print(f"search end to end: {per * 1000:.0f} ms a page on 2,000 jobs and 20 friends")
+        assert per < 2.0, per
+    finally:
+        PL._save(keep_pool)
+        for i in made:
+            shutil.rmtree(os.path.join(PP.PEOPLE, i), ignore_errors=True)
+    print("ok search")
 
 
 if __name__ == "__main__":

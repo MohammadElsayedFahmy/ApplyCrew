@@ -37,7 +37,7 @@ APP_PASSWORD='your-password'
 
 Use at least 6 characters, and keep the single quotes if it has a `$`. Your browser then asks for it: the user name is `crew`. You stay logged in for 6 hours.
 
-Then the Home page shows four steps.
+Then **Getting started** opens: one step per screen, with a progress bar. Any step can be skipped and finished later; Today shows **Finish setting up: N steps left** until it's done. Nothing runs by itself until you've added a CV, your target roles and places, and finished the setup chat. The main steps:
 
 ### Step 1: sign in to your AI agent
 
@@ -49,15 +49,19 @@ Click **Sign in** on the agent you use. A sign-in page opens with the agent's ow
 | OpenAI Codex | Open the link it shows, sign in with your ChatGPT account, and enter the one-time code |
 | Gemini CLI | Personal Google accounts (free, AI Pro, Ultra) no longer work. With a Gemini Code Assist business licence, choose **Login with Google**. With an API key, see below |
 
-As soon as you're signed in, the page closes the sign-in and takes you back to the Home page, where the agent shows **Signed in**. You only sign in once: the sign-in is kept in the Docker volume.
+As soon as you're signed in, the page closes the sign-in and takes you back to Getting started, where the agent shows **Signed in**. You only sign in once: the sign-in is kept in the Docker volume.
 
 To copy a link from the sign-in box, select it and press Ctrl+Shift+C (Cmd+C on Mac). To paste a code, press Ctrl+Shift+V (Cmd+V on Mac).
 
 ### Step 2: upload your CV
 
-Back on the Home page, upload every CV version you use, as PDF. A photo is optional and only used when a form requires one.
+Upload every CV version you use, as PDF or Word. A Word file is checked (no macros, embedded objects or password) and made into a PDF; preview it to make sure it reads right. A photo is optional and only used when a form requires one.
 
 Press **Preview** next to a CV or your photo to see it in the page (the photo also shows as a small picture next to its name). To change a file later, press **Replace** next to it (the file name stays the same) or **Remove**. If setup is already complete, also tell your agent on **Setup** that you updated your CV, so your saved profile catches up.
+
+### What you're looking for, and how applications go out
+
+The next two screens ask for your target roles and places, on-site or remote, salary, notice period and work permit, then how applications go out: the 70% rule, the most sent per day, and approvals. Leave a box empty if you'd rather not say; nothing is guessed. Your agent asks the rest in the setup chat.
 
 ### Step 3: sign in to Gmail, LinkedIn and job boards
 
@@ -93,7 +97,7 @@ Open **Settings → Setup**. Your AI agent starts right there in the page and be
 
 If you'd rather use a plain terminal, open **Settings → Terminal**, start your agent (`claude`, `codex` or `gemini`) and type `Start`.
 
-When setup is done, the Home page becomes your **Today** page (see below), and these four steps fold away at its bottom under **Setup, CVs and AI sign-in**. They open by themselves if something needs fixing, such as your agent signing out.
+When setup is done, the first page is **Today** (see below). The **?** links in Settings open the matching step of Getting started again.
 
 ### Optional: use your own Chrome instead
 

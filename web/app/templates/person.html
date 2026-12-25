@@ -18,7 +18,7 @@
   {% if p.state == 'removed' %}<p class="body" style="margin:0">Removed{{ ' and blocked' if p.blocked }}. Nothing happens for them, and their emails are dropped.</p>
   {% elif p.state == 'stopped' %}<p class="body" style="margin:0">They replied stop. Nothing more happens for them. Their data stays until you remove them.</p>
   {% elif p.state == 'paused' %}<p class="body" style="margin:0">They paused. Nothing happens until they reply resume.</p>
-  {% elif need %}<p class="body" style="margin:0">Waiting for them to send:</p><ul class="body" style="margin:0">{% for x in need %}<li>{{ x }}</li>{% endfor %}</ul>
+  {% elif need %}<p class="body" style="margin:0">Waiting for them to send:</p><ul class="body" style="margin:0">{% for x in need %}<li>{{ x|they }}</li>{% endfor %}</ul>
     <p class="small muted" style="margin:0">They were asked by email. Nothing is searched or sent for them until it's complete and they reply yes.</p>
   {% elif p.state == 'waiting_yes' %}<p class="body" style="margin:0">Everything is here. Waiting for them to reply yes to confirm their details.</p>
   {% else %}<p class="body" style="margin:0">Confirmed{{ ' ' ~ p.confirmed|when if p.confirmed }}. {% if auto_approve() %}Their applications that fit go out by themselves; the rest wait for you on <a href="/show?who={{ p.id }}&back_to=/approve">Approvals</a>.{% else %}Their applications appear on <a href="/show?who={{ p.id }}&back_to=/approve">Approvals</a> for you to approve, one by one.{% endif %}</p>
@@ -42,7 +42,7 @@
   <div class="row between" style="border-top:1px solid var(--line);padding-top:8px"><span class="small muted">Photo</span>
     <span>{% if p.photo %}Received {{ p.photo.at|when }} <span class="small muted">· added only to forms that ask for one</span>{% else %}<span class="muted">—</span>{% endif %}</span></div>
   {% for k, q in fields %}<div class="row between" style="border-top:1px solid var(--line);padding-top:8px;flex-wrap:nowrap;--gap:16px">
-    <span class="small muted" style="flex:1 1 50%">{{ loop.index }}. {{ q }}</span><span class="body" style="flex:1 1 50%;text-align:right;overflow-wrap:anywhere">{{ p.answers.get(k) or '—' }}</span></div>{% endfor %}
+    <span class="small muted" style="flex:1 1 50%">{{ loop.index }}. {{ q|they }}</span><span class="body" style="flex:1 1 50%;text-align:right;overflow-wrap:anywhere">{{ p.answers.get(k) or '—' }}</span></div>{% endfor %}
   {% if p.notes %}<div class="stack" style="--gap:4px;margin-top:8px"><span class="small muted">Their preferences for the jobs, in their words (used when the crew picks jobs; from their emails)</span>
     {% for n in p.notes %}<div class="row between" style="gap:8px;flex-wrap:nowrap"><span class="small" style="overflow-wrap:anywhere">“{{ n.text }}”</span>
       <form method="post" action="/people/{{ p.id }}/note" style="flex:none"><input type="hidden" name="n" value="{{ loop.index0 }}"><button class="btn">Remove</button></form></div>{% endfor %}</div>{% endif %}

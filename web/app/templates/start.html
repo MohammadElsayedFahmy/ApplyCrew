@@ -1,0 +1,107 @@
+{% extends "shell.html" %}
+{% block title %}Getting started · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head, meter %}
+{% set real = st|rejectattr('key', 'in', ['welcome', 'next'])|list %}{% set n_done = real|selectattr('done')|list|length %}
+{% call head('Getting started', 'Step ' ~ (i + 1) ~ ' of ' ~ st|length ~ ': ' ~ cur.title) %}
+  {% if ready %}<a class="btn" href="/">Go to Today</a>{% endif %}
+{% endcall %}
+{% if msg %}<div class="alert {{ 'ok' if msg.startswith(('Saved', 'Removed', 'Signed in')) else 'err' }}" role="status">{{ msg }}</div>{% endif %}
+<div class="stack" style="max-width:760px;--gap:16px">
+  {{ meter(n_done, real|length, 'steps done', 'ob') }}
+  <nav aria-label="Steps"><ol class="row" style="list-style:none;margin:0;padding:0;--gap:6px">
+    {% for x in st %}<li><a class="pill {{ 's-applied' if x.done and x.key not in ('welcome', 'next') else ('s-needs_you' if x.required and not x.done else '') }}" href="/start?step={{ x.key }}"
+      {% if x.key == step %}aria-current="step" style="outline:2px solid var(--blue)"{% endif %}>{{ '✓ ' if x.done and x.key not in ('welcome', 'next') }}{{ loop.index }}. {{ x.title }}{{ ' (skipped)' if x.skipped and not x.done }}</a></li>{% endfor %}
+  </ol></nav>
+
+  <section class="card stack" aria-labelledby="stepH">
+    <div class="row between"><h2 id="stepH">{{ cur.title }}</h2>
+      {% if step not in ('welcome', 'next') %}<span class="pill {{ 's-applied' if cur.done else ('s-needs_you' if cur.required else '') }}">{{ 'Done' if cur.done else ('Needed before automatic runs' if cur.required else 'Optional') }}</span>{% endif %}</div>
+
+    {% if step == 'welcome' %}
+    <p class="body">ApplyCrew finds jobs that fit you, tailors your resume and letter to each one from what's really in your resume, and applies or prepares the application for you.</p>
+    <p class="body"><strong>What it never does:</strong></p>
+    <ul class="body" style="margin:0">
+      <li>type a password or verification code, or create an account for you;</li>
+      <li>invent a fact about you: a blank stays blank;</li>
+      <li>send anything outside the rules you choose on step 5.</li>
+    </ul>
+    <p class="hint">Each step can be skipped and finished later. Nothing runs by itself until the steps marked "Needed" are done.</p>
+
+    {% elif step == 'agent' %}
+    <p class="body">The crew works through an AI agent signed in with your own subscription. One is enough.</p>
+    <div class="row">{% for key, ag in agents.items() %}
+      {% if status[key] %}<span class="pill s-applied">✓ {{ ag.label }} signed in</span>
+      {% else %}<a class="btn {{ 'primary' if not any_signed }}" href="/signin/{{ key }}">Sign in to {{ ag.label }}</a>{% endif %}{% endfor %}</div>
+
+    {% elif step == 'resume' %}
+    <p class="body">Upload every version of your resume as PDF or Word. A Word file is made into a PDF here; preview it to confirm it's your master copy. Applications are tailored from what's in it, and nothing else.</p>
+    {% set step_no = "" %}{% include "_cvfiles.html" %}
+    <p class="hint">Which version is for which kind of job is asked in step 9, with your agent.</p>
+
+    {% elif step == 'targets' %}
+    <form method="post" action="/start/targets" class="stack" id="targets">
+      <p class="hint" style="margin:0">Fill in what you know. A box left empty stays empty: nothing is guessed. Saved to your preferences, which every round reads.</p>
+      <label class="field">Job titles you want<input type="text" name="roles" value="{{ a.roles }}" placeholder="Business Analyst, Product Analyst" autocomplete="off"><span class="hint">Several, separated by commas.</span></label>
+      <label class="field">Places you'd work, one per line, most wanted first<textarea name="places" rows="3" placeholder="Berlin&#10;Remote">{{ a.places }}</textarea><span class="hint">Cities, countries or "Remote".</span></label>
+      <label class="field">Where you live now<input type="text" name="location" value="{{ a.location }}" autocomplete="off"></label>
+      <label class="field">On-site, hybrid or remote<input type="text" name="mode" value="{{ a.mode }}" placeholder="Hybrid or remote" autocomplete="off"></label>
+      <label class="field">Salary you expect<input type="text" name="salary" value="{{ a.salary }}" placeholder="Negotiable" autocomplete="off"><span class="hint">Used only when a form asks. Left blank, forms get "Negotiable".</span></label>
+      <label class="field">Notice period<input type="text" name="notice" value="{{ a.notice }}" placeholder="One month" autocomplete="off"></label>
+      <label class="field">Where you may work, and any permit<input type="text" name="permit" value="{{ a.permit }}" autocomplete="off"><span class="hint">For example: citizen, no sponsorship needed.</span></label>
+      <div><button class="btn primary">Save and continue</button></div>
+    </form>
+
+    {% elif step == 'sending' %}
+    <form method="post" action="/start/sending" class="stack">
+      <p class="body">An application that fits is one with a match of 70% or more, where every line of the letter and answers is traced to your resume.</p>
+      <label class="row" style="flex-wrap:nowrap;cursor:pointer;min-height:44px"><input type="checkbox" name="auto_approve" value="1" {% if auto_approve %}checked{% endif %} style="width:20px;height:20px;flex:none">
+        <span><strong>Send applications that fit without asking me</strong><br><span class="hint">Off: every application waits for you on Approvals.</span></span></label>
+      <label class="row" style="flex-wrap:nowrap;cursor:pointer;min-height:44px"><input type="checkbox" name="auto" value="1" {% if auto %}checked{% endif %} style="width:20px;height:20px;flex:none">
+        <span><strong>Run automatically</strong><br><span class="hint">Rounds every few hours, once the needed steps are done. Off: only when you press Run.</span></span></label>
+      <label class="field" style="max-width:260px">Most applications sent per day<input type="number" name="daily_limit" min="0" max="50" step="1" placeholder="50" value="{{ daily_limit }}"><span class="hint">Blank: 50, the most allowed.</span></label>
+      <div><button class="btn primary">Save and continue</button></div>
+    </form>
+
+    {% elif step == 'sites' %}
+    <p class="body">The crew applies from its own browser, signed in as you. You sign in yourself, once per site; the crew never types a password.</p>
+    <p class="small">{% if own %}Using your own Chrome.{% else %}Gmail: {{ 'signed in' if accounts.gmail else 'not yet' }} · LinkedIn: {{ 'signed in' if accounts.linkedin else 'not yet' }}{% endif %}</p>
+    <div><a class="btn primary" href="/accounts">Open Accounts</a></div>
+
+    {% elif step == 'email' %}
+    <p class="body">Optional. With a mailbox connected, the app emails you approvals and your day's summary, and friends can join by email.</p>
+    <p class="small">{{ 'Connected: ' ~ mail.address if mail.configured else 'Not connected.' }}</p>
+    <div><a class="btn primary" href="/mail">Open Inbox → Email</a></div>
+
+    {% elif step == 'password' %}
+    <p class="body">A password keeps anyone else who can open this app from approving or sending in your name. The app can't set it for you: you add it to the <code>.env</code> file next to <code>docker-compose.yml</code>.</p>
+    {% if cur.done %}<p class="small"><strong>A password is set.</strong></p>{% else %}
+    <ol class="body" style="margin:0"><li>Add the line <code>APP_PASSWORD='your-password'</code> (at least 6 characters) to <code>.env</code>.</li>
+      <li>Run <code>docker compose up -d</code>.</li><li>Log in with the user name <code>crew</code>.</li></ol>{% endif %}
+
+    {% elif step == 'chat' %}
+    <p class="body">Your agent asks the rest, one question at a time: which resume for which job, your languages, places never to apply, standing approvals. It confirms what you already answered here instead of asking again.</p>
+    <p class="small">{{ 'Finished.' if chat_done else ('Part ' ~ part ~ ' of 8: ' ~ parts[part - 1] if part else 'Not started.') }}</p>
+    <div><a class="btn primary" href="/setup">Open Setup</a></div>
+
+    {% elif step == 'next' %}
+    {% set need = left|selectattr('required')|list %}
+    {% if need %}<p class="body"><strong>Nothing runs by itself yet.</strong> Still needed:</p>
+    <ul class="body" style="margin:0">{% for x in need %}<li><a href="/start?step={{ x.key }}">{{ x.title }}</a></li>{% endfor %}</ul>
+    {% elif not auto %}<p class="body">Everything needed is done. Automatic runs are off, so the crew works when you press Run on Today. Turn them on in <a href="/start?step=sending">step 5</a> or Settings.</p>
+    {% elif due %}<p class="body">Everything needed is done. The first round starts in about {{ due.round|round|int }} minutes. You'll see it on Today.</p>
+    {% else %}<p class="body">Everything needed is done. Rounds start once an AI agent is signed in and working.</p>{% endif %}
+    <p class="hint">You'll only ever be asked for: sign-ins, CAPTCHAs, interviews, and forms you must certify yourself.</p>
+    {% endif %}
+
+    <div class="row between" style="border-top:1px solid var(--line);padding-top:12px">
+      {% if prev %}<a class="btn" href="/start?step={{ prev }}">Back</a>{% else %}<span></span>{% endif %}
+      <div class="row">
+        {% if step not in ('welcome', 'next') and not cur.done %}<form method="post" action="/start/skip"><input type="hidden" name="step" value="{{ step }}"><button class="btn">Skip for now</button></form>{% endif %}
+        {% if nxt and step not in ('targets', 'sending') %}<a class="btn {{ 'primary' if cur.done or step == 'welcome' }}" href="/start?step={{ nxt }}">Next</a>
+        {% elif not nxt %}<a class="btn primary" href="/">Go to Today</a>{% endif %}
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

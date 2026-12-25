@@ -19,7 +19,7 @@
   <ul class="body" style="margin:0">{% for x in r.gaps[:8] %}<li><strong>{{ x.skill }}</strong>: {{ x.n }} of {{ r.jobs }} jobs ({{ x.share }}%){% if x.required %}, {{ x.required }} as required{% endif %}{% if x.examples %} · for example {{ x.examples|join(', ') }}{% endif %}</li>{% endfor %}</ul></section>{% endif %}
 {% if plan and plan.steps %}<section class="card stack" style="--gap:12px" aria-labelledby="planH" id="plan">
   <div class="stack" style="--gap:4px"><h2 id="planH">Study plan</h2>
-  <span class="small muted">The top {{ plan.steps|length }} gaps across all {{ 'your' if who == 'owner' else 'their' }} jobs, ranked {{ plan.at }} and re-ranked monthly. Only what the jobs say and pages from the sources approved in Settings; no paid courses.{% if plan.gone %} Out since the last ranking: {{ plan.gone|join(', ') }}.{% endif %}</span></div>
+  <span class="small muted">{% if plan.steps|length == 1 %}The top gap{% else %}The top {{ plan.steps|length }} gaps{% endif %} across all {{ 'your' if who == 'owner' else 'their' }} jobs, ranked {{ plan.at }} and re-ranked monthly. Only what the jobs say and pages from the sources approved in Settings; no paid courses.{% if plan.gone %} Out since the last ranking: {{ plan.gone|join(', ') }}.{% endif %}</span></div>
   <ol style="margin:0;padding-left:20px;display:grid;gap:14px">{% for x in plan.steps %}<li class="stack" style="--gap:4px">
     <div class="row" style="gap:8px"><strong>{{ x.skill }}</strong>{% if x.moved == 'new' %}<span class="pill">New this month</span>{% elif x.moved %}<span class="pill">{{ '▲ up ' ~ x.moved if x.moved > 0 else '▼ down ' ~ (0 - x.moved) }}</span>{% endif %}</div>
     <span class="small">Why: {{ x.n }} of {{ r.jobs if not r.group else 'the' }} jobs ask for it ({{ x.share }}%){% if x.required %}, {{ x.required }} as required{% endif %}.</span>
@@ -37,7 +37,7 @@
 <section class="card stack" style="--gap:8px" aria-labelledby="skH"><h2 id="skH">Top skills</h2>
   <p class="small muted" style="margin:0">Ranked by weight: a skill in a post's requirements counts twice, in its nice-to-haves half. Trend: the share now against the 90 days before, shown once both have at least 5 jobs.</p>
   <div class="scroll"><table class="small skilltable" style="min-width:620px">
-    <thead><tr><th style="text-align:left">Skill</th><th style="text-align:right">Jobs</th><th style="text-align:right">Required</th><th style="text-align:right">Nice to have</th><th style="text-align:right">Trend</th><th style="text-align:left;padding-left:16px">{{ 'You' if who == 'owner' else 'They' }}</th></tr></thead>
+    <thead><tr><th style="text-align:left;min-width:180px">Skill</th><th style="text-align:right">Jobs</th><th style="text-align:right">Required</th><th style="text-align:right">Nice to have</th><th style="text-align:right">Trend</th><th style="text-align:left;padding-left:16px">{{ 'You' if who == 'owner' else 'They' }}</th></tr></thead>
     <tbody>{% for x in r.skills[:25] %}<tr><td>{{ x.skill }} <span class="muted">· {{ x.family }}</span></td><td style="text-align:right"><strong>{{ x.share }}%</strong> <span class="muted">({{ x.n }})</span></td>
       <td style="text-align:right">{{ x.required }}</td><td style="text-align:right">{{ x.nice }}</td>
       <td style="text-align:right">{% if x.trend is none %}<span class="muted">—</span>{% else %}{{ '+' if x.trend > 0 }}{{ x.trend }} pts{% endif %}</td>

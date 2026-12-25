@@ -1,9 +1,0 @@
-{% extends "shell.html" %}
-{% block title %}ApplyCrew{% endblock %}
-{% block content %}
-{% from "_ui.html" import head %}
-{% set title %}Welcome to ApplyCrew{% endset %}{% set lead %}Four steps, then the crew takes over. Your AI agent guides you through them, one question at a time.{% endset %}
-{{ head(title, lead) }}
-{% if msg %}<div class="alert {{ 'ok' if msg.startswith(('Saved', 'Removed', 'Signed in')) else 'err' }}" role="status">{{ msg }}</div>{% endif %}
-{% include "_steps.html" %}
-{% endblock %}

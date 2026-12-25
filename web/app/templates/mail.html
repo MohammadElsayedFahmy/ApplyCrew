@@ -55,7 +55,7 @@
   <h2 style="margin-top:0">Blocked senders</h2>
   {% for b in blocked %}<form method="post" action="/mail/unblock" class="row" style="--gap:8px;margin-bottom:6px"><span class="body" style="flex:1">{{ b }}</span><input type="hidden" name="who" value="{{ b }}"><button class="btn" {% if not locked %}disabled{% endif %}>Unblock</button></form>
   {% else %}<p class="muted">Nobody is blocked.</p>{% endfor %}
-  <form method="post" action="/mail/block" class="row" style="--gap:8px;margin-top:10px"><input type="text" name="who" placeholder="name@example.com or example.com" aria-label="Address or domain to block" required maxlength="199" style="flex:1"><button class="btn" {% if not locked %}disabled{% endif %}>Block</button></form>
+  <form method="post" action="/mail/block" class="row" style="--gap:8px;margin-top:10px"><input type="text" name="who" placeholder="Address or domain" aria-label="Address or domain to block" style="flex:1;min-width:0" required maxlength="199"><button class="btn" {% if not locked %}disabled{% endif %}>Block</button></form>
 </section>
 <section class="card">
   <h2 style="margin-top:0">Sent by the app</h2>

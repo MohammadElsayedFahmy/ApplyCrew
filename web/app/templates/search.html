@@ -1,0 +1,43 @@
+{% extends "shell.html" %}
+{% block title %}Search · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{% set view = 'everyone' if who == 'all' else ('you' if who == 'you' else person_label(friends_list|selectattr('id', 'eq', who)|first)) %}
+{{ head('Search', 'Showing ' ~ view ~ '. Switch whose data with "Showing" above.') }}
+<form method="get" action="/search" class="card stack" style="--gap:12px" aria-label="Search and filters">
+  <label class="field">Search for<input type="search" name="q" value="{{ q }}" placeholder="Company, job title or name" {% if not q.strip() %}autofocus{% endif %}></label>
+  <div class="grid" style="--min:160px">
+    {% if who == 'all' %}<label class="field">Person<select name="person"><option value="">Everyone</option><option value="owner" {% if person == 'owner' %}selected{% endif %}>You</option>
+      {% for f in friends_list %}<option value="{{ f.id }}" {% if person == f.id %}selected{% endif %}>{{ person_label(f) }}</option>{% endfor %}</select></label>{% endif %}
+    <label class="field">Kind<select name="kind"><option value="">All kinds</option>{% for k, l in groups %}<option value="{{ k }}" {% if kind == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    <label class="field">Status<select name="status"><option value="">Any status</option>{% for v in ['pending', 'approved', 'sent', 'closed'] %}<option value="{{ v }}" {% if status == v %}selected{% endif %}>{{ v|capitalize }}</option>{% endfor %}</select></label>
+    <label class="field">From date<input type="date" name="since" value="{{ since }}"></label>
+  </div>
+  <div><button class="btn primary">Search</button></div>
+</form>
+
+{% if not q.strip() %}
+<section class="card stack" style="margin-top:18px">
+  <h2>What you can search</h2>
+  <p class="body">Applications (waiting, approved or sent), jobs in the pool, replies from employers, follow-ups, friends, the market report, and the app's own pages and help. Small typos in names and titles are fine.</p>
+  <p class="hint">Try a company, a job title like "analyst", a friend's name, or a setting like "daily limit". Press <kbd>/</kbd> on any page to search.</p>
+</section>
+{% elif not results %}
+<section class="card stack" style="margin-top:18px" role="status">
+  <h2>No results for “{{ q }}”</h2>
+  <p class="body">Try fewer words, or clear the filters.{% if who != 'all' %} Only {{ 'your' if who == 'you' else view ~ "'s" }} data is searched now. To search everyone's, choose Everyone under "Showing" above, then search again.{% endif %}</p>
+</section>
+{% else %}
+{% for key, label, rows, total in results %}
+<section class="card stack" style="margin-top:18px;--gap:8px" aria-labelledby="g-{{ key }}">
+  <div class="row between"><h2 id="g-{{ key }}">{{ label }}</h2><span class="pill">{{ total }}{{ ' (first ' ~ rows|length ~ ')' if total > rows|length }}</span></div>
+  {% for r in rows %}
+  <a class="row between" href="{{ r.href }}" {% if r.href.startswith('http') %}target="_blank" rel="noopener"{% endif %} style="border-top:1px solid var(--line);padding-top:8px;text-decoration:none;flex-wrap:nowrap">
+    <span class="stack" style="--gap:2px;min-width:0"><strong style="overflow-wrap:anywhere">{{ r.title }}{{ ' ↗' if r.href.startswith('http') }}</strong><span class="small muted" style="overflow-wrap:anywhere">{{ r.sub }}</span></span>
+    {% if r.date %}<span class="small muted" style="white-space:nowrap">{{ r.date }}</span>{% endif %}
+  </a>
+  {% endfor %}
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}
