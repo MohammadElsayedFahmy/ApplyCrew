@@ -384,15 +384,16 @@ def _jsonl(path):
 
 
 def holders():
-    """{person: the keys of every job in their own records}: pending (rejected ones too), applied, and emailed to apply
-    themselves. Worked out from those records each time, so the pool never says who has what."""
+    """{person: the keys of every job in their own records}: pending (rejected ones too), applied, emailed to apply
+    themselves, and pool jobs a round of theirs read and passed on. Worked out from those records each time, so the pool never says who has what."""
     from . import people
     out = {"owner": set()}
     for n in ("pending", "applied_log"):
         for r in _jsonl(os.path.join(A.WS, "tracker", n + ".jsonl")):
             out["owner"] |= keys(r)
     for p in people.everyone(include_removed=True):
-        mine = out.setdefault(p["id"], set())
+        mine = out.setdefault(p["id"], set()) | set(p.get("pool_passed") or [])  # and the pool jobs their rounds passed on
+        out[p["id"]] = mine
         for n in ("pending", "applied_log", "self_apply"):
             for line in people._lines(p, n):
                 try:

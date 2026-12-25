@@ -2525,7 +2525,9 @@ def friend_profiles():
         assert "Removed. Their data is kept." in c.post(f"/people/{kim['id']}/remove", data={"data": "keep"}).text
         assert PP.get(kim["id"])["state"] == "removed" and "kim@ex.com" not in MB.blocked() and MB.blocked() == []
         assert "Removed. Nothing happens" in c.get(f"/people/{kim['id']}").text
+        MB._save_invites(MB.invites() + [{"id": "x", "name": "Sam", "email": "sam@ex.com", "at": A.now().isoformat(), "state": "joined", "by": "you", "reminded": ""}])
         assert c.post(f"/people/{sam['id']}/remove", data={"data": "delete", "block": "yes"}).status_code == 200
+        assert "sam@ex.com" not in [r["email"] for r in MB.invites()] and "sam@ex.com" not in [r["email"] for r in PP.progress()]  # gone from Friends too
         assert PP.get(sam["id"]) is None and not os.path.exists(os.path.join(PP.PEOPLE, sam["id"])) and "sam@ex.com" in MB.blocked()
         # no agent may read friends' data or the key
         assert "Read(//data/people/**)" in A.CLAUDE_DENIED and "Read(//data/people.key)" in A.CLAUDE_DENIED
@@ -2985,6 +2987,20 @@ def friend_runs():
         today_ = A.now().astimezone(A.owner_tz()).date().isoformat()
         assert "Sent to them to apply themselves · 2" in pg and 'href="https://www.indeed.com/viewjob?jk=7"' in pg
         assert "The form asks for: a photo, current salary" in pg
+        from app import pool  # a pool job the round read and passed on isn't offered to them again, so their rounds search; a failed run remembers nothing
+        passed = {"company": "TEST-Passed", "title": "Analyst", "location": "Remote", "url": "https://boards.greenhouse.io/passed/jobs/1", "site": "greenhouse", "signin": False, "code_score": 80}
+        real_plan = pool.plan_friend
+        pool.plan_friend = lambda p: ([passed], [], None)
+        try:
+            A.run = lambda *a, **k: "Friend round with Claude Code finished (1)."
+            PP.run_round(sam["id"])
+            assert not PP.get(sam["id"]).get("pool_passed")
+            A.run = fake_run
+            PP.run_round(sam["id"])
+        finally:
+            pool.plan_friend = real_plan
+        assert pool.keys(passed) <= set(PP.get(sam["id"])["pool_passed"]) and pool.keys(passed) <= pool.holders()[sam["id"]]
+        assert not pool.keys({"company": "TEST-Good", "title": "Analyst", "location": "Remote", "url": "https://boards.greenhouse.io/good/jobs/1"}) & set(PP.get(sam["id"])["pool_passed"])
         # each friend's own daily limit, on their page
         c2 = TestClient(main.app)
         c2.post(f"/people/{sam['id']}/limit", data={"daily_limit": "3"})

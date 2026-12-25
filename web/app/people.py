@@ -839,6 +839,7 @@ def remove(i, delete_data, block=False):
             MB.block(p["email"])
         if delete_data:
             shutil.rmtree(os.path.join(PEOPLE, i), ignore_errors=True)
+            MB.forget_invite(p["email"])
             return True
         p["state"], p["blocked"] = "removed", bool(block)
         _log(p, "You removed them" + (" and blocked their address" if block else "") + ". Their data is kept.")
@@ -1324,6 +1325,9 @@ def _friend_run_locked(i, kind, prompt, ids):
                     terms = pool.friend_terms(p)
                     pool.add(pool.read_lines(os.path.join(ws, "tracker", "jobs.jsonl")) + pool.from_pending(new), "friend", terms)
                     line = _pool_note(p, *pool.counted(routed, new + links))
+                    if re.search(r"\(ok\)\.?$", msg):  # pool jobs the round read and passed on aren't offered to them again
+                        got = set().union(set(), *(pool.keys(r) for r in new + links))
+                        p["pool_passed"] = (p.get("pool_passed", []) + [k for j in todo if not pool.keys(j) & got for k in pool.keys(j)])[-2000:]
                     msg += " " + line
                     A.append_log(line)
                 except Exception:
