@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.90 (25 December 2026)
+
+- **Fixed: approved applications could wait forever after updating to 1.86 or later.** Since 1.86, nothing ran until Getting started had your target roles and places, and that also stopped what you had already approved. An install set up through the chat whose preferences file didn't hold them in the form the app reads sent nothing. Applications you approve now go out once the setup chat is finished, as before 1.86. Automatic rounds, searches, follow-up drafts and automatic approval still wait for the roles and places.
+- Approvals says when an approved application is waiting for your AI agent's usage limit to reset, and until when. "Setup isn't finished" now names the step: the setup chat.
+
 ## 1.89 (25 December 2026)
 
 - **Fixed: a friend's rounds could get stuck on the same pool jobs.** When their round read a pool job and passed on it (too senior, a language they don't speak, a form question their resume can't answer), the same job was offered again next round. With 5 or more such jobs waiting, the app thought it had enough and never searched the web, so every round found nothing. Pool jobs a successful round passes on are now remembered with that friend (encrypted, like the rest of their records) and not offered to them again, so their rounds search for new jobs once fewer than 5 fit. A failed run remembers nothing.

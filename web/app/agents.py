@@ -289,11 +289,16 @@ def _setup_state():
         return ""
 
 
+def chat_done():
+    """The setup chat finished: enough to send what the owner approved (rules, exclusions and approvals are set)."""
+    return "SETUP COMPLETE" in _setup_state()
+
+
 def setup_complete():
     """The one gate every automatic run goes through: the setup chat finished, and the first-run guide's required steps
     (a resume, target roles and places) done. Signing in an agent is checked separately by each caller."""
     from . import onboard  # here: onboard imports this module
-    return "SETUP COMPLETE" in _setup_state() and onboard.required_done()
+    return chat_done() and onboard.required_done()
 
 
 # ---------------------------------------------------------------- running the agent
@@ -527,7 +532,7 @@ def start(kind, agent=None):
 def due():
     """Which scheduled job, if any, should start now."""
     s = state()
-    if s.get("paused") or s.get("running") or not setup_complete() or not signed_in(current_agent()) or not scheduled_agent():
+    if s.get("paused") or s.get("running") or not chat_done() or not signed_in(current_agent()) or not scheduled_agent():
         return None
     from . import approvals
     if approvals.due():  # what the owner approved goes out first, even with automatic rounds off: approving asked for it
@@ -535,7 +540,7 @@ def due():
     from . import followups
     if followups.due():  # follow-ups the owner approved go out like approved applications
         return "followup"
-    if not s.get("auto"):
+    if not s.get("auto") or not setup_complete():  # what was approved goes out above; anything automatic needs the guide's steps too
         return None
     # inbox first: it is short and frequent, and long rounds would otherwise always be due before it
     normal = float(s.get("round_hours", 3))
