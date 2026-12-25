@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.89 (25 December 2026)
+
+- **Fixed: a friend's rounds could get stuck on the same pool jobs.** When their round read a pool job and passed on it (too senior, a language they don't speak, a form question their resume can't answer), the same job was offered again next round. With 5 or more such jobs waiting, the app thought it had enough and never searched the web, so every round found nothing. Pool jobs a successful round passes on are now remembered with that friend (encrypted, like the rest of their records) and not offered to them again, so their rounds search for new jobs once fewer than 5 fit. A failed run remembers nothing.
+- **Fixed: a removed friend stayed on Friends.** Removing someone and deleting their data left their invitation record behind, so they still showed as "Accepted the invitation · Not joined yet". The invitation record now goes with their data.
+
 ## 1.88 (25 December 2026)
 
 - **Your resume can be a Word file.** On Your resume and in the Getting started guide, a .docx is checked the same way as a friend's (no macros, embedded objects or password) and made into a PDF without network access. The PDF is what's saved and used; preview it to confirm it's your master copy. A Word file that fails a check saves nothing and says why.

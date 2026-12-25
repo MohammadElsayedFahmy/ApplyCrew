@@ -268,6 +268,12 @@ def _save_invites(rows):
     _write("invites.json", rows)
 
 
+def forget_invite(email):
+    """Their invitation record goes with their deleted data, so the Friends list doesn't show them as invited."""
+    with _lock:
+        _save_invites([r for r in invites() if r.get("email") != email.strip().lower()])
+
+
 def can_invite(to):
     """"" when this address may be invited now, else why not."""
     to = to.strip().lower()
