@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.92 (26 December 2026)
+
+- **A friend's History is easier to read.** It's grouped by day (Today, Yesterday, 24 Dec), each round is one item with what it found under it, rounds in a row that found nothing are folded into one line ("3 rounds found nothing new: 13:30, 16:30, 19:30"), and a failed round shows in red. The last 3 days are open; older days are under "Earlier".
+- **Updating on Windows is a double-click.** Copies installed with git have an `Update.bat` in their folder: it gets the new version and restarts the app, and says what to do if Docker Desktop isn't open. The update banner mentions it.
+
 ## 1.91 (26 December 2026)
 
 - **Fixed: with Codex as the AI agent, approved applications never went out.** Codex asks before each browser step (clicking, typing), and the app runs it unattended, so it refused every step: "MCP tool call requires approval, but approval policy is never". The app's browser is now trusted for Codex, as it already was for Gemini. Only what you approved in the app is sent, and the one browser tool that runs programs stays switched off.

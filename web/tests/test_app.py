@@ -823,10 +823,10 @@ def edition():
         # a copy cloned from GitHub: reads the latest release, and says to update with git
         E.update(updates="https://api.github.com/repos/o/r/releases/latest", download="https://github.com/o/r/releases/latest")
         h = c.get("/").text
-        assert f"{E['name']} 999.0 is here" in h and "<code>git pull</code>" in h and "double-click" not in h
+        assert f"{E['name']} 999.0 is here" in h and "<code>git pull</code>" in h and "<strong>Update.bat</strong>" in h and f"Update {E['name']}<" not in h
         assert 'href="https://github.com/o/r/releases/latest"' in h and "data-later" in h and 'class="update"' in h
         E.update(updates="https://example.org/updates/gift.json")  # a gift copy: its own update button
-        assert "double-click <strong>Update" in c.get("/").text
+        assert "double-click <strong>Update" in c.get("/").text and "Update.bat" not in c.get("/").text
         main._latest.update(version=E["version"])
         assert "is here" not in c.get("/").text
         class R(io.BytesIO):
@@ -1297,6 +1297,7 @@ def security():
     own_chrome_lock()
     network_retry_and_signin_end()
     when_day_only()
+    history_grouping()
     dotted_phones()
     planted_links()
     privacy_gates()
@@ -2137,6 +2138,31 @@ def when_day_only():
     assert main.when("2026-11-25T00:00:00Z") == "25 Nov" and main.when("2026-11-25T10:00:00Z").startswith("25 Nov, ")
 
 
+def history_grouping():
+    """A friend's History: one item per round with its lines, empty rounds in a row folded, failures marked, newest day first."""
+    import datetime as dt
+    tz0, A.owner_tz = A.owner_tz, lambda: dt.timezone.utc
+    try:
+        r = lambda at, agent="Claude Code", res="ok": {"at": at, "what": f"Friend round with {agent} finished ({res})."}
+        h = [r("2026-11-24T09:00:00+00:00"), {"at": "2026-11-24T09:00:00+00:00", "what": main.EMPTY_ROUND},
+             r("2026-11-25T13:30:05+00:00"), {"at": "2026-11-25T13:30:05+00:00", "what": main.EMPTY_ROUND},
+             r("2026-11-25T16:30:07+00:00"), {"at": "2026-11-25T16:30:08+00:00", "what": main.EMPTY_ROUND},
+             r("2026-11-25T17:00:00+00:00", "Codex", "1"),
+             r("2026-11-25T19:00:00+00:00"), {"at": "2026-11-25T19:00:01+00:00", "what": "This round: 0 from the job pool, 2 from new searches."},
+             {"at": "2026-11-25T21:00:00+00:00", "what": "End-of-day summary sent."}]
+        days = main.history_days(h)
+    finally:
+        A.owner_tz = tz0
+    assert [d[0] for d in days] == ["25 Nov", "24 Nov"], days
+    t = [(i["time"], i["title"], i["lines"], i["bad"]) for i in days[0][1]]
+    assert t == [("21:00", "End-of-day summary sent.", [], False),
+                 ("19:00", "Round with Claude Code", ["This round: 0 from the job pool, 2 from new searches."], False),
+                 ("17:00", "Round with Codex failed (1)", [], True),
+                 ("16:30", "2 rounds found nothing new: 13:30, 16:30", [], False)], t
+    assert days[1][1][0]["title"] == "Round found nothing new"  # never folded across days
+    assert main.history_days([]) == [] and main.history_days([{"at": "junk", "what": "x"}]) == []
+
+
 def network_retry_and_signin_end():
     """A run that can't reach the AI service tries once more; Claude's sign-in warning reaches Today until a clean run without it."""
     import sys, tempfile
@@ -2478,6 +2504,7 @@ def friend_profiles():
         home = c.get("/").text
         assert "New friend: TEST-Kim Lee" in home and "New friend: TEST-Sam Friend" in home
         page_ = c.get(f"/people/{kim['id']}").text
+        assert 'id="histH"' in page_ and ("Nothing yet." in page_ or "<h3 class=\"small muted\"" in page_), page_.split('id="histH"')[1][:600]
         assert "TEST-Kim Lee" in page_ and "MARK-" not in page_ and "TEST-Sam" not in page_.split('<header class="pagehead">')[1]  # only Kim on Kim's page (the switcher lists everyone)
         assert "New friend: TEST-Kim Lee" not in c.get("/").text
         assert c.get(f"/people/{kim['id']}/resume").content.startswith(b"DOCX TEST-Kim")

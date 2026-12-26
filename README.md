@@ -144,7 +144,7 @@ Everything else, such as how often rounds run, which agent does what, and phone 
 | Back up your files | **Settings** → **Backup** |
 | Stop | `docker compose down` |
 | Start | `docker compose up -d` |
-| Update | `git pull`, then `docker compose up -d --build` |
+| Update | On Windows, double-click `Update.bat` in the folder. Or: `git pull`, then `docker compose up -d --build` |
 
 > [!CAUTION]
 > **Never run `docker compose down -v`.** It deletes all your data.

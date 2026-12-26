@@ -92,6 +92,7 @@ T.env.filters["md"] = md
 T.env.filters["tick"] = TK.tick_key
 T.env.filters["stage"] = lambda v: A.STAGES[A.PREP_STAGES.get((v or "").lower(), "interview")]  # a prep pack's stage, as the stages list names it
 T.env.filters["when"] = lambda v: when(v)
+T.env.globals["history_days"] = lambda h: history_days(h)
 CHANNELS = {"linkedin-easy-apply": "LinkedIn Easy Apply", "company-site": "Company site", "company-portal": "Company portal"}
 T.env.filters["channel"] = lambda v: CHANNELS.get(v or "", (v or "").replace("-", " ").capitalize())
 STATES = {"applied": "No reply yet", "recruiter_reply": "Recruiter reply", "bounced": "Not delivered"}
@@ -154,6 +155,54 @@ async def missing(request: Request, exc: HTTPException):
     if exc.status_code == 404 and not request.url.path.startswith(("/api", "/static")):
         return oops(404, "There's no page here", 'Go back to the <a href="/">start page</a>.')
     return await http_exception_handler(request, exc)
+
+
+ROUND = re.compile(r"Friend (round|submit) with (.+) finished \((.+)\)\.$")
+EMPTY_ROUND = "This round: 0 from the job pool, 0 from new searches."
+
+
+def history_days(hist):
+    """A friend's history for their page: newest day first, one item per round (its lines under it),
+    rounds in a row that found nothing folded into one line. Returns [(day label, [item])]; an item is
+    {"time", "title", "lines", "bad"}."""
+    tz, items = A.owner_tz(), []
+    for h in hist or []:
+        try:
+            t = dt.datetime.fromisoformat(str(h.get("at", "")).replace("Z", "+00:00")).astimezone(tz)
+        except ValueError:
+            continue
+        what, last = str(h.get("what", "")), items[-1] if items else None
+        m = ROUND.match(what)
+        if m:
+            ok = m.group(3) == "ok"
+            items.append({"t": t, "round": True, "title": ("Round" if m.group(1) == "round" else "Sending run") + (" with " + m.group(2) if ok else f" with {m.group(2)} failed ({m.group(3)})"),
+                          "lines": [], "bad": not ok, "times": [t]})
+        elif last and last.get("round") and (t - last["t"]).total_seconds() <= 120:  # the same round's results
+            if what != EMPTY_ROUND:
+                last["lines"].append(what)
+        else:
+            items.append({"t": t, "title": what, "lines": [], "bad": False})
+    folded = []
+    for it in items:
+        empty = it.get("round") and not it["lines"] and not it["bad"]
+        prev = folded[-1] if folded else None
+        if empty and prev and prev.get("empty") and prev["t"].date() == it["t"].date():
+            prev["times"].append(it["t"])
+            prev["t"] = it["t"]
+            continue
+        it["empty"] = empty
+        folded.append(it)
+    days = []
+    for it in reversed(folded):
+        if it.get("empty"):
+            n = len(it["times"])
+            it["title"] = "Round found nothing new" if n == 1 else f"{n} rounds found nothing new: " + ", ".join(f"{x:%H:%M}" for x in it["times"])
+        it["time"] = f"{it['t']:%H:%M}"
+        label = when(it["t"].date().isoformat())
+        if not days or days[-1][0] != label:
+            days.append((label, []))
+        days[-1][1].append(it)
+    return days
 
 
 def when(v):
