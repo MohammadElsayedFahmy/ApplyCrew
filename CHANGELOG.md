@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.96 (26 December 2026)
+
+- **Every email in simple, professional English.** Short sentences, common words and a polite tone, written as you ("I"). Friends' emails are signed with the first name in your profile; the invitation with the name you type on the Friends page. Friends are greeted by their first name, or "Hi," when it isn't known. The app's name is in the subject only, never in the body. "CV" everywhere, "how soon you can start" and "the countries where you are allowed to work".
+- **A shorter, clearer invitation.** Its line about weak matches follows your setting: "I send it to you to decide" with auto-approve on, "I check every application first" with it off. The reminder after 3 days is the same email with one line on top.
+- **Shorter emails.** Friend emails end with "To stop at any time, reply "stop"." (except the one confirming they stopped). Summary emails say "no summary" stops only the summaries. The line about never asking for passwords, codes, ID numbers or bank details is in the emails that ask for something. Job lines read: title, company, place, match %, link. Missing items keep their question numbers, so a reply still matches.
+- **"yes" and "stop" with quotes work.** A friend who types the word in quotes ("yes", “stop”) is understood the same as without.
+- **Your own emails are shorter too.** The approval email's link to the Approvals page now works (it showed `{APP_URL}` before).
+- Unchanged: subjects, when each email goes and to whom, threading, attachments, the 12 questions' order, and how replies and commands are read.
+
 ## 1.95 (26 December 2026)
 
 - **Word resumes work on every install.** The file reader, which turns a Word resume into a PDF with no network, now starts with the app every time. Before, it started only with friends switched on (`COMPOSE_PROFILES=friends`), so a Word upload failed with "the file reader isn't answering". Friends mode now adds two containers: the mailroom and the virus scanner. The usual update (`git pull`, then `docker compose up -d --build`) starts it.

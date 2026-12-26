@@ -196,13 +196,14 @@ def results(who, b=None, end_at=None):
                           for k, w in windows.items()}}
 
 
-def results_text(r):
+def results_text(r, friend=False):
     def line(label, k, missing):
         d, b = r["during"][k], r["before"][k]
-        return f"{label}: {missing}" if d is None else f"{label}: {d} during boost, {b} in the {r['days']} days before"
-    return "\n".join(x for x in (line("Applications sent", "sent", ""), line("Replies", "replies", "not tracked: their replies go to their own inbox"),
-                                 line("Interviews", "interviews", "not tracked: their replies go to their own inbox"),
-                                 line("Jobs sent to them to apply themselves", "self", "")) if not x.endswith(": "))
+        return f"- {label}: {missing}" if d is None else f"- {label}: {d} during {'the extra search' if friend else 'boost'}, {b} in the {r['days']} days before"
+    gone = "not counted, as replies go to your own email" if friend else "not counted: their replies go to their own email"
+    return "\n".join(x for x in (line("Applications sent", "sent", ""), line("Replies", "replies", gone), line("Interviews", "interviews", gone),
+                                 line("Jobs sent to " + ("you" if friend else "them") + " to apply " + ("yourself" if friend else "themselves"), "self", ""))
+                     if not x.endswith(": "))
 
 
 def summary(who, b, why):
@@ -212,7 +213,8 @@ def summary(who, b, why):
     if not r:
         return
     name = "you" if who == "owner" else people.label(people.get(who) or {"email": "a friend"})
-    text = f"{why} Over {r['days']} day{'' if r['days'] == 1 else 's'} of boost, compared with the same number of days before:\n\n" + results_text(r)
+    days = f"{r['days']} day{'' if r['days'] == 1 else 's'}"
+    text = f"{why}\nOver {days} of boost, compared with the {days} before:\n\n" + results_text(r)
     owner = MB.status().get("owner")
     if owner:
         MB.send(owner, f"ApplyCrew: boost results for {name}", text, "alert")
@@ -220,7 +222,8 @@ def summary(who, b, why):
         with people._lock:
             p = people.get(who)
             if p and p.get("state") == "active" and p.get("summary", True):
-                people._mail(p, "your boost results", text.replace(" for you", ""))
+                people._mail(p, "your boost results", f"The extra job search I ran for you has ended.\nHere are the results for {days}, compared with the {days} before:\n\n"
+                             + results_text(r, friend=True))
                 people.save(p)
 
 

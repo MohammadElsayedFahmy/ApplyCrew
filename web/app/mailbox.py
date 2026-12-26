@@ -171,10 +171,11 @@ def send_digest(rows, owner):
         who = f" (for {r['person']})" if r.get("person") not in ("", "owner") else ""
         score = f", match {r['score']}%" if r.get("score") is not None else ""
         lines.append(f"{n}. {r['title']} at {r['company']}{who}, {r['location'] or 'location not given'}{score}\n   {r['url']}")
-    body = (f"{len(rows)} application(s) are ready and wait for your approval:\n\n" + "\n\n".join(lines)
-            + "\n\nTo decide, reply to this email with the word approve or reject and a number from this list, for example: approve N."
-            " Approve one application per reply; reject can take several numbers. Approved ones are sent exactly as prepared."
-            " To read the cover letters and answers, or to edit one, open {APP_URL}/approve")
+    body = (f"{len(rows)} application(s) wait for you:\n\n" + "\n\n".join(lines)
+            + "\n\nTo decide, reply with approve or reject and a number, for example: approve N."
+            "\nApprove one per reply. Reject can take several numbers."
+            "\nApproved ones go out exactly as they are."
+            f"\nTo read or edit one first: {APP_URL}/approve")
     send(owner, f"ApplyCrew: {len(rows)} application(s) waiting for your approval", body, "digest", ref)
     with _lock:
         d = _digests()
@@ -206,41 +207,56 @@ def apply_owner_commands():
         done = [num[i] for i in ok if after.get(i) == "approved" and before.get(i) != "approved"]
         gone = [num[i] for i in no if after.get(i) == "rejected" and before.get(i) != "rejected"]
         skipped = sorted(set(num[i] for i in ok + no) - set(done) - set(gone))
-        note = ["Nothing was approved: approve one application per reply, for example: approve 2. Reply again for the next one."] if several else []
+        note = ["Nothing approved. Approve one per reply, for example: approve 2."] if several else []
         if done:
-            note.append("Approved " + ", ".join(map(str, sorted(done))) + ". It goes out at the next free moment.")
+            note.append("Approved: " + ", ".join(map(str, sorted(done))) + ". It goes out soon.")
         if gone:
-            note.append("Rejected " + ", ".join(map(str, sorted(gone))) + ".")
+            note.append("Rejected: " + ", ".join(map(str, sorted(gone))) + ".")
         if skipped:
-            note.append("Not changed (already decided or changed since): " + ", ".join(map(str, skipped)) + ".")
-        send(x.get("from", ""), "ApplyCrew: your approval reply", "\n".join(note) or "No numbers from that email were found in your reply.",
+            note.append("Not changed, already decided or changed: " + ", ".join(map(str, skipped)) + ".")
+        send(x.get("from", ""), "ApplyCrew: your approval reply", "\n".join(note) or "I found no numbers from that email in your reply.",
              "confirm", in_reply_to=x.get("message_id", ""))
         did = did or bool(done)
     return did
 
 
 # ---------------------------------------------------------------- invitations
-QUESTIONS = ("Your full name, as you use it on applications", "Your phone number, with the country code", "Where you live now (city and country)",
-             "The roles you're looking for", "Where you'd like to work, and whether remote, hybrid or on-site",
-             "Your expected salary, and its currency", "Your notice period", "Your right to work in each country you'd like to work in",
-             "The languages you speak, and how well", "Your LinkedIn link",
-             "Your current salary, and whether it's negotiable (write none if you aren't working now)",
-             "Your expected salary in the currency of the country you live in")
+QUESTIONS = ("Your full name", "Your phone number, with country code", "Your city and country", "The jobs you want",
+             "Where you want to work, and if you want remote, hybrid or office", "The salary you want, and the currency",
+             "How soon you can start a new job", "The countries where you are allowed to work", "The languages you speak, and how well",
+             "Your LinkedIn link", 'Your salary now, and if it can change (write "none" if you don\'t work now)',
+             "The salary you want, in your country's money")  # the numbers are what the reply parser reads: keep the order
 INVITE_LIMIT, INVITE_AGAIN, REMIND_AFTER, EXPIRE_AFTER = 10, dt.timedelta(days=30), dt.timedelta(days=3), dt.timedelta(days=14)
 
 
+SAFE = "I will never ask for passwords, codes, ID numbers or bank details.\nIf an email asks for these, it is not from me."
+STOP = 'To stop at any time, reply "stop".'
+
+
+def first_name(name):
+    """The first word of a name, or "" when there's no name (an email address isn't one)."""
+    w = str(name or "").split()
+    return "" if not w or "@" in w[0] else w[0][:40]
+
+
+def hi(name):
+    return f"Hi {f}," if (f := first_name(name)) else "Hi,"
+
+
+def sign(name=""):
+    """The owner's first name under an email, or nothing when it isn't known."""
+    return f"\n\n{f}" if (f := first_name(name or owner_name())) else ""
+
+
 def ask_for_everything():
-    """What the invitation and the welcome both ask for, so one reply is enough."""
+    """What the invitation asks for, so one reply is enough."""
     qs = "\n".join(f"   {n}. {q}" for n, q in enumerate(QUESTIONS, 1))
-    return ("Please reply with:\n\n"
-            "- Your resume, as a PDF or Word (.docx) file. This one is required.\n"
-            "- Your portfolio, as a file or a link, if you have one.\n"
-            "- A photo of you, as a JPG or PNG file, if you're happy for it to go on forms that ask for one.\n"
-            f"- Answers to these, numbered the same way:\n{qs}\n"
-            "- The word yes on a line of its own, to confirm your details and agree that applications are sent in your name.\n\n"
-            "Reply stop at any time and everything ends.\n\n"
-            "This service never asks for passwords, verification codes, ID numbers or bank details. If an email asks you for any of "
-            "them, it isn't from us: don't answer it.")
+    return ("To join, reply to this email with:\n\n"
+            "1. Your CV (PDF or Word file). You must send this.\n"
+            "2. If you want: your portfolio (file or link) and a photo (JPG or PNG).\n"
+            f"3. Your answers to these questions. Please keep the numbers:\n{qs}\n"
+            '4. The word "yes" on its own line. This means you agree that the app applies in your name.\n\n'
+            f"{STOP}\n\n{SAFE}")
 
 
 def owner_name():
@@ -254,14 +270,15 @@ def owner_name():
         return ""
 
 
-def invitation(name, sender):
+def invitation(name, sender, reminder=False):
+    """The approved invitation. sender: the owner's name as typed on the Friends page, for the sign-off."""
     subject = f"ApplyCrew: invitation for {name}"
-    body = (f"Hi {name},\n\n{sender} uses ApplyCrew, a job-search assistant, and would like to help you find and apply for jobs.\n\n"
-            "How it works: the app looks for jobs that fit you and prepares each application. "
-            + ("An application goes out when it fits your resume well and every line in it is true to your resume; anything less waits "
-               f"for {sender} to check. It goes out in your own name" if A.state().get("auto_approve") else
-               f"{sender} checks and approves every one before it's sent, and it goes out in your own name") + ", so companies reply to you directly. It applies only through company "
-            "forms that need no account.\n\n" + ask_for_everything())  # no sign-off: the owner's mailbox adds its own signature
+    body = (hi(name) + "\n\n" + ("I am writing again in case you missed my earlier email.\n\n" if reminder else "")
+            + "I use an app that finds jobs for you and applies for you, in your name.\n"
+            "Companies will reply to you directly.\n"
+            "The app only uses company forms that don't need an account.\n"
+            + ("If a job is not a good match, I send it to you to decide." if A.state().get("auto_approve") else "I check every application first.")
+            + "\n\n" + ask_for_everything() + sign(sender))
     return subject, body
 
 
@@ -336,8 +353,8 @@ def update_invites():
             elif r["state"] == "sent" and age >= EXPIRE_AFTER:
                 r["state"], changed = "expired", True
             elif r["state"] == "sent" and age >= REMIND_AFTER and not r.get("reminded") and r.get("by") == "mailbox":
-                subject, body = invitation(r["name"], owner_name() or "Your friend")
-                send(r["email"], "Re: " + subject, "Just a reminder, in case this got lost.\n\n" + body, "invite", r["id"],
+                subject, body = invitation(r["name"], owner_name(), reminder=True)
+                send(r["email"], "Re: " + subject, body, "invite", r["id"],
                      in_reply_to=sent.get(r["id"], ""))
                 r["reminded"], changed = now.isoformat(timespec="seconds"), True
         if changed:

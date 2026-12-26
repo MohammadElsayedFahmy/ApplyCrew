@@ -431,22 +431,21 @@ def _tally(lists):
 
 def text(r, name):
     """The report as an email."""
-    lines = [f"What {name} job market asks for, from {r['jobs']} job{'' if r['jobs'] == 1 else 's'} in the last {DAYS} days "
-             f"(each counted once):", ""]
+    lines = [f"What {name} job market asks for, from {r['jobs']} job{'' if r['jobs'] == 1 else 's'} in the last {DAYS} days:", ""]
     for x in r["skills"][:10]:
-        t = "" if x["trend"] is None else f", {'+' if x['trend'] >= 0 else ''}{x['trend']} points against the {DAYS} days before"
-        lines.append(f"- {x['skill']}: {x['n']} job{'' if x['n'] == 1 else 's'} ({x['share']}%), {x['required']} as required{t}. "
-                     + {"yes": "On the resume.", "confirmed": "Confirmed.", "no": "Not on the resume."}[x["have"]])
+        t = "" if x["trend"] is None else f", {'+' if x['trend'] >= 0 else ''}{x['trend']} points from the {DAYS} days before"
+        lines.append(f"- {x['skill']}: {x['n']} job{'' if x['n'] == 1 else 's'} ({x['share']}%), {x['required']} say it is required{t}. "
+                     + {"yes": "In the CV.", "confirmed": "Confirmed.", "no": "Not in the CV."}[x["have"]])
     if r["gaps"]:
-        lines += ["", "Gaps, most wanted first:"] + [f"- {x['skill']}: {x['n']} jobs, for example {', '.join(x['examples'][:2])}" for x in r["gaps"][:5]]
+        lines += ["", "Not in the CV yet, most wanted first:"] + [f"- {x['skill']}: {x['n']} jobs, for example {', '.join(x['examples'][:2])}" for x in r["gaps"][:5]]
     f = r["facts"]
     if f["years"]["stated"]:
-        lines += ["", f"Experience asked: {f['years']['min']} to {f['years']['max']} years ({f['years']['stated']} of {f['posts']} posts said)."]
+        lines += ["", f"Years of experience asked: {f['years']['min']} to {f['years']['max']} ({f['years']['stated']} of {f['posts']} posts say)."]
     for s in f["salary"]["ranges"][:3]:
         lines.append(f"Salary seen: {s['currency']} {s['low']:,.0f} to {s['high']:,.0f}" + ("" if s["period"] == "not stated" else f" a {s['period']}")
                      + f" ({s['posts']} post{'' if s['posts'] == 1 else 's'}).")
     if r["official"]["facts"]:
-        lines += ["", "What the official sources say:"] + [
+        lines += ["", "What official sources say:"] + [
             f"- {x['fact']} In its words: \"{x['quote']}\" (\"{x['title']}\", {x['url']}, " + (f"dated {x['date']}" if x["date"] else "date not stated")
             + (", older" if x["older"] else "") + f", read {x['read']})" + (" Sources differ on this." if x["differs"] else "")
             for x in r["official"]["facts"][:6]]
@@ -480,7 +479,7 @@ def weekly():
         if r["jobs"] and _snap(r) != p.get("market_snap"):
             with people._lock:
                 q = people.get(p["id"])
-                people._mail(q, "your market report", text(r, "your") + "\n\nIf you've used a skill listed as a gap, reply \"used <skill>: where\", "
-                             "and it's added to your confirmed skills.")
+                people._mail(q, "your market report", text(r, "your") + '\n\nIf you have used a skill that is not in your CV yet, please reply: '
+                             "used <skill>: where\nI will then add it to your confirmed skills.")
                 q["market_snap"] = _snap(r)
                 people.save(q)
