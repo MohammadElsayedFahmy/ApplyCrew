@@ -3,7 +3,7 @@
 {% block content %}
 {% from "_ui.html" import head %}
 {% set title %}Friends{% endset %}{% set lead %}Invite a friend and the crew can search and apply for them too, in their own name. They install nothing: they reply to your invitation, or email {{ st.address or 'your mailbox' }} with the subject ApplyCrew. {% if auto_approve() %}Their applications that fit go out by themselves; the rest wait for you on Approvals.{% else %}You approve every application.{% endif %}{% endset %}
-{{ head(title, lead) }}
+{% call head(title, lead) %}<a class="btn" href="/feedback">Feedback{% set fbn = feedback_new_count() %}{% if fbn %} <span class="pill s-needs_you">{{ fbn }}</span>{% endif %}</a>{% endcall %}
 {% if msg %}<div class="alert" role="status">{{ msg }}</div>{% endif %}
 {% if not locked %}<div class="alert err" role="alert"><strong>Set a password first.</strong> Add <code>APP_PASSWORD=</code> and a password of at least 6 characters to the <code>.env</code> file, then run <code>docker compose up -d</code>. Until then, inviting is turned off.</div>{% endif %}
 {% if not mail_ok %}<div class="alert warn" role="status">Email isn't connected, so invitations can't be sent from your mailbox. Set it up on <a href="/mail">Email and quarantine</a>.</div>{% endif %}

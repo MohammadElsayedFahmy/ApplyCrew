@@ -1,0 +1,18 @@
+{% extends "shell.html" %}
+{% block title %}Check your feedback · {{ edition.name or 'ApplyCrew' }}{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{{ head('Check before sending', 'This is exactly what goes. Send opens ' ~ ('a new issue on GitHub' if how == 'github' else 'an email') ~ ' with it filled in; nothing is sent until you submit it there.') }}
+<section class="card stack" style="--gap:10px;max-width:720px" aria-label="What will be sent">
+  <div class="small muted">{{ 'Issue title' if how == 'github' else 'Subject' }}</div>
+  <div class="body" id="fbTitle" style="overflow-wrap:anywhere">{{ title }}</div>
+  <div class="small muted">{{ 'Issue text' if how == 'github' else 'Message' }}</div>
+  <pre id="fbBody" class="small" style="white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg, #fafafa)">{{ body }}</pre>
+  {% if how == 'github' %}<p class="small muted" style="margin:0">GitHub issues are public. You need a free GitHub account to submit it.</p>{% endif %}
+  <div class="row" style="gap:10px">
+    <a class="btn primary" id="fbSend" href="{{ url }}" target="_blank" rel="noopener noreferrer">Send</a>
+    <form method="post" action="/feedback/new"><input type="hidden" name="edit" value="1"><input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="frm" value="{{ frm }}">
+      <input type="hidden" name="message" value="{{ message }}">{% if tech %}<input type="hidden" name="tech" value="1">{% endif %}<button class="btn">Change it</button></form>
+  </div>
+</section>
+{% endblock %}

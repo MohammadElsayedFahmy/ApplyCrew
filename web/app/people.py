@@ -483,6 +483,60 @@ def _command(p, word):
                   attach=(m["name"], read_file(p, m["stored"])) if m else None)
 
 
+FEEDBACK_LINE = re.compile(r"\s*feedback\s*[:\uff1a]", re.I)  # their email's first words: "feedback: ..."
+FEEDBACK_KINDS = ("problem", "idea", "question")
+
+
+def _feedback(p, text):
+    """Their feedback, kept with the rest of their data (encrypted) for the owner's Feedback page, and acknowledged.
+    The text is only stored and shown: nothing in it is followed."""
+    body = FEEDBACK_LINE.sub("", text, count=1).strip()[:3000]
+    m = re.match(r"(problem|idea|question)\b", body, re.I)
+    if p.get("state") == "stopped":
+        return  # stop ended everything: nothing more goes to them
+    if not body:
+        _mail(p, "feedback", "Your email had nothing after feedback:. Write your message after it, for example: feedback: the summary came twice.")
+        return
+    p.setdefault("feedback", []).append({"id": secrets.token_hex(6), "at": A.now().isoformat(timespec="seconds"),
+                                         "kind": m.group(1).lower() if m else "", "text": body, "status": "new", "note": ""})
+    p["feedback"] = p["feedback"][-100:]
+    _log(p, "Sent feedback.")
+    who = MB.owner_name() or "the person who invited you"
+    _mail(p, "feedback received", f"Thanks for your feedback. It reached {who}, who reads every message. You'll hear back if something changes because of it.")
+
+
+def feedback_items():
+    """Everyone's feedback, newest first, for the owner's Feedback page."""
+    out = [{**f, "pid": p["id"], "who": label(p)} for p in everyone() for f in p.get("feedback") or [] if isinstance(f, dict)]
+    return sorted(out, key=lambda f: str(f.get("at", "")), reverse=True)
+
+
+def feedback_update(pid_, fid, **kw):
+    """Change one item's status, note or version. Returns the item, or None."""
+    with _lock:
+        p = get(pid_)
+        f = next((x for x in (p or {}).get("feedback") or [] if isinstance(x, dict) and x.get("id") == fid), None)
+        if not f:
+            return None
+        f.update(kw)
+        save(p)
+        return f
+
+
+def feedback_thanks(pid_, fid, text):
+    """The thank-you the owner checked and sent, as a reply in their conversation."""
+    with _lock:
+        p = get(pid_)
+        f = next((x for x in (p or {}).get("feedback") or [] if isinstance(x, dict) and x.get("id") == fid), None)
+        if not f or p.get("state") in ("stopped", "removed") or not text.strip():
+            return False
+        _mail(p, "thanks for your feedback", text.strip()[:3000])
+        f["thanked"] = A.now().isoformat(timespec="seconds")
+        _log(p, "You thanked them for their feedback.")
+        save(p)
+        return True
+
+
 YES = re.compile(r"(?im)^\s*yes[.!]?\s*$")  # yes on a line of its own (fullmatch: one line is exactly that)
 
 
@@ -507,6 +561,12 @@ def process():
                 more = p and p.get("state") == "waiting_yes" and _beyond_yes(text)
                 if word == "yes" and more:
                     word = ""  # a yes with a change in the same email: the change is read first, and asked about again
+                if p and FEEDBACK_LINE.match(MR.new_part(text)):  # "feedback: ..." is kept for the owner, never read as answers or orders
+                    _feedback(p, MR.new_part(text))
+                    save(p)
+                    _forget_plain(item)
+                    changed = True
+                    continue
                 att = _attachment(item)
                 answers = parse_answers(text)
                 first = p is None

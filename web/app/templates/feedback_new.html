@@ -1,0 +1,19 @@
+{% extends "shell.html" %}
+{% block title %}Send feedback · {{ edition.name or 'ApplyCrew' }}{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{{ head('Send feedback', 'A problem, an idea or a question. You see everything before it goes, and you send it yourself.') }}
+<form method="post" action="/feedback/new" class="card stack" style="--gap:14px;max-width:720px" aria-label="Feedback">
+  {% if error %}<div class="alert err" role="alert">{{ error }}</div>{% endif %}
+  <fieldset class="stack" style="--gap:6px;border:0;padding:0;margin:0"><legend class="small" style="font-weight:600;margin-bottom:6px">What is it?</legend>
+    <div class="row" style="gap:18px">{% for k, l in types.items() %}<label class="row" style="gap:6px"><input type="radio" name="kind" value="{{ k }}" {% if kind == k %}checked{% endif %}> {{ l }}</label>{% endfor %}</div>
+  </fieldset>
+  <label class="field">Your message<textarea name="message" rows="7" maxlength="3000" required placeholder="What happened, what you expected, or your idea">{{ message }}</textarea></label>
+  <label class="row" style="flex-wrap:nowrap;cursor:pointer;align-items:flex-start;gap:10px"><input type="checkbox" name="tech" value="1" {% if tech %}checked{% endif %} style="width:20px;height:20px;flex:none;margin-top:2px">
+    <span>Include technical details<br><span class="small muted">The app version, this page, your AI agent, your browser width and the app's last error lines, with emails, phone numbers, names, links and file paths taken out. Never your resume, profile, answers or applications.</span></span></label>
+  <p class="small muted" style="margin:0">A screenshot helps: once the {{ 'GitHub page' if how == 'github' else 'email' }} opens, paste or drag it in there.</p>
+  <input type="hidden" name="frm" value="{{ frm }}"><input type="hidden" name="width" value="">
+  <div><button class="btn primary">Preview</button></div>
+</form>
+<script>document.querySelector('input[name=width]').value = window.innerWidth;</script>
+{% endblock %}
