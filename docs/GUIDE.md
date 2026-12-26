@@ -336,7 +336,7 @@ Friends need two more containers: the **mailroom**, the only part that holds the
 
 Open **People → Friends and invitations** and fill in **Invite a friend**. **Preview** shows the whole invitation first. Then choose **Send it from my mailbox**, or copy it and press **I'll send it myself** (keep the subject as it is, so their reply reaches the app). A friend can also write in without an invitation: they email your mailbox with *ApplyCrew* in the subject.
 
-They reply with their resume and answers to 10 numbered questions, and confirm with "yes". Only what they wrote is kept: a blank stays blank. A reply from any other address is quarantined, and an invitation with no reply gets one reminder, then expires.
+They reply with their CV and answers to 12 numbered questions, and confirm with "yes". Every email to a friend is short, in simple English, written as you ("I") and signed with the first name in your profile. Only what they wrote is kept: a blank stays blank. A reply from any other address is quarantined, and an invitation with no reply gets one reminder, then expires.
 
 ![Friends and invitations](guide/screenshots/34-friends.png)
 

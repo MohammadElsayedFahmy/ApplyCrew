@@ -94,9 +94,9 @@ def tick():
                 if not p or p.get("state") != "active" or i in (p.get("followups") or []):
                     continue
                 subject, body = draft(rec, day, (p.get("answers") or {}).get("name", ""))
-                people._mail(p, "a follow-up draft", f"It's been {DAYS} days since we applied for you to {rec.get('title')} at "
-                             f"{rec.get('company')}, and the posting named a contact. If you haven't heard back, you could send "
-                             f"this yourself, from your own email. Change anything you like first.\n\nTo: {to}\nSubject: {subject}\n\n{body}")
+                people._mail(p, "a follow-up draft", f"It has been {DAYS} days since I applied for the {rec.get('title')} role at "
+                             f"{rec.get('company')} for you. The job post named a contact person.\nIf you have not heard back, you may send "
+                             f"this message yourself, from your own email. Please feel free to change it first.\n\nTo: {to}\nSubject: {subject}\n\n{body}")
                 p.setdefault("followups", []).append(i)
                 people._log(p, f"Emailed them a follow-up draft for {rec.get('company')}.")
                 people.save(p)

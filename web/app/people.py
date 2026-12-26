@@ -29,8 +29,6 @@ REQUIRED = FIELDS[:9]  # a LinkedIn link, the current salary and a local-currenc
 EXTRAS = ("current_salary", "salary_local")  # what forms often ask for: asked again when a job needed it
 STATES = {"new": "Waiting for details", "waiting_yes": "Waiting for their yes", "active": "Active", "paused": "Paused by them",
           "stopped": "Stopped by them", "removed": "Removed"}
-NEVER = ("This service never asks for passwords, verification codes, ID numbers or bank details. If an email asks you for any of "
-         "them, it isn't from us: don't answer it.")
 
 
 # ---------------------------------------------------------------- encryption
@@ -126,10 +124,10 @@ def file_stem(p):
 
 def missing(p):
     """What's still needed before they can be confirmed: the resume, and any required answer not given or not clear."""
-    out = [] if p.get("cv") else ["Your resume, as a PDF or Word (.docx) file"]
+    out = [] if p.get("cv") else ["Your CV (PDF or Word file)"]
     if p.get("cv") and not p.get("master"):
-        out = ["Your resume as a Word (.docx) file: your PDF couldn't be turned into Word without changing it"]
-    return out + [MB.QUESTIONS[FIELDS.index(k)] for k in REQUIRED if not p.get("answers", {}).get(k)]
+        out = ["Your CV as a Word file. I could not turn your PDF into Word without changing it."]
+    return out + [f"{FIELDS.index(k) + 1}. {MB.QUESTIONS[FIELDS.index(k)]}" for k in REQUIRED if not p.get("answers", {}).get(k)]  # numbered: the parser reads the number
 
 
 def _log(p, what):
@@ -344,10 +342,10 @@ def resume_problem(text, sender, name):
 # ---------------------------------------------------------------- emails to them (all through the mailroom's test mode)
 def _summary(p):
     a = p.get("answers", {})
-    lines = [f"   {n}. {q}: {a.get(k) or '(not given yet)'}" for n, (k, q) in enumerate(zip(FIELDS, MB.QUESTIONS), 1)]
-    cv = f"   Resume: {p['cv']['name']}" if p.get("cv") else "   Resume: (not received yet)"
+    lines = [f"   {n}. {q}: {a.get(k) or '(not sent yet)'}" for n, (k, q) in enumerate(zip(FIELDS, MB.QUESTIONS), 1)]
+    cv = f"   Your CV: {p['cv']['name']}" if p.get("cv") else "   Your CV: (not sent yet)"
     if p.get("master"):
-        cv += f"\n   Master resume: {p['master']['name']}, attached" + (" (rebuilt as Word from your PDF: check every line)" if p["master"]["from"] == "pdf" else "")
+        cv += f"\n   Your CV as a Word file (attached): {p['master']['name']}" + (" (I made it from your PDF. Please check every line.)" if p["master"]["from"] == "pdf" else "")
     return cv + "\n" + "\n".join(lines)
 
 
@@ -364,23 +362,30 @@ def _thread(p):
     return "", ""
 
 
-def _mail(p, subject, body, attach=None):
-    """To a friend, as a reply in their conversation, so everything stays in one thread in both mailboxes."""
+def first(p):
+    """Their first name for a greeting, from their answers or their email's name; "" when only the address is known."""
+    return MB.first_name(p.get("answers", {}).get("name") or p.get("display"))
+
+
+def _mail(p, subject, body, attach=None, ask=False):
+    """To a friend, as a reply in their conversation, so everything stays in one thread in both mailboxes.
+    ask: the email asks them for something, so it carries the line about what is never asked for."""
     subj, mid = _thread(p)
-    MB.send(p["email"], subj or "ApplyCrew: " + subject, f"Hi {label(p)},\n\n{body}\n\nReply stop at any time and everything ends.\n\n{NEVER}",
+    end = ("" if p.get("state") == "stopped" else f"\n\n{MB.STOP}") + (f"\n\n{MB.SAFE}" if ask else "")
+    MB.send(p["email"], subj or "ApplyCrew: " + subject, f"{MB.hi(first(p))}\n\n{body}{end}{MB.sign()}",
             "friend", p["id"], in_reply_to=mid, attach=attach, to_name=p.get("answers", {}).get("name") or p.get("display") or "")
 
 
 def _welcome(p, first):
     need = missing(p)
-    ask = ("Still needed, please reply with:\n" + "\n".join(f"   - {x}" for x in need) + "\n\nNumber your answers the same way as "
-           "the list above, for example: 2. +20 100 123 4567") if need else \
-        ("If everything above is right, reply yes on a line of its own: it confirms your details" + (" and the attached master resume" if p.get("master") else "")
-         + ", and agrees that applications are sent in your name." + (" To change the resume, send a new one." if p.get("master") else ""))
-    head = ("Welcome. Here is what we have for you so far:" if first else "Thanks, your details are updated. Here is what we have now:")
+    ask = ("I still need:\n" + "\n".join(f"- {x}" for x in need) + "\n\nPlease reply to this email with them.\n"
+           "Please keep the numbers, for example: 2. +20 100 123 4567") if need else \
+        ('If this is all correct, please reply "yes" on its own line.\nThis means you agree that the app applies in your name'
+         + (", with the attached CV" if p.get("master") else "") + "." + ("\nTo change your CV, send a new one." if p.get("master") else ""))
+    head = "Thank you for your reply. These are the details I have:" if first else "Thank you. I have updated your details:"
     m = p.get("master")
     att = (m["name"], read_file(p, m["stored"])) if m and not need else None
-    _mail(p, "your details" if first else "your updated details", f"{head}\n\n{_summary(p)}\n\n{ask}", attach=att)
+    _mail(p, "your details" if first else "your updated details", f"{head}\n\n{_summary(p)}\n\n{ask}", attach=att, ask=True)
 
 
 # ---------------------------------------------------------------- the mailroom's filed emails -> profiles
@@ -409,10 +414,9 @@ def extras_ask(p):
     need = [f"   {FIELDS.index(k) + 1}. {MB.QUESTIONS[FIELDS.index(k)]}" for k in EXTRAS if not a.get(k)]
     if not need and p.get("photo"):
         return ""
-    return ("Some forms ask for things you haven't sent us. If you'd like the app to fill them in for you, reply with"
-            + (":\n" + "\n".join(need) + "\nand the word yes on a line of its own, to confirm your updated details." if need else "")
-            + ("\n" if need else " ") + ("Attach a photo of you as a JPG or PNG file too, if you're happy for it to go on forms that ask for one."
-                                          if not p.get("photo") else "").rstrip())
+    return ("Some forms ask for details you have not sent me yet." + (" If you would like me to fill them in, please reply with:\n" + "\n".join(need)
+            + '\nand the word "yes" on its own line.' if need else "")
+            + ("\nYou may also send a photo (JPG or PNG), if you are happy for it to be used on forms that ask for one." if not p.get("photo") else ""))
 
 
 def _forget_plain(item):
@@ -437,7 +441,7 @@ def _hold(item, reason):
                "step": "profile", "reason": reason, "files": [f.get("name") for f in item.get("files") or []]})
     owner = MB.status().get("owner")
     if owner:
-        MB.send(owner, "ApplyCrew: an email was held", f"An email from {item.get('from')} was held: {reason}.\n\nSee it on {MB.APP_URL}/mail", "alert")
+        MB.send(owner, "ApplyCrew: an email was held", f"I held an email from {item.get('from')}: {reason}.\n\nSee it at {MB.APP_URL}/mail", "alert")
 
 
 def _command(p, word):
@@ -452,19 +456,19 @@ def _command(p, word):
     if word == "stop":
         p["state"] = "stopped"
         _log(p, "They replied stop: all searching, applications and emails for them ended.")
-        _mail(p, "stopped", "Everything has stopped: no more job searches, applications or emails. Thanks for trying it.")
+        _mail(p, "stopped", "Your job search has stopped.\nI will not look for jobs, apply or email you again.\nThank you for your time.")
     elif word == "pause" and st in ("active", "waiting_yes", "new"):
         p["paused_from"], p["state"] = st, "paused"
         _log(p, "They paused.")
-        _mail(p, "paused", "Paused: no job searches or applications until you reply resume.")
+        _mail(p, "paused", 'Your job search is paused.\nI will not look for jobs or apply until you reply "resume".')
     elif word == "resume" and st == "paused":
         p["state"] = p.pop("paused_from", "new")
         _log(p, "They resumed.")
-        _mail(p, "resumed", "Resumed. " + ("The search continues." if p["state"] == "active" else "We still need a few details: see the last email."))
+        _mail(p, "resumed", "Your job search has started again." if p["state"] == "active" else "I still need a few details. Please see my last email.")
     elif word == "no_summary":
         p["summary"] = False
         _log(p, "They turned off the weekly summary.")
-        _mail(p, "summary off", "No more weekly summaries. Everything else carries on.")
+        _mail(p, "summary off", "You will not receive summary emails any more.\nEverything else continues as before.")
     elif word == "yes" and st in ("new", "waiting_yes"):
         if missing(p):
             _log(p, "They replied yes, but details are still missing.")
@@ -475,11 +479,12 @@ def _command(p, word):
                 p["master"]["friend_ok"] = True
             _log(p, "They confirmed their details" + (" and master resume" if p.get("master") else "") + " with yes.")
             m = p.get("master")
-            _mail(p, "confirmed", f"Thanks, you're all set. Here is what we have for you:\n\n{_summary(p)}\n\nThe search starts now. "
-                  + ("An application goes out when it fits your resume well and every line in it is true to your resume; anything less is checked first."
-                     if A.state().get("auto_approve") else "Every application is checked and approved before it's sent.")
-                  + " At the end of each day with news, you get one email: the jobs applied to for you, with their links, and how your search is going."
-                  " Reply no summary to stop it. To change a detail, reply with its number and the new answer, or write what to change in your own words.",
+            _mail(p, "confirmed", f"Thank you. Everything is ready. These are your details:\n\n{_summary(p)}\n\nI will start looking for jobs for you now.\n"
+                  + ("Good matches are sent automatically. If a job is not a good match, I will send it to you to decide."
+                     if A.state().get("auto_approve") else "I will check every application before it is sent.")
+                  + "\nOn each day with news, I will send you one email with the jobs I applied for."
+                  '\nTo stop only these summary emails, reply "no summary".'
+                  "\nTo change a detail, reply with its number and the new answer, or write what to change in your own words.",
                   attach=(m["name"], read_file(p, m["stored"])) if m else None)
 
 
@@ -495,14 +500,13 @@ def _feedback(p, text):
     if p.get("state") == "stopped":
         return  # stop ended everything: nothing more goes to them
     if not body:
-        _mail(p, "feedback", "Your email had nothing after feedback:. Write your message after it, for example: feedback: the summary came twice.")
+        _mail(p, "feedback", 'Your email had no message after "feedback:".\nPlease write your message after it, for example:\nfeedback: the summary arrived twice.')
         return
     p.setdefault("feedback", []).append({"id": secrets.token_hex(6), "at": A.now().isoformat(timespec="seconds"),
                                          "kind": m.group(1).lower() if m else "", "text": body, "status": "new", "note": ""})
     p["feedback"] = p["feedback"][-100:]
     _log(p, "Sent feedback.")
-    who = MB.owner_name() or "the person who invited you"
-    _mail(p, "feedback received", f"Thanks for your feedback. It reached {who}, who reads every message. You'll hear back if something changes because of it.")
+    _mail(p, "feedback received", "Thank you for your feedback. I read every message.\nI will let you know if I make a change because of it.")
 
 
 def feedback_items():
@@ -537,7 +541,7 @@ def feedback_thanks(pid_, fid, text):
         return True
 
 
-YES = re.compile(r"(?im)^\s*yes[.!]?\s*$")  # yes on a line of its own (fullmatch: one line is exactly that)
+YES = re.compile(r"(?im)^\s*[\"'\u201c\u201d\u2018\u2019]?yes[.!]?[\"'\u201c\u201d\u2018\u2019]?[.!]?\s*$")  # yes on a line of its own, "yes" too (fullmatch: one line is exactly that)
 
 
 _failed = set()  # inbox items that raised, logged once
@@ -589,7 +593,7 @@ def process():
                 if word and not first:
                     _command(p, word)
                 elif photo and not first and not att and not answers:  # only a photo: say it arrived, nothing to confirm
-                    _mail(p, "photo received", "Thanks, your photo arrived. The app adds it only to forms that ask for a photo.")
+                    _mail(p, "photo received", "Thank you, I have received your photo.\nI will only use it on forms that ask for a photo.")
                 elif not first and not att and not answers and USED.search(MR.new_part(text)):
                     _used(p, MR.new_part(text))
                 elif not first and not att and not answers and p.get("state") in ("active", "waiting_yes", "paused") \
@@ -642,7 +646,7 @@ def process():
 
 def _beyond_yes(text):
     """Words in the email besides a yes line: at least 3 means they wrote something more."""
-    rest = re.sub(r"(?im)^\s*yes[.!]?\s*$", " ", MR.new_part(text))
+    rest = YES.sub(" ", MR.new_part(text))
     return len(re.findall(r"\w+", rest)) >= 3
 
 
@@ -679,19 +683,19 @@ def _own_words(p, item, text):
     if not lines:
         _log(p, "They wrote in their own words; nothing to change was found: " + MR.new_part(text)[:160].replace("\n", " "))
         if len(MR.new_part(text).strip()) >= 40:
-            _mail(p, "your email", "Thanks for your email. The app couldn't tell what to change from it, so nothing has changed. To change "
-                  "a detail, write what you'd like in a sentence, for example \"add Dubai to my places\", or reply with its number from "
-                  "the list below, for example 5. Europe, Dubai.\n\n" + _summary(p))
+            _mail(p, "your email", "Thank you for your email. I could not tell what you would like to change, so I have not changed anything.\n"
+                  'To change a detail, please write it in a sentence, for example: "add Dubai to my places".\n'
+                  "Or reply with its number from the list below, for example: 5. Europe, Dubai\n\n" + _summary(p))
         return True
     _log(p, "Understood from their email: " + "; ".join(lines) + ".")
     if p.get("state") in ("active", "waiting_yes"):
         p["state"] = "waiting_yes"  # changed details are confirmed again before they're used
     elif p.get("state") == "paused":
         p["paused_from"] = "waiting_yes"  # resuming then asks for their yes first
-    _mail(p, "your updated details", "Here's what the app understood from your email:\n" + "\n".join(f"   - {x}" for x in lines)
-          + "\n\nYour details now:\n" + _summary(p) + "\n\nYour preferences for the jobs (used when the crew picks jobs for you):\n"
-          + _notes_text(p) + "\n\nIf this is right, reply yes on a line of its own. Until then nothing new is sent for you. If something is "
-          "wrong, write what to change.")
+    _mail(p, "your updated details", "This is what I understood from your email:\n" + "\n".join(f"- {x}" for x in lines)
+          + "\n\nYour details now:\n" + _summary(p) + "\n\nWhat you want from jobs (I use this to pick jobs for you):\n"
+          + _notes_text(p) + '\n\nIf this is correct, please reply "yes" on its own line. I will not apply for any jobs until then.'
+          "\nIf something is wrong, please tell me what to change.", ask=True)
     return True
 
 
@@ -748,8 +752,8 @@ def _used(p, text):
             added.append(name)
     if added:
         _log(p, "They confirmed: " + ", ".join(added) + ".")
-        _mail(p, "skills confirmed", "Thanks. Added to your confirmed skills: " + ", ".join(added) + ". Applications may now mention "
-              "them, and your resume can be tailored with them. Nothing else in your resume changes.")
+        _mail(p, "skills confirmed", "Thank you. I have added these to your confirmed skills: " + ", ".join(added) + ".\n"
+              "Your applications and CV may now mention them. Nothing else in your CV will change.")
     return added
 
 
@@ -783,7 +787,11 @@ def _day_report(p, day, items, rows):
 
 
 def _job(r):
-    return f"   {str(r.get('title') or '')[:120]} at {str(r.get('company') or '')[:120]}" + (f"\n   {r['url']}" if str(r.get("url") or "").startswith("https://") else "")
+    """A job line: title, company, place, match %, link (what's known of them)."""
+    score = r.get("score")
+    head = ", ".join(x for x in (str(r.get("title") or "")[:120], str(r.get("company") or "")[:120], str(r.get("location") or "")[:120],
+                                 f"match {round(score)}%" if isinstance(score, (int, float)) else "") if x)
+    return f"- {head}" + (f"\n  {r['url']}" if str(r.get("url") or "").startswith("https://") else "")
 
 
 def daily():
@@ -812,14 +820,14 @@ def daily():
             continue
         parts = []
         if rep["sent"]:
-            parts.append(f"Today we applied to {len(rep['sent'])} job{'' if len(rep['sent']) == 1 else 's'} for you:\n\n" + "\n\n".join(map(_job, rep["sent"])))
+            parts.append(f"Today I applied for {len(rep['sent'])} job{'' if len(rep['sent']) == 1 else 's'} for you:\n\n" + "\n".join(map(_job, rep["sent"])))
         if rep["links"]:
-            parts.append(f"Sent to you today to apply yourself, as they need your own sign-in: {len(rep['links'])}. The links are in today's earlier email.")
+            parts.append(f"I also sent you {len(rep['links'])} job{'' if len(rep['links']) == 1 else 's'} today to apply for yourself. You will find them in my earlier email.")
         if rep["asks"]:
-            parts.append("Questions waiting for you:\n" + "\n".join(f"   {r['company']}: {r['question']}" for r in rep["asks"]))
-        parts.append(f"Your search so far: {rep['total']} application{'' if rep['total'] == 1 else 's'} sent, {rep['week']} in the last 7 days"
+            parts.append("Questions for you:\n" + "\n".join(f"- {r['company']}: {r['question']}" for r in rep["asks"]))
+        parts.append(f"Your progress so far: {rep['total']} application{'' if rep['total'] == 1 else 's'} sent, {rep['week']} in the last 7 days"
                      + (f", {rep['going']} going out now" if rep["going"] else "") + (f", {rep['waiting']} being checked" if rep["waiting"] else "") + ".")
-        _mail(p, "your day", "\n\n".join(parts) + "\n\nReply no summary to stop these emails.")
+        _mail(p, "your day", "\n\n".join(parts) + '\n\nTo stop only these summary emails, reply "no summary".')
         with _lock:
             q = get(p["id"])
             q["daily_on"] = day
@@ -842,14 +850,14 @@ def daily():
     except OSError:
         pass
     if owner and MB.ready() and (mine or owner_rows):
-        parts = [f"You: {len(mine)} application{'' if len(mine) == 1 else 's'} sent today." + ("\n\n" + "\n\n".join(map(_job, mine)) if mine else "")]
+        parts = [f"You: {len(mine)} application{'' if len(mine) == 1 else 's'} sent today." + ("\n\n" + "\n".join(map(_job, mine)) if mine else "")]
         for p, rep in owner_rows:
             gaps = [x["skill"] for x in skills_report(p)["gaps"][:3]]
-            parts.append(f"{label(p)}: {len(rep['sent'])} sent today, {len(rep['links'])} emailed to apply themselves; "
+            parts.append(f"{label(p)}: {len(rep['sent'])} sent today, {len(rep['links'])} sent to them to apply themselves.\n"
                          f"{rep['total']} sent in all, {rep['waiting']} waiting for you."
-                         + (f" Questions for them: {len(rep['asks'])}." if rep["asks"] else "")
-                         + (f" Their jobs often ask for: {', '.join(gaps)}, not in their resume." if gaps else ""))
-        MB.send(owner, f"ApplyCrew: your day, {day}", "\n\n".join(parts) + "\n\nEverything is on the app's Today and Friends pages.", "summary")
+                         + (f"\nQuestions for them: {len(rep['asks'])}." if rep["asks"] else "")
+                         + (f"\nTheir jobs often ask for {', '.join(gaps)}, which is not in their CV." if gaps else ""))
+        MB.send(owner, f"ApplyCrew: your day, {day}", "\n\n".join(parts) + "\n\nMore on the Today and Friends pages.", "summary")
         A.save_state(owner_daily_on=day)  # only once it's queued: with the mailbox down, or no news yet, it's checked again later
 
 
@@ -872,12 +880,12 @@ def weekly():
                 q["summary_at"] = A.now().isoformat(timespec="seconds")
                 save(q)
             continue
-        top = "\n".join(f"   {x['skill']}: {x['share']}% of your jobs" + {"yes": ", in your resume", "confirmed": ", you confirmed it",
-                                                                           "no": ", not in your resume"}[x["have"]] for x in r["skills"][:10])
-        ask = "\n".join(f"   Have you used {x['skill']}? If yes, reply: used {x['skill']}: where" for x in r["gaps"][:5])
-        _mail(p, "your weekly summary", f"This week we looked at {r['jds']} jobs for you. What they ask for most:\n\n{top}"
-              + (f"\n\nSkills many of them ask for that your resume doesn't name:\n{ask}\n\nOnly what you confirm is used, and "
-                 "nothing is added to your resume without it." if ask else "") + "\n\nReply no summary to stop these weekly emails.")
+        top = "\n".join(f"- {x['skill']}: {x['share']}% of your jobs" + {"yes": ", in your CV", "confirmed": ", you confirmed it",
+                                                                        "no": ", not in your CV"}[x["have"]] for x in r["skills"][:10])
+        ask = "\n".join(f"- Have you used {x['skill']}? If yes, reply: used {x['skill']}: where" for x in r["gaps"][:5])
+        _mail(p, "your weekly summary", f"This week I reviewed {r['jds']} jobs for you. These are the skills they ask for most:\n\n{top}"
+              + (f"\n\nThese skills appear in many of the jobs, but not in your CV:\n{ask}\n\nI only use skills you confirm, "
+                 "and I never add one to your CV without your confirmation." if ask else "") + '\n\nTo stop only these summary emails, reply "no summary".')
         with _lock:
             q = get(p["id"])
             q.update(summary_at=A.now().isoformat(timespec="seconds"), summary_snap=snap)
@@ -1162,15 +1170,23 @@ def _send_links(p, links):
     """One email with the jobs they apply for themselves. Only while they're active."""
     if not links or p.get("state") != "active":
         return
-    rows = "\n\n".join(f"{x['title']} at {x['company']}" + (f", {x['location']}" if x["location"] else "")
-                        + (f" (match {round(x['score'])}%)" if x["score"] is not None else "") + (f"\n{x['why']}" if x["why"] else "")
-                        + (f"\nThe form asks for: {x['missing']}" if x.get("missing") else "") + f"\n{x['url']}" for x in links)
+    rows = "\n\n".join(_job(x) + (f"\n  {x['why']}" if x["why"] else "") + (f"\n  The form asks for: {x['missing']}" if x.get("missing") else "")
+                        for x in links)
+    ask = extras_ask(p) if any(x.get("missing") for x in links) else ""
     _mail(p, f"{len(links)} job{'' if len(links) == 1 else 's'} to apply for yourself",
-          "These fit you, but the app can't apply for them for you: they need you to sign in (for example to LinkedIn) or "
-          "to apply by email, which the app never does for you, or the form asks for something you haven't sent (shown under "
-          "the job). Apply yourself if you like them:\n\n" + rows
-          + ("\n\n" + ask if (ask := extras_ask(p)) and any(x.get("missing") for x in links) else ""))
+          "These jobs are a good fit for you, but I cannot apply to them on your behalf.\n"
+          "They need you to sign in (for example, to LinkedIn), to apply by email, or to give details you have not sent me.\n"
+          "If you are interested, please apply directly:\n\n" + rows + (f"\n\n{ask}" if ask else ""), ask=bool(ask))
     _log(p, f"Emailed them {len(links)} job{'' if len(links) == 1 else 's'} to apply for themselves.")
+
+
+def _reason(why):
+    """Why an application didn't go, said to the friend: the owner's wording names the owner, the crew and the resume."""
+    if "can't be traced" in why:
+        return "some lines in it could not be matched to your CV"
+    if "owner's email or sign-ins" in why or "needs an account" in why:
+        return "it needs a sign-in or an email application"
+    return why.replace("the crew stopped", "I stopped")
 
 
 def to_decide(i, recs):
@@ -1193,21 +1209,21 @@ def to_decide(i, recs):
             ans = "\n".join(f"   - {' '.join(str(a.get('q') or '').split())[:120]}: {' '.join(str(a.get('a') or '').split())[:300]}"
                             for a in rec.get("answers") or [] if isinstance(a, dict))
             letter = str(rec.get("cover_letter") or "").strip()[:3000]
-            reason = " ".join(str(rec.get("reason") or "").split())[:300]
-            rows.append(f"{x['title']} at {x['company']}" + (f", {x['location']}" if x["location"] else "")
-                        + (f" (match {round(x['score'])}%)" if x["score"] is not None else "") + (f"\nWhy: {x['why'][11:]}" if x["why"][11:] else "")
-                        + (f"\nNot sent by the app because {reason}." if reason else "")
-                        + (f"\nThe form asks for: {x['missing']}" if x["missing"] else "") + f"\n{x['url']}"
-                        + (f"\nWhat the crew would have entered:\n{ans}" if ans else "") + (f"\nCover letter:\n{letter}" if letter else ""))
+            reason = _reason(" ".join(str(rec.get("reason") or "").split()))[:300]
+            rows.append(_job(x) + (f"\n  Why: {x['why'][11:]}" if x["why"][11:] else "")
+                        + (f"\n  I did not send it because {reason}." if reason else "")
+                        + (f"\n  The form asks for: {x['missing']}" if x["missing"] else "")
+                        + (f"\n  What I would have entered:\n{ans}" if ans else "") + (f"\n  Cover letter:\n{letter}" if letter else ""))
         if not rows:
             return
         _write_enc(os.path.join(PEOPLE, i, "self_apply.enc"), "\n".join(_lines(p, "self_apply") + keep).encode())
+        ask = extras_ask(p)
         _mail(p, f"{len(rows)} job{'' if len(rows) == 1 else 's'} for you to decide on",
-              "The crew prepared " + ("these" if len(rows) > 1 else "this") + " for you, but "
-              + ("they" if len(rows) > 1 else "it") + " couldn't go out by " + ("themselves" if len(rows) > 1 else "itself")
-              + ". The reason is under each one. If you like one, apply yourself with its link. "
-              "Check every answer before you use it, and fill in anything missing, such as a salary in another currency:\n\n"
-              + "\n\n".join(rows) + ("\n\n" + ask if (ask := extras_ask(p)) else ""))
+              ("I prepared these applications for you, but I could not send them automatically. The reason is shown under each job.\n" if len(rows) > 1 else
+               "I prepared this application for you, but I could not send it automatically. The reason is shown below.\n")
+              + "If you are interested, please apply directly using the link.\n"
+              "Please check every answer before you use it, and fill in anything missing, such as a salary in another currency.\n\n"
+              + "\n\n".join(rows) + (f"\n\n{ask}" if ask else ""), ask=bool(ask))
         _log(p, f"Emailed them {len(rows)} job{'' if len(rows) == 1 else 's'} to decide on and apply for themselves.")
         save(p)
 

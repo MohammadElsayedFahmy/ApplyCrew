@@ -484,12 +484,13 @@ def owner_commands(text):
     return out
 
 
+QUOTES = "\"'\u201c\u201d\u2018\u2019"
 FRIEND_WORDS = {"yes": "yes", "no summary": "no_summary", "pause": "pause", "resume": "resume", "stop": "stop"}
 
 
 def friend_command(text):
     """A friend's reply is one of a few fixed words, on its own line at the top. Anything else is an answer, not a command."""
-    first = next((ln.strip().lower().strip(".!") for ln in new_part(text).splitlines() if ln.strip()), "")
+    first = next((ln.strip().lower().strip(".!").strip(QUOTES).strip(".!") for ln in new_part(text).splitlines() if ln.strip()), "")  # "stop" as the emails quote it
     return FRIEND_WORDS.get(re.sub(r"\s+", " ", first), "")
 
 
@@ -753,8 +754,8 @@ def alert_owner(st):
     lines = [f"- {a['from']} ({a['subject'][:80]}): {a['reason']}" for a in st["alerts"][:20]]
     save(f"outbox/{int(time.time() * 1000)}-quarantine.json", {
         "to": OWNER, "kind": "alert", "subject": f"ApplyCrew: {len(st['alerts'])} email(s) put in quarantine",
-        "body": "These emails failed a security check and weren't processed:\n\n" + "\n".join(lines)
-                + "\n\nSee them on Email and quarantine in the app. Nothing in them was opened or followed."})
+        "body": "These emails failed a security check. Nothing in them was opened or followed:\n\n" + "\n".join(lines)
+                + "\n\nSee them on Email and quarantine in the app."})
     st["alerts"] = []
 
 
