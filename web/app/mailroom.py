@@ -676,6 +676,13 @@ def allowed(to, st):
     return to == OWNER or to in st["known"] or to in invited()
 
 
+def named(name, address):
+    """'Name <address>' for a From or To line, encoded by formataddr (Arabic letters, commas and quotes are safe), or the bare
+    address when there is no name. Line breaks and control characters are taken out first, so a name can't add a header."""
+    name = re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]", " ", str(name or ""))).strip()[:80]
+    return email.utils.formataddr((name, address)) if name else address
+
+
 def send_outbox(st):
     """Send what the app queued. Owner, or people who already wrote in and passed every check; in test mode, only the owner."""
     os.makedirs(path("outbox"), exist_ok=True)
@@ -705,7 +712,8 @@ def send_outbox(st):
             if not result:
                 real_to = OWNER if TEST_ONLY and to != OWNER and to not in TEST_ALLOW else to
                 msg = email.message.EmailMessage()
-                msg["From"], msg["To"] = ADDRESS, real_to
+                msg["From"] = named(o.get("from_name"), ADDRESS)
+                msg["To"] = named(o.get("to_name") if real_to == to else o.get("from_name"), real_to)  # test mode: to the owner, by their name
                 msg["Subject"] = subject if real_to == to else f"{subject} [TEST: meant for {to}]"
                 msg["Message-ID"] = email.utils.make_msgid(domain=ADDRESS.split("@")[-1] or "applycrew.local")
                 if o.get("in_reply_to"):

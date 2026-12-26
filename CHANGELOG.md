@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.95 (26 December 2026)
+
+- **Word resumes work on every install.** The file reader, which turns a Word resume into a PDF with no network, now starts with the app every time. Before, it started only with friends switched on (`COMPOSE_PROFILES=friends`), so a Word upload failed with "the file reader isn't answering". Friends mode now adds two containers: the mailroom and the virus scanner. The usual update (`git pull`, then `docker compose up -d --build`) starts it.
+- **The README lists the 10 Getting started steps** in the order the app shows them, with the ones that are needed marked.
+
+## 1.94 (26 December 2026)
+
+- **Emails show names, not bare addresses.** The From line carries your own name from your profile ("Your Name <you@gmail.com>", never the app's name), and the To line your friend's own name: the one they gave in their answers, or the name on their first email. With no name known, the bare address stays. Names are encoded properly (Arabic letters, commas and quotes are safe) and can't add a header. Subjects, threading, bodies and attachments are unchanged.
+
 ## 1.93 (26 December 2026)
 
 - **Send feedback.** A form from the menu and the footer of every page: a problem, an idea or a question, your message, and an optional "Include technical details" box (the app version, the page, your AI agent, your browser width and the app's last 20 error lines, with emails, phone numbers, names, links, file paths and ids taken out; never your resume, profile, answers or applications). You see exactly what will go before it does. Send opens a GitHub issue (ApplyCrew) or an email (when the copy has a feedback address) with it filled in, and you submit it yourself: the app sends nothing on its own. A copy with nowhere to send feedback shows no button.

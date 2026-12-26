@@ -80,9 +80,9 @@ services:
     depends_on: [clamav, reader]
     restart: unless-stopped
 
-  # Opens attachments, one at a time, for the mailroom: no network, no password, none of your files, only the drop folder
+  # Opens attachments for the mailroom and turns Word resumes into PDFs, one at a time: no network, no password, none of your files,
+  # only the drop folder. It runs on every install, so a Word resume works without friends switched on.
   reader:
-    profiles: [friends]
     image: applycrew:latest
     container_name: ${APPLYCREW_NAME:-applycrew}-reader
     entrypoint: ["/opt/venv/bin/python", "-m", "app.mailroom", "--reader"]
