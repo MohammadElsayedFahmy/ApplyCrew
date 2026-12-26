@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.93 (26 December 2026)
+
+- **Send feedback.** A form from the menu and the footer of every page: a problem, an idea or a question, your message, and an optional "Include technical details" box (the app version, the page, your AI agent, your browser width and the app's last 20 error lines, with emails, phone numbers, names, links, file paths and ids taken out; never your resume, profile, answers or applications). You see exactly what will go before it does. Send opens a GitHub issue (ApplyCrew) or an email (when the copy has a feedback address) with it filled in, and you submit it yourself: the app sends nothing on its own. A copy with nowhere to send feedback shows no button.
+- **Friends can send feedback by email.** A reply whose first words are "feedback:" is kept with the rest of their data (encrypted) and acknowledged. Its text is only shown to you, never acted on.
+- **A Feedback page** (People, then Feedback): what friends sent, with a status (new, planned, done, won't do) and a private note. Today counts new ones. When one is done you can add the version that fixed it and send them a thank-you, which you read and edit first.
+- **Feedback as pending tasks on GitHub.** Each message on the Feedback page has "Add as GitHub issue": it opens a filled-in issue in your own private repo, labelled pending (and bug, enhancement or question), with only their first name. You submit it there; the app has no GitHub access. Issues opened from the ApplyCrew form carry the pending label when you look after the repo.
+
 ## 1.92 (26 December 2026)
 
 - **A friend's History is easier to read.** It's grouped by day (Today, Yesterday, 24 Dec), each round is one item with what it found under it, rounds in a row that found nothing are folded into one line ("3 rounds found nothing new: 13:30, 16:30, 19:30"), and a failed round shows in red. The last 3 days are open; older days are under "Earlier".

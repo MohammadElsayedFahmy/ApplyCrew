@@ -27,7 +27,7 @@ from starlette.exceptions import HTTPException
 
 from starlette.background import BackgroundTask
 
-from . import agents as A, approvals as AP, backup as BK, boost as BO, followups as FU, market as MK, mailbox as MB, onboard as OB, search as SE, sources as SRC, people as PP, docx_export as DX, init, mailroom as MR, tasks as TK, xlsx_export as XL
+from . import agents as A, approvals as AP, backup as BK, boost as BO, feedback as FB, followups as FU, market as MK, mailbox as MB, onboard as OB, search as SE, sources as SRC, people as PP, docx_export as DX, init, mailroom as MR, tasks as TK, xlsx_export as XL
 from .md import md
 
 HERE = os.path.dirname(__file__)
@@ -93,6 +93,7 @@ T.env.filters["tick"] = TK.tick_key
 T.env.filters["stage"] = lambda v: A.STAGES[A.PREP_STAGES.get((v or "").lower(), "interview")]  # a prep pack's stage, as the stages list names it
 T.env.filters["when"] = lambda v: when(v)
 T.env.globals["history_days"] = lambda h: history_days(h)
+T.env.globals["feedback_new_count"] = lambda: sum(1 for f in PP.feedback_items() if f.get("status") == "new")
 CHANNELS = {"linkedin-easy-apply": "LinkedIn Easy Apply", "company-site": "Company site", "company-portal": "Company portal"}
 T.env.filters["channel"] = lambda v: CHANNELS.get(v or "", (v or "").replace("-", " ").capitalize())
 STATES = {"applied": "No reply yet", "recruiter_reply": "Recruiter reply", "bounced": "Not delivered"}
@@ -249,7 +250,7 @@ def oops(code, title, body):
 def _edition():
     """Which copy this is (edition.json next to the app in the image, or at the repository root): its name, version, where
     feedback goes and where the note saying the newest version is."""
-    out = {"name": "", "version": "", "feedback": "", "updates": "", "download": ""}
+    out = {"name": "", "version": "", "feedback": "", "updates": "", "download": "", "issues": ""}  # issues: "owner/repo" for friends' feedback
     for p in (os.path.join(HERE, "..", "edition.json"), os.path.join(HERE, "..", "..", "edition.json")):
         try:
             with open(p, encoding="utf-8") as f:
@@ -309,17 +310,82 @@ def newer_version():
 
 
 def feedback_link(request, s):
-    """An email to the person who looks after this copy, with what helps them fix things already filled in.
-    Nothing is sent by the app: the person's own email program opens, and they see every line before sending."""
-    if "@" not in EDITION["feedback"]:
+    """The "Send feedback" form, or "" when this copy has nowhere to send it (no address, no GitHub): no dead end."""
+    if not FB.target(EDITION)[0]:
         return ""
-    agent = A.AGENTS.get(s.get("agent") or "", {}).get("label", "not chosen")
-    lines = [f"Version: {EDITION['name']} {EDITION['version']}", f"Page: {request.url.path}", f"Agent: {agent}"]
-    if s.get("last_ok") is False and s.get("last_msg"):
-        lines.append("Last problem: " + str(s["last_msg"])[:300])
-    body = "Write your message here:\n\n\n\n---\nTo help fix it (delete any line you'd rather not send):\n" + "\n".join(lines)
-    return "mailto:" + EDITION["feedback"] + "?" + urllib.parse.urlencode(
-        {"subject": f"{EDITION['name']} feedback", "body": body}, quote_via=urllib.parse.quote)
+    return "/feedback/new?" + urllib.parse.urlencode({"from": request.url.path})
+
+
+def _feedback_names():
+    """Names to take out of the technical details: the owner's and every friend's."""
+    names = [owner_name()]
+    for p in PP.everyone(include_removed=True):
+        names += [p.get("display") or "", p.get("answers", {}).get("name") or ""]
+    return names
+
+
+@app.get("/feedback/new", response_class=HTMLResponse)
+def feedback_new(request: Request):
+    if not FB.target(EDITION)[0]:
+        return oops(404, "Feedback isn't set up in this copy", 'Go back to the <a href="/">start page</a>.')
+    frm = request.query_params.get("from", "/")
+    return page(request, "feedback_new", frm=frm if re.fullmatch(r"/[\w/.-]{0,100}", frm) else "/", types=FB.TYPES, how=FB.target(EDITION)[0],
+                kind="problem", message="", tech=True, error="")
+
+
+@app.post("/feedback/new", response_class=HTMLResponse)
+def feedback_preview(request: Request, kind: str = Form("problem"), message: str = Form(""), tech: str = Form(""), width: str = Form(""),
+                     frm: str = Form("/"), edit: str = Form("")):
+    """Shows exactly what will be sent. Nothing leaves the app: Send opens a GitHub issue or an email they submit themselves."""
+    how = FB.target(EDITION)[0]
+    if not how:
+        return oops(404, "Feedback isn't set up in this copy", 'Go back to the <a href="/">start page</a>.')
+    frm = frm if re.fullmatch(r"/[\w/.-]{0,100}", frm) else "/"
+    if edit or not message.strip():  # back to the form: to change it, or because the message is empty
+        return page(request, "feedback_new", frm=frm, types=FB.TYPES, how=how, kind=kind, message=message[:FB.MAX_MESSAGE], tech=bool(tech),
+                    error="" if edit else "Write a message first.")
+    agent = A.AGENTS.get(A.current_agent() or "", {}).get("label", "")
+    details = FB.details(EDITION, frm, agent, width, _feedback_names()) if tech else ""
+    title, body, url = FB.compose(EDITION, kind, message, details)
+    return page(request, "feedback_preview", how=how, title=title, body=body, url=url, frm=frm, kind=kind, message=message[:FB.MAX_MESSAGE], tech=bool(tech))
+
+
+@app.get("/feedback", response_class=HTMLResponse)
+def feedback_page(request: Request, status: str = "", msg: str = ""):
+    """What friends sent with "feedback:", with a status and a private note for each."""
+    items = PP.feedback_items()
+    counts = {k: sum(1 for f in items if f.get("status") == k) for k in FB.STATUSES}
+    status = status if status in FB.STATUSES else ""
+    return page(request, "feedback", items=[f for f in items if not status or f.get("status") == status], counts=counts, status=status,
+                statuses=FB.STATUSES, types=FB.TYPES, version=EDITION["version"], msg=msg[:200],
+                issues=bool(FB.issue_url(EDITION.get("issues", ""), {"text": "x"})))
+
+
+@app.post("/feedback/{pid}/{fid}")
+def feedback_save(pid: str, fid: str, status: str = Form("new"), note: str = Form(""), version: str = Form("")):
+    if status not in FB.STATUSES or not PP.feedback_update(pid, fid, status=status, note=note.strip()[:1000],
+                                                          version=re.sub(r"[^\w.-]", "", version)[:20] if status == "done" else ""):
+        return back("/feedback?msg=" + urllib.parse.quote("That feedback wasn't found."))
+    return back(f"/feedback#fb-{fid}")
+
+
+@app.post("/feedback/{pid}/{fid}/issue")
+def feedback_issue(pid: str, fid: str):
+    """Opens a filled-in issue, labelled pending, in the owner's repo on GitHub. The owner submits it there; the app has no
+    GitHub access and sends nothing itself."""
+    f = next((x for x in PP.feedback_items() if x["pid"] == pid and x.get("id") == fid), None)
+    url = FB.issue_url(EDITION.get("issues", ""), f) if f else ""
+    if not url:
+        return back("/feedback?msg=" + urllib.parse.quote("That feedback wasn't found."))
+    PP.feedback_update(pid, fid, issue_at=A.now().isoformat(timespec="seconds"))
+    return back(url)
+
+
+@app.post("/feedback/{pid}/{fid}/thanks")
+def feedback_thanks(pid: str, fid: str, text: str = Form("")):
+    """Sends the thank-you exactly as the owner checked and edited it."""
+    ok = PP.feedback_thanks(pid, fid, text)
+    return back("/feedback?msg=" + urllib.parse.quote("Thank-you sent." if ok else "Not sent: write the message, and they mustn't have stopped.") + f"#fb-{fid}")
 
 
 def showing(request):
@@ -377,6 +443,9 @@ def home(request: Request, msg: str = "", f: str = "all"):
     needs = []  # what only the owner can do, most urgent first: (text, link, link text)
     for p in PP.unseen():
         needs.append((f"New friend: {PP.label(p)} ({p['email']}) joined. Check their details, or remove them.", f"/people/{p['id']}", "Open"))
+    fb_new = sum(1 for f in PP.feedback_items() if f.get("status") == "new")
+    if fb_new:
+        needs.append((f"{fb_new} new feedback message{'' if fb_new == 1 else 's'} from friends.", "/feedback", "Read"))
     drafts = [x for x in FU.items() if x["status"] in ("draft", "failed")]
     if drafts:
         needs.append((f"{len(drafts)} follow-up draft{'' if len(drafts) == 1 else 's'} ready: {drafts[0]['title']} at {drafts[0]['company']}"

@@ -1,0 +1,40 @@
+{% extends "shell.html" %}
+{% block title %}Feedback · ApplyCrew{% endblock %}
+{% block content %}
+{% from "_ui.html" import head %}
+{{ head('Feedback', 'What friends sent by replying with feedback: at the start of an email. Their words are shown as written and never acted on.', '/friends', 'People') }}
+{% if msg %}<div class="alert ok" role="status">{{ msg }}</div>{% endif %}
+<nav class="row" style="gap:8px;margin-bottom:14px" aria-label="Filter by status">
+  <a class="btn{% if not status %} primary{% endif %}" href="/feedback">All</a>
+  {% for k, l in statuses.items() %}<a class="btn{% if status == k %} primary{% endif %}" href="/feedback?status={{ k }}">{{ l }} ({{ counts[k] }})</a>{% endfor %}
+</nav>
+{% if not items %}<section class="card"><p class="body" style="margin:0">{{ 'Nothing here yet.' if not status else 'None with this status.' }} Friends send feedback by replying to any email from the app with <strong>feedback:</strong> followed by their message.</p></section>{% endif %}
+<div class="stack" style="--gap:14px">
+{% for f in items %}
+<section class="card stack" id="fb-{{ f.id }}" style="--gap:10px" aria-label="Feedback from {{ f.who }}">
+  <div class="row between" style="gap:8px">
+    <span><strong>{{ f.who }}</strong> <span class="small muted">· {{ f.at|when }}{% if f.kind %} · {{ types.get(f.kind, f.kind) }}{% endif %}</span></span>
+    <span class="pill">{{ statuses.get(f.status, f.status) }}{% if f.status == 'done' and f.version %} in v{{ f.version }}{% endif %}</span>
+  </div>
+  <div class="body" style="white-space:pre-wrap;overflow-wrap:anywhere">{{ f.text }}</div>
+  <form method="post" action="/feedback/{{ f.pid }}/{{ f.id }}" class="grid" style="--min:180px;align-items:end">
+    <label class="field">Status<select name="status">{% for k, l in statuses.items() %}<option value="{{ k }}" {% if f.status == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+    <label class="field">Fixed in version <span class="small muted">(when done)</span><input type="text" name="version" value="{{ f.version or version }}" maxlength="20"></label>
+    <label class="field" style="grid-column:1/-1">Your private note <span class="small muted">(only you see it)</span><input type="text" name="note" value="{{ f.note }}" maxlength="1000"></label>
+    <div><button class="btn">Save</button></div>
+  </form>
+  {% if issues %}<form method="post" action="/feedback/{{ f.pid }}/{{ f.id }}/issue" target="_blank" class="row" style="gap:10px">
+    <button class="btn">{{ 'Add as GitHub issue again' if f.issue_at else 'Add as GitHub issue' }}</button>
+    <span class="small muted">{% if f.issue_at %}Opened as an issue {{ f.issue_at|when }}. {% endif %}Opens a filled-in issue, labelled pending, in your private repo; you submit it there. Only their first name goes with it.</span></form>{% endif %}
+  {% if f.status == 'done' %}
+  <details {% if not f.thanked %}open{% endif %}><summary class="small">{{ 'Thanked ' ~ (f.thanked|when) if f.thanked else 'Thank them: check the message, then send' }}</summary>
+    <form method="post" action="/feedback/{{ f.pid }}/{{ f.id }}/thanks" class="stack" style="--gap:8px;margin-top:8px">
+      <textarea name="text" rows="4" maxlength="3000" aria-label="Thank-you message">Thanks for your feedback{% if f.kind == 'idea' %} and the idea{% endif %}. {% if f.version %}It's in version {{ f.version }} of the app{% else %}It's done{% endif %}, so you should see the change from now on.</textarea>
+      <div><button class="btn primary">Send this thank-you</button></div>
+    </form>
+  </details>
+  {% endif %}
+</section>
+{% endfor %}
+</div>
+{% endblock %}
