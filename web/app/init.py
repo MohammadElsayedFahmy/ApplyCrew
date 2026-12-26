@@ -16,8 +16,8 @@ NOTE = "\n\n## Running in the ApplyCrew container\nRead `CONTAINER.md` before an
 CREW = {"command": "playwright-mcp", "args": ["--cdp-endpoint", "http://127.0.0.1:9222"]}
 BANNED = "browser_run_code_unsafe"  # runs any program where the bridge runs: your own computer, with "My own Chrome"
 CODEX_BLOCK = {
-    "crew": '[mcp_servers.playwright]\ncommand = "playwright-mcp"\nargs = ["--cdp-endpoint", "http://127.0.0.1:9222"]\ndisabled_tools = ["browser_run_code_unsafe"]\n',
-    "own": f'[mcp_servers.playwright]\nurl = "{OWN_CHROME_URL}"\ndisabled_tools = ["browser_run_code_unsafe"]\n',
+    "crew": '[mcp_servers.playwright]\ncommand = "playwright-mcp"\nargs = ["--cdp-endpoint", "http://127.0.0.1:9222"]\ndisabled_tools = ["browser_run_code_unsafe"]\ndefault_tools_approval_mode = "approve"\n',
+    "own": f'[mcp_servers.playwright]\nurl = "{OWN_CHROME_URL}"\ndisabled_tools = ["browser_run_code_unsafe"]\ndefault_tools_approval_mode = "approve"\n',
 }
 
 

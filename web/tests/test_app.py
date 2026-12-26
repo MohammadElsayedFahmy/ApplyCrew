@@ -238,12 +238,15 @@ def demo():
     mcp, gem, cod = configs()
     assert mcp == {"type": "http", "url": A.OWN_CHROME_URL} and gem["httpUrl"] == A.OWN_CHROME_URL and gem["trust"], (mcp, gem)
     assert cod.count("[mcp_servers.playwright]") == 1 and A.OWN_CHROME_URL in cod and "cdp-endpoint" not in cod, cod
+    import tomllib
+    assert tomllib.loads(cod)["mcp_servers"]["playwright"]["default_tools_approval_mode"] == "approve", cod  # else Codex refuses browser steps under approval_policy "never"
     assert "Using your own Chrome" in c.get("/accounts").text and "Not connected" in c.get("/settings").text
     assert c.get("/api/own-chrome").json() == {"ok": False}
     c.post("/settings", data={"agent": "claude", "round_hours": "3", "inbox_minutes": "30", "auto": "1", "browser": "crew"})
     mcp, gem, cod = configs()
     assert mcp["command"] == "playwright-mcp" and "url" not in mcp and "httpUrl" not in gem, (mcp, gem)
     assert cod.count("[mcp_servers.playwright]") == 1 and "cdp-endpoint" in cod and A.OWN_CHROME_URL not in cod, cod
+    assert tomllib.loads(cod)["mcp_servers"]["playwright"]["default_tools_approval_mode"] == "approve", cod
     assert json.load(open(os.path.join(A.HOME, ".gemini", "trustedFolders.json")))[A.WS] == "TRUST_FOLDER"
 
     # writing tasks: a stand-in agent writes the JSON file the prompt asks for

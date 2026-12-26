@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.91 (26 December 2026)
+
+- **Fixed: with Codex as the AI agent, approved applications never went out.** Codex asks before each browser step (clicking, typing), and the app runs it unattended, so it refused every step: "MCP tool call requires approval, but approval policy is never". The app's browser is now trusted for Codex, as it already was for Gemini. Only what you approved in the app is sent, and the one browser tool that runs programs stays switched off.
+
 ## 1.90 (25 December 2026)
 
 - **Fixed: approved applications could wait forever after updating to 1.86 or later.** Since 1.86, nothing ran until Getting started had your target roles and places, and that also stopped what you had already approved. An install set up through the chat whose preferences file didn't hold them in the form the app reads sent nothing. Applications you approve now go out once the setup chat is finished, as before 1.86. Automatic rounds, searches, follow-up drafts and automatic approval still wait for the roles and places.
