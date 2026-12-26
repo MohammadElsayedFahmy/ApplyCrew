@@ -10,7 +10,7 @@
 <section class="card">
   <h2 style="margin-top:0">Mailbox</h2>
   {% if not st.alive %}
-  <p class="body">The mailroom isn't running. In the app's folder, make sure the <code>.env</code> file has the line <code>COMPOSE_PROFILES=friends</code>, which switches on the mailroom, the file reader and the virus scanner (about 1.5 GB of memory), then run <code>docker compose up -d</code>.</p>
+  <p class="body">The mailroom isn't running. In the app's folder, make sure the <code>.env</code> file has the line <code>COMPOSE_PROFILES=friends</code>, which switches on the mailroom and the virus scanner (about 1.5 GB of memory), then run <code>docker compose up -d</code>.</p>
   {% elif not st.configured %}
   <p class="body">Not connected yet. To connect your Gmail:</p>
   <ol class="body">

@@ -312,7 +312,7 @@ Invite friends and the crew searches and applies for them too, in their own name
 
 ### Switch it on
 
-Friends need three more containers: the **mailroom**, the only part that holds the email password or opens what strangers send; a **reader** with no network that opens attachments; and the **ClamAV** virus scanner. Together they use about 1.5 GB of memory, so they start only when you ask:
+Friends need two more containers: the **mailroom**, the only part that holds the email password or opens what strangers send, and the **ClamAV** virus scanner. Together they use about 1.5 GB of memory, so they start only when you ask. The **reader**, with no network, that opens attachments and turns Word resumes into PDFs, always runs:
 
 1. Add `COMPOSE_PROFILES=friends` to `.env`.
 2. Connect a Gmail mailbox. Turn on 2-Step Verification for the Google account, create an app password at [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords), and make a file named `mail.env` next to `docker-compose.yml`:
@@ -397,7 +397,7 @@ Your CVs, answers, sign-ins and history live in the Docker volume `applycrew_app
 | `APP_PORT=8090` | Another port for ApplyCrew if 8080 is taken (also `TERMINAL_PORT`, `SIGNIN_PORT`, `SETUP_PORT`, `BROWSER_PORT`) |
 | `APPLYCREW_MEM=8g` | The most memory ApplyCrew may use (default 6g) |
 | `APP_PASSWORD='...'` | The app's password, user name `crew` (see [First: set a password](#first-set-a-password)) |
-| `COMPOSE_PROFILES=friends` | Starts the mailroom, reader and virus scanner for [friends](#friends) |
+| `COMPOSE_PROFILES=friends` | Starts the mailroom and virus scanner for [friends](#friends) |
 | `GEMINI_API_KEY=...`, `OPENAI_API_KEY=...`, `ANTHROPIC_API_KEY=...` | Use an API key instead of signing in |
 
 **Security:** ApplyCrew only answers your own computer. Other websites you visit can't reach its pages, the terminal or the crew's browser; neither can the job pages the crew opens inside the container. The container runs with no extra system privileges, and agents are kept away from their saved sign-ins. The crew may send email (your alerts and applications), but it can't delete, forward or relabel your mail, so a job page or email that tries to trick it can't wipe or redirect your inbox. Anything an agent plants in its own settings (startup files, hooks, extra tools) is moved to `removed-settings` in the data volume before and after every run. To open it from another device on your network, three things are needed: remove `127.0.0.1:` from the ports in `docker-compose.yml`, keep `APP_PASSWORD=` (6 characters or more) and add `APP_HOSTS=my-laptop.local` to the `.env` file. Keep them there: starting without the password while the ports are open leaves ApplyCrew, including its terminal, open to your network. Traffic is plain HTTP, so use this only on a network you trust.

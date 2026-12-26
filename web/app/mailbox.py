@@ -51,9 +51,14 @@ def ready():
     return bool(s.get("alive") and s.get("configured"))
 
 
-def send(to, subject, body, kind, ref="", in_reply_to="", attach=None):
-    """Queue an email. attach: (file name, Word file bytes), handed to the mailroom in attach/ and deleted once sent."""
-    o = {"to": to, "subject": subject, "body": body, "kind": kind, "ref": ref, "in_reply_to": in_reply_to}
+def send(to, subject, body, kind, ref="", in_reply_to="", attach=None, to_name=""):
+    """Queue an email. attach: (file name, Word file bytes), handed to the mailroom in attach/ and deleted once sent.
+    Names for the From and To lines: the owner's, from their profile, and to_name (a friend's own name, never a guess);
+    the mailroom shows a bare address when a name is blank."""
+    me = owner_name()
+    if not to_name and me and str(to).lower() == str(status().get("owner") or "").lower():
+        to_name = me  # an email to the owner
+    o = {"to": to, "subject": subject, "body": body, "kind": kind, "ref": ref, "in_reply_to": in_reply_to, "from_name": me, "to_name": to_name}
     if attach and attach[1]:
         stored = secrets.token_hex(8) + ".docx"
         os.makedirs(os.path.join(MAIL, "attach"), exist_ok=True)

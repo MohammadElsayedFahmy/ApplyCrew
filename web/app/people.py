@@ -368,7 +368,7 @@ def _mail(p, subject, body, attach=None):
     """To a friend, as a reply in their conversation, so everything stays in one thread in both mailboxes."""
     subj, mid = _thread(p)
     MB.send(p["email"], subj or "ApplyCrew: " + subject, f"Hi {label(p)},\n\n{body}\n\nReply stop at any time and everything ends.\n\n{NEVER}",
-            "friend", p["id"], in_reply_to=mid, attach=attach)
+            "friend", p["id"], in_reply_to=mid, attach=attach, to_name=p.get("answers", {}).get("name") or p.get("display") or "")
 
 
 def _welcome(p, first):

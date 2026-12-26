@@ -1780,6 +1780,48 @@ def mail_checks():
         MR.send_outbox(st)
         (a,) = list(msgs[-1].iter_attachments())
         assert a.get_filename() == "TEST_Jane_Resume.docx" and a.get_content() == b"PK TEST docx" and not os.listdir(os.path.join(MB.MAIL, "attach"))
+        # names on From and To: the owner's own name only, the friend's own name, or the bare address; never a header more
+        import email as _em
+        import email.policy as _pol
+        own0 = MB.owner_name
+        try:
+            MB.owner_name = lambda: "TEST Owner Name"
+            MB.send("jane@ex.com", "ApplyCrew: hi", "Hi", "friend", in_reply_to="<TEST-thread@ex.com>", to_name="TEST Jane Doe")
+            MR.send_outbox(st)
+            m = msgs[-1]
+            assert m["From"] == f"TEST Owner Name <{MR.ADDRESS}>" and "ApplyCrew" not in m["From"], m["From"]
+            assert m["To"] == "TEST Jane Doe <jane@ex.com>" and m["Subject"] == "ApplyCrew: hi", m["To"]
+            assert m["In-Reply-To"] == m["References"] == "<TEST-thread@ex.com>" and m.get_content().strip() == "Hi"  # threading and body as before
+            st0 = MB._read("status.json", None)
+            MR.save("status.json", {"at": A.now().isoformat(), "owner": MR.OWNER, "address": MR.ADDRESS})  # as the mailroom writes it
+            MB.send(MR.OWNER, "ApplyCrew: your day", "Hi", "summary")  # to the owner: their own name
+            if st0 is None:
+                os.remove(os.path.join(MB.MAIL, "status.json"))
+            else:
+                MR.save("status.json", st0)
+            MR.send_outbox(st)
+            assert msgs[-1]["To"] == f"TEST Owner Name <{MR.OWNER}>", msgs[-1]["To"]
+            MB.owner_name = lambda: ""  # no name in the profile: bare addresses
+            MB.send("jane@ex.com", "ApplyCrew: hi", "Hi", "friend")
+            MR.send_outbox(st)
+            assert msgs[-1]["From"] == MR.ADDRESS and msgs[-1]["To"] == "jane@ex.com", (msgs[-1]["From"], msgs[-1]["To"])
+            for name in ("شهد سيد", 'Doe, "Jane" O\'Neil', "TEST Jane\r\nBcc: evil@ex.com", "TEST\x00Jane\nSubject: x"):
+                MB.send("jane@ex.com", "ApplyCrew: hi", "Hi", "friend", to_name=name)
+                MR.send_outbox(st)
+                raw = msgs[-1].as_bytes()
+                back = _em.message_from_bytes(raw, policy=_pol.default)
+                (to_,) = back["To"].addresses
+                assert to_.addr_spec == "jane@ex.com" and back["Bcc"] is None and len(back.get_all("Subject")) == 1, (name, raw[:400])
+                assert not re.search(rb"(?m)^(Bcc|Subject: x)", raw) and len(to_.display_name) <= 80, raw[:400]
+                if name == "شهد سيد":
+                    assert to_.display_name == name and b"=?utf-8?" in raw.lower(), raw[:300]
+                if name.startswith("Doe"):
+                    assert to_.display_name == name, to_.display_name
+            MB.send("jane@ex.com", "ApplyCrew: hi", "Hi", "friend", to_name="x" * 200)
+            MR.send_outbox(st)
+            assert msgs[-1]["To"].addresses[0].display_name == "x" * 80
+        finally:
+            MB.owner_name = own0
     finally:
         MR.smtplib.SMTP_SSL, MR.TEST_ONLY = real_smtp, True
         os.environ.pop("MAIL_APP_PASSWORD")
@@ -2469,6 +2511,10 @@ def friend_profiles():
     assert b"TEST-Sam" not in raw and b"+20 100" not in raw and b"MARK-" not in raw  # encrypted on disk
     assert PP.read_file(sam, sam["cv"]["stored"]).startswith(b"DOCX TEST-Sam")
     welcome = out("sam@ex.com")[0]
+    assert welcome["to_name"] == "TEST-Sam Friend"  # their own answer, not a guess
+    PP._mail({"id": "TESTnoname", "email": "test-noname@ex.com", "answers": {}, "display": ""}, "t", "TEST body")
+    PP._mail({"id": "TESTdisp", "email": "test-disp@ex.com", "answers": {}, "display": "TEST Display Name"}, "t", "TEST body")
+    assert out("test-noname@ex.com")[0]["to_name"] == "" and out("test-disp@ex.com")[0]["to_name"] == "TEST Display Name"
     assert "Welcome" in welcome["body"] and "The roles you're looking for" in welcome["body"] and "never asks for passwords" in welcome["body"]
     assert "Your phone number" not in welcome["body"].split("Still needed")[1]  # asks only for what's missing
     # "yes" before everything is there: still waiting, asked again

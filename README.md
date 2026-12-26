@@ -55,12 +55,16 @@ Then **Getting started** walks you through it, one step per screen. Any step can
 
 ![Getting started](docs/guide/screenshots/01-home-start.png)
 
-1. **Sign in to your AI agent.** A sign-in box opens in the page; follow its link.
-2. **Upload your CV** as a PDF or Word file. Add a photo only if forms in your country need one.
-3. **Say what you're looking for**: roles, places, on-site or remote, salary, notice and work permit. A box left empty stays empty.
-4. **Choose how applications go out**: the 70% rule, the most sent per day, and approvals.
-5. **Sign in to Gmail, LinkedIn and your job boards** (optional, Settings → Accounts), inside the crew's own browser.
-6. **Answer the rest with your agent** (Settings → Setup), one question at a time.
+1. **Welcome**: what the crew does, and what it never does.
+2. **Your AI agent** (needed): sign in to Claude Code, OpenAI Codex or Gemini CLI. A sign-in box opens in the page; follow its link.
+3. **Your resume** (needed): upload every version as a PDF or Word file. Add a photo only if forms in your country need one.
+4. **What you're looking for** (needed): roles, places, on-site or remote, salary, notice and work permit. A box left empty stays empty.
+5. **How applications go out** (needed): the 70% rule, the most sent per day, and approvals.
+6. **Job sites** (optional): sign in to Gmail, LinkedIn and your job boards inside the crew's own browser. Later, under Settings → Accounts.
+7. **Email connection** (optional): a mailbox for approval emails, your day's summary and [friends](#friends-optional).
+8. **App password**: ticked once the password above is set.
+9. **Questions with your agent** (needed): your agent asks the rest, one question at a time. Later, under Settings → Setup.
+10. **What happens next**: what's still needed, and when the first round starts.
 
 After that the crew works on its own: an application round every few hours and an inbox check in between. You can change how often in **Settings**.
 
@@ -98,7 +102,7 @@ Their files and answers are stored encrypted, and the AI agents can't open them.
 
 **To switch friends on:**
 
-1. Add the line `COMPOSE_PROFILES=friends` to `.env`. It starts three more containers: the mailroom, the file reader and the ClamAV virus scanner (about 1.5 GB more memory).
+1. Add the line `COMPOSE_PROFILES=friends` to `.env`. It starts two more containers: the mailroom and the ClamAV virus scanner (about 1.5 GB more memory). The file reader, which opens attachments with no network, always runs.
 2. Connect a Gmail mailbox: turn on 2-Step Verification, create an [app password](https://myaccount.google.com/apppasswords), and make a file named `mail.env` next to `docker-compose.yml`:
    ```
    MAIL_ADDRESS=you@gmail.com
@@ -117,7 +121,7 @@ Settings go in a file named `.env` next to `docker-compose.yml`, one per line. A
 | Line in `.env` | What it does |
 |---|---|
 | `APP_PASSWORD='...'` | The app's password (user name `crew`) |
-| `COMPOSE_PROFILES=friends` | Switches on friends: the mailroom, file reader and virus scanner |
+| `COMPOSE_PROFILES=friends` | Switches on friends: the mailroom and virus scanner |
 | `TZ=Europe/Berlin` | Your time zone, so dates and interview times match yours (default UTC) |
 | `APP_PORT=8090` | Use another port if 8080 is taken |
 | `APPLYCREW_MEM=8g` | The most memory ApplyCrew may use (default 6g) |
