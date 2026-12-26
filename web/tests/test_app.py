@@ -784,7 +784,7 @@ def edition():
     E, c = main.EDITION, TestClient(main.app)
     assert E["name"] and E["version"] and main._ver("1.10") > main._ver("1.9") > main._ver("1.6")
     home = c.get("/").text  # the version sits in the footer, beside the day's line, and nowhere in the header
-    assert f'<footer class="foot"><span class="quote">“{__import__("markupsafe").escape(main.QUOTES[dt.date.today().toordinal() % len(main.QUOTES)])}”</span><span>{E["name"]} v{E["version"]}</span></footer>' in home
+    assert f'<footer class="foot"><span class="quote">“{__import__("markupsafe").escape(main.QUOTES[dt.date.today().toordinal() % len(main.QUOTES)])}”</span><span>{E["name"]} v{E["version"]}</span>' in home  # then "Send feedback" when this copy has somewhere to send it
     assert "pill ver" not in home and all(len(q) < 60 for q in main.QUOTES)
     assert f'href="/static/app.css?v={E["version"]}-' in home  # a new version never shows with an old, cached style
     css = c.get(f"/static/app.css?v={E['version']}").text
@@ -812,9 +812,9 @@ def edition():
     assert "Job search" not in home and ">Dashboard<" not in home and ">Waiting on you<" not in home
     A.save_state(last_ok=False, last_msg="Round failed: quota")
     d = c.get("/replies").text
-    if E["feedback"]:
-        assert 'href="mailto:' + E["feedback"] + '?subject=' in d and "Send feedback" in d
-        assert "Version%3A%20" + E["name"] in d and "Page%3A%20%2Freplies" in d and "quota" in d
+    from app import feedback as FB
+    if FB.target(E)[0]:  # the form, from the menu and the footer; what it sends is checked in feedback_form()
+        assert 'href="/feedback/new?from=%2Freplies"' in d and d.count("Send feedback") >= 2
     else:
         assert "Send feedback" not in d and "mailto:" not in d
     A.save_state(last_ok=True, last_msg=None)
