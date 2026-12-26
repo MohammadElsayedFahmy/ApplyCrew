@@ -22,7 +22,7 @@
     <div class="sidetop">{{ logo() }}
       <button type="button" class="btn menu-btn" aria-expanded="false" aria-controls="menu">Menu</button></div>
     <div class="menubody" id="menu">
-    {% set section = {'person': 'friends', 'dashboard': 'home', 'application': 'home', 'waiting': 'home', 'resume': 'friends', 'tailored': 'friends',
+    {% set section = {'person': 'friends', 'feedback': 'friends', 'dashboard': 'home', 'application': 'home', 'waiting': 'home', 'resume': 'friends', 'tailored': 'friends',
                       'mail': 'replies', 'questions': 'study', 'prep': 'study', 'setup': 'settings', 'accounts': 'settings',
                       'account_signin': 'settings', 'logs': 'settings'}.get(nav, nav) %}
     <nav aria-label="App">
@@ -94,7 +94,7 @@
       sessionStorage.setItem('tz-sent', z);
       fetch('/api/tz', { method: 'POST', body: new URLSearchParams({ tz: z }) }).then((r) => r.ok && location.reload()).catch(() => {});
     })();</script>
-    <footer class="foot"><span class="quote">“{{ quote }}”</span>{% if edition.version %}<span>{{ edition.name }} v{{ edition.version }}</span>{% endif %}</footer>
+    <footer class="foot"><span class="quote">“{{ quote }}”</span>{% if edition.version %}<span>{{ edition.name }} v{{ edition.version }}</span>{% endif %}{% if feedback_url %}<a class="small" href="{{ feedback_url }}">Send feedback</a>{% endif %}</footer>
   </main>
 </div>
 {% endblock %}
