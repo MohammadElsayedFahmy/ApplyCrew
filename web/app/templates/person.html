@@ -50,7 +50,15 @@
 </section>
 <section class="card stack" style="flex:1 1 280px;min-width:0;--gap:8px" aria-labelledby="histH">
   <h2 id="histH">History</h2>
-  {% for h in (p.history or [])|reverse %}<div class="small" style="border-top:1px solid var(--line);padding-top:6px"><span class="muted">{{ h.at|when }}</span><br>{{ h.what }}</div>{% endfor %}
+  {% set hdays = history_days(p.history) %}
+  {% macro hday(d) %}<div class="stack" style="--gap:4px"><h3 class="small muted" style="margin:6px 0 0;font-weight:600">{{ d[0] }}</h3>
+    {% for it in d[1] %}<div class="small" style="border-top:1px solid var(--line);padding-top:6px;display:flex;gap:10px">
+      <span class="muted" style="flex:none;min-width:3em">{{ it.time }}</span>
+      <span style="min-width:0;overflow-wrap:anywhere"><span{% if it.bad %} style="color:var(--red-ink)"{% elif it.empty %} class="muted"{% endif %}>{{ it.title }}</span>
+        {% for l in it.lines %}<br><span class="muted">· </span>{{ l }}{% endfor %}</span></div>{% endfor %}</div>{% endmacro %}
+  {% for d in hdays[:3] %}{{ hday(d) }}{% endfor %}
+  {% if hdays|length > 3 %}<details><summary class="small">Earlier ({{ hdays|length - 3 }} more day{{ '' if hdays|length == 4 else 's' }})</summary>{% for d in hdays[3:] %}{{ hday(d) }}{% endfor %}</details>{% endif %}
+  {% if not hdays %}<p class="small muted" style="margin:0">Nothing yet.</p>{% endif %}
   {% if apps %}<a href="/show?who={{ p.id }}&back_to=/approve">{{ apps|length }} application{{ '' if apps|length == 1 else 's' }} on Approvals</a>{% endif %}
 </section>
 </div>

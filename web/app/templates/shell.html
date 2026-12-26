@@ -59,7 +59,7 @@
       <div class="stack" style="--gap:4px;flex:1 1 260px;min-width:0">
         <strong>{{ edition.name }} {{ newer }} is here</strong>
         {% if edition.updates.startswith('https://api.github.com/') %}{# a copy cloned from GitHub updates with git #}
-        <span class="small">In your {{ edition.name }} folder, run <code>git pull</code>, then <code>docker compose up -d --build</code>. Your data stays.</span>
+        <span class="small">In your {{ edition.name }} folder, run <code>git pull</code>, then <code>docker compose up -d --build</code>. On Windows, double-click <strong>Update.bat</strong> there instead. Your data stays.</span>
         {% else %}<span class="small">Open Docker Desktop, then double-click <strong>Update {{ edition.name }}</strong> in your {{ edition.name }} folder. Your data stays.</span>{% endif %}
       </div>
       <div class="row" style="--gap:8px">
