@@ -2179,7 +2179,7 @@ def feedback_form():
         r = c.post("/feedback/new", data={"kind": "idea", "message": "TEST no details", "frm": "/"}).text
         assert "Technical details" not in html.unescape(re.search(r'<pre id="fbBody"[^>]*>(.*?)</pre>', r, re.S).group(1))
         assert "TEST no details" in c.post("/feedback/new", data={"edit": "1", "kind": "idea", "message": "TEST no details"}).text  # Change it
-        E.update(feedback="TEST-fb@example.com")  # an address wins over GitHub, as in Menna's copy
+        E.update(feedback="TEST-fb@example.com")  # an address wins over GitHub, as in a gift copy
         r = c.post("/feedback/new", data={"kind": "question", "message": "TEST q"}).text
         url = html.unescape(re.search(r'id="fbSend" href="([^"]+)"', r).group(1))
         assert url.startswith("mailto:TEST-fb@example.com?") and urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)["subject"][0].endswith("feedback · Question: TEST q")
