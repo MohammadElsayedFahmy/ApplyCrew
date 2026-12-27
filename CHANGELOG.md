@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.97 (27 December 2026)
+
+- **LinkedIn searches use the place you ask for.** LinkedIn's new search page ignores `location=` and keeps the last search's place, so searches for "remote" or another country came back empty. Agents now search with LinkedIn's own `geoId` for each place, read from LinkedIn once and kept in `tracker/linkedin_geo.md` (never guessed), add the remote filter for remote roles, and check the place and filters on the page before reading results.
+
 ## 1.96 (26 December 2026)
 
 - **Every email in simple, professional English.** Short sentences, common words and a polite tone, written as you ("I"). Friends' emails are signed with the first name in your profile; the invitation with the name you type on the Friends page. Friends are greeted by their first name, or "Hi," when it isn't known. The app's name is in the subject only, never in the body. "CV" everywhere, "how soon you can start" and "the countries where you are allowed to work".
